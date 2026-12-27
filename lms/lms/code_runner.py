@@ -25,7 +25,8 @@ BOILERPLATE = {
 RUN_TIMEOUT = 30
 MAX_PARALLEL_RUNS = 5
 
-# While this is on, no code is sent to the code runner and no submission is saved.
+# While this is on, no code is sent to the code runner, no submission is saved,
+# and no exercise can be added to a lesson or a batch.
 # Keep in sync with RUNS_PAUSED in frontend/src/pages/ProgrammingExercises/exerciseRunFlow.ts.
 RUNS_PAUSED = True
 
@@ -50,6 +51,13 @@ def run_test_cases(language: str, code: str, test_cases: list) -> list[str]:
 			return list(pool.map(lambda stdin: run_once(base_url, runtime, code, stdin), inputs))
 	except RunnerUnavailable:
 		frappe.throw(_("The code runner could not be reached, so nothing was saved. Please try again."))
+
+
+def refuse_added_exercises(added: set) -> None:
+	"""Stop a lesson or batch save that adds an exercise while runs are paused.
+	`added` holds the (assessment type, name) pairs the save adds."""
+	if RUNS_PAUSED and any(doctype == "LMS Programming Exercise" for doctype, _name in added):
+		frappe.throw(_("Programming exercises cannot be added for now."))
 
 
 def code_to_store(language: str, starter_code: str | None, code: str) -> str:

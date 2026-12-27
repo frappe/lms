@@ -6,6 +6,7 @@ import { ASSESSMENT_BLOCK_SELECTOR } from '@/utils/blockMount'
 import { Quiz } from '@/utils/quiz'
 import { AI_BLOCK_KINDS, aiLessonTool } from '@/utils/aiLessonBlock'
 import { Program } from '@/utils/program'
+import { RUNS_PAUSED } from '@/pages/ProgrammingExercises/exerciseRunFlow'
 import { Assignment } from '@/utils/assignment'
 import { Upload } from '@/utils/upload'
 import { Markdown } from '@/utils/markdownParser'
@@ -189,6 +190,8 @@ export function getEditorTools(
 		program: {
 			class: Program,
 			config: { studentView },
+			// Exercises already in a lesson still show; none can be added.
+			...(RUNS_PAUSED ? { toolbox: false } : {}),
 		},
 		markdown: {
 			class: Markdown,

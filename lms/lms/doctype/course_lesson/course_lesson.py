@@ -31,6 +31,25 @@ from lms.lms.permissions import (
 	get_locked_lessons,
 	unplaceable_assessments,
 )
+<<<<<<< HEAD
+=======
+from lms.lms.code_runner import refuse_added_exercises
+from lms.lms.embeds import get_rejected_embeds
+from lms.lms.lessons.assessments import lesson_assessment_rows
+from lms.lms.lessons.completion import get_lesson_course
+from lms.lms.lessons.content import get_editorjs_blocks, sanitize_editorjs
+from lms.lms.lessons.files import (
+	_references_vouched_by_owner,
+	_resolve_lesson_references,
+	get_unvouched_files,
+)
+from lms.lms.lessons.outline import update_lesson_count
+from lms.lms.lessons.progress import (
+	recalculate_course_progress,
+)
+from lms.lms.locking import locked_count
+from lms.lms.roles import Member
+>>>>>>> 9944eaa (chore: stop new programming exercises in lessons and batches)
 from lms.lms.utils import (
 	PRIVILEGED_ROLES,
 	compute_locked_lessons,
@@ -95,7 +114,9 @@ class CourseLesson(Document):
 		placements = {(row["assessment_type"], row["assessment_name"]) for row in rows}
 		if self.quiz_id and frappe.db.exists("LMS Quiz", self.quiz_id):
 			placements.add(("LMS Quiz", self.quiz_id))
-		refused = unplaceable_assessments(placements - self.stored_placements())
+		added = placements - self.stored_placements()
+		refuse_added_exercises(added)
+		refused = unplaceable_assessments(added)
 		if refused:
 			frappe.throw(
 				_("You are not authorized to add {0} to this lesson.").format(next(iter(refused))[1]),
