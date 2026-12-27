@@ -2,7 +2,8 @@ import type { TestCaseResult } from '@/components/ProgrammingExercises/ExerciseT
 import type { ConsoleLine } from '@/components/ProgrammingExercises/ExerciseConsole.vue'
 
 // While this is on, exercises are read-only: the page does not load the code
-// runner, and nobody can edit, run or submit code.
+// runner, nobody can edit, run or submit code, and no exercise can be added to
+// a lesson or a batch.
 // Keep in sync with RUNS_PAUSED in lms/lms/code_runner.py.
 export const RUNS_PAUSED = true
 

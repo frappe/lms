@@ -23,6 +23,7 @@ from lms.lms.access.lesson import (
 	can_access_lesson,
 	get_locked_lessons_of,
 )
+from lms.lms.code_runner import refuse_added_exercises
 from lms.lms.embeds import get_rejected_embeds
 from lms.lms.lessons.assessments import lesson_assessment_rows
 from lms.lms.lessons.completion import get_lesson_course
@@ -129,7 +130,9 @@ class CourseLesson(Document):
 		placements = {(row["assessment_type"], row["assessment_name"]) for row in rows}
 		if self.quiz_id and frappe.db.exists("LMS Quiz", self.quiz_id):
 			placements.add(("LMS Quiz", self.quiz_id))
-		refused = unplaceable_assessments(placements - self.stored_placements())
+		added = placements - self.stored_placements()
+		refuse_added_exercises(added)
+		refused = unplaceable_assessments(added)
 		if refused:
 			frappe.throw(
 				_("You are not authorized to add {0} to this lesson.").format(next(iter(refused))[1]),
