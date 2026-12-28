@@ -16,7 +16,7 @@ from lms.lms.roles import Member, Role
 from lms.lms.users.members import add_member, get_member, get_members
 from lms.lms.users.people_search import get_people_details, search_people, search_users_by_role
 from lms.lms.users.search import search_user_ids, search_users, user_query
-from lms.lms.users.signup import MIN_USERNAME_LENGTH, on_login, sign_up
+from lms.lms.users.signup import MIN_USERNAME_LENGTH, on_login, sign_up, validate_signup_form
 from lms.patches.v2_0.limit_moderator_user_access import execute as limit_moderator_user_access
 from lms.tests.test_helpers import BaseTestUtils
 
@@ -57,6 +57,7 @@ class TestSignupReplies(BaseTestUtils):
 		return {
 			"new": self._sign_up(f"su-new-{frappe.generate_hash(length=6)}@example.com"),
 			"registered": self._sign_up(self.enabled),
+			"registered, with a space": self._sign_up(f" {self.enabled.upper()}"),
 			"disabled": self._sign_up(self.disabled),
 		}
 
@@ -65,6 +66,24 @@ class TestSignupReplies(BaseTestUtils):
 			replies = self._replies()
 		self.assertEqual(len(set(replies.values())), 1, replies)
 		self.assertEqual(replies["new"][0], 1)
+
+	def test_a_refused_form_is_refused_whatever_the_address(self):
+		for name, category in (("", ""), (" ", ""), ("x" * 131, ""), ("Some One", "No Such Category")):
+			for email in (self.enabled, f"su-new-{frappe.generate_hash(length=6)}@example.com"):
+				with self.subTest(name=name, email=email), self.assertRaises(frappe.ValidationError):
+					sign_up(email, name, True, category)
+
+	def test_two_people_with_the_longest_name_can_sign_up(self):
+		for _ in range(2):
+			email = f"su-long-{frappe.generate_hash(length=6)}@example.com"
+			sign_up(email, "x" * 130, True, "")
+			self.assertTrue(frappe.db.exists("User", {"email": email}))
+
+	def test_a_site_without_a_blank_category_does_not_require_one(self):
+		with patch.object(type(frappe.get_meta("User")), "get_options", return_value="Student\nTeacher"):
+			self.assertEqual(validate_signup_form("Some One", ""), "Some One")
+			with self.assertRaises(frappe.ValidationError):
+				validate_signup_form("Some One", "No Such Category")
 
 	def test_an_existing_address_gets_no_mail_and_no_new_user(self):
 		before = frappe.db.count("User")
