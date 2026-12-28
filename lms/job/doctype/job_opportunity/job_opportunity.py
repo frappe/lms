@@ -69,11 +69,8 @@ class JobOpportunity(Document):
 		work_mode: DF.Literal["", "Remote", "Hybrid", "On-site"]
 	# end: auto-generated types
 
-	def before_insert(self) -> None:
-		if not frappe.db.get_single_value("LMS Settings", "allow_job_posting") and not Member().is_moderator:
-			frappe.throw(_("Job posting is turned off on this site."), frappe.PermissionError)
-
 	def validate(self) -> None:
+		self.validate_posting_is_on()
 		# v16's sanitizer passes JSON-shaped HTML through as is.
 		self.description = sanitize_rich_text(self.description)
 		# An empty one is reported as missing, as the other mandatory fields are.
@@ -81,6 +78,13 @@ class JobOpportunity(Document):
 			validate_url(self.company_website, True, ["http", "https"])
 		validate_attachable_file(self, "company_logo")
 		self.company_logo = validate_image(self.company_logo)
+
+	def validate_posting_is_on(self) -> None:
+		"""With posting off, a poster can still close a post, but not publish one or change an open one."""
+		if self.status == "Closed" and not self.is_new():
+			return
+		if not frappe.db.get_single_value("LMS Settings", "allow_job_posting") and not Member().is_moderator:
+			frappe.throw(_("Job posting is turned off on this site."), frappe.PermissionError)
 
 	def autoname(self) -> None:
 		if not self.name:
