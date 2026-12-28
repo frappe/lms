@@ -94,6 +94,12 @@ class BaseTestUtils(FrappeTestCase):
 	for cleanup.
 	"""
 
+	@classmethod
+	def setUpClass(cls):
+		# Tests run and place exercises; the pause has its own tests, which turn it on.
+		cls.enterClassContext(patch("lms.lms.code_runner.RUNS_PAUSED", False))
+		super().setUpClass()
+
 	def setUp(self):
 		super().setUp()
 		frappe.db.savepoint("lms_test")

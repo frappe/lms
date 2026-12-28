@@ -1,3 +1,5 @@
+import { RUNS_PAUSED } from '@/pages/ProgrammingExercises/exerciseRunFlow'
+
 // Exercises on one lesson share a <head>, so the runner script loads once per
 // URL. A failed load is forgotten so the next exercise retries.
 const loads = new Map<string, Promise<void>>()
@@ -14,7 +16,11 @@ const appendScript = (src: string): Promise<void> =>
 		document.head.appendChild(script)
 	})
 
+const PAUSED_MESSAGE =
+	'Programming exercises are read-only for now. Code cannot be run or submitted.'
+
 export function loadLiveCode(src: string): Promise<void> {
+	if (RUNS_PAUSED) return Promise.reject(new Error(__(PAUSED_MESSAGE)))
 	const pending = loads.get(src)
 	if (pending) return pending
 	const load = appendScript(src).catch((failure: unknown) => {
@@ -50,6 +56,7 @@ export function runLiveCode(options: {
 	stdin: string
 	onStderr: (text: string) => void
 }): Promise<string> {
+	if (RUNS_PAUSED) return Promise.reject(new Error(__(PAUSED_MESSAGE)))
 	return new Promise((resolve, reject) => {
 		const stdout: string[] = []
 		let exited = false

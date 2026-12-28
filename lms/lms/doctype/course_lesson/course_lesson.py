@@ -16,6 +16,7 @@ from frappe.utils import add_to_date, cint, now_datetime
 from frappe.utils.response import send_private_file
 from frappe.utils.telemetry import capture
 
+from lms.lms.code_runner import refuse_added_exercises
 from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 	batched_enrollment_updates,
 	update_enrollment,
@@ -84,7 +85,9 @@ class CourseLesson(Document):
 		placements = {(row["assessment_type"], row["assessment_name"]) for row in rows}
 		if self.quiz_id and frappe.db.exists("LMS Quiz", self.quiz_id):
 			placements.add(("LMS Quiz", self.quiz_id))
-		refused = unplaceable_assessments(placements - self.stored_placements())
+		added = placements - self.stored_placements()
+		refuse_added_exercises(added)
+		refused = unplaceable_assessments(added)
 		if refused:
 			frappe.throw(
 				_("You are not authorized to add {0} to this lesson.").format(next(iter(refused))[1]),

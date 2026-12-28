@@ -4,6 +4,17 @@
 		:breadcrumbs="breadcrumbs"
 	/>
 	<div
+		v-if="RUNS_PAUSED"
+		data-testid="runs-paused"
+		class="p-3 text-sm bg-surface-amber-1 text-ink-gray-8"
+	>
+		{{
+			__(
+				'Programming exercises are read-only for now. Code cannot be run or submitted.'
+			)
+		}}
+	</div>
+	<div
 		v-if="falconError"
 		class="flex items-center justify-between p-3 text-sm bg-surface-amber-1 text-ink-amber-2"
 	>
@@ -36,6 +47,7 @@
 				:duration="duration"
 				:running="running"
 				:canRun="canRun"
+				:readOnly="RUNS_PAUSED"
 				:saved="saved"
 				@run="submitCode"
 				@reset="resetCode"
@@ -45,6 +57,7 @@
 						:modelValue="code"
 						@update:modelValue="editCode"
 						:language="editorLanguage"
+						:readonly="running || RUNS_PAUSED"
 						:label="__('Your Code')"
 					/>
 				</template>
@@ -89,6 +102,7 @@ import {
 	useKeyboardShortcuts,
 } from '@/composables/useKeyboardShortcuts'
 import {
+	RUNS_PAUSED,
 	boilerplateFor,
 	collectOutputs,
 	draftWriter,
@@ -174,6 +188,7 @@ onMounted(() => {
 	checkIfInLesson()
 	fetchSubmission()
 	loadExercise()
+	if (RUNS_PAUSED) return
 	// falconError was declared, rendered and used to gate Run, but nothing ever
 	// assigned it: a runtime that failed to load said nothing at all, and the
 	// author found out twenty seconds later as "Execution timed out".
@@ -426,7 +441,11 @@ const loadFalcon = async (): Promise<void> => {
 }
 
 const canRun = computed<boolean>(
-	() => falconReady.value && !falconError.value && ownsSubmission.value
+	() =>
+		!RUNS_PAUSED &&
+		falconReady.value &&
+		!falconError.value &&
+		ownsSubmission.value
 )
 
 const submitCode = async () => {
@@ -441,6 +460,7 @@ const submitCode = async () => {
 }
 
 const runCode = async () => {
+	if (RUNS_PAUSED) return
 	// The endpoint wants one output per case in idx order, so the run and the
 	// merge below both walk this one ordered list.
 	const cases: ExerciseTestCase[] = orderCasesForRun(
@@ -539,7 +559,7 @@ useKeyboardShortcuts({
 const createSubmission = async () => {
 	// Guarded here, not on the button, because Mod+Enter reaches it too. A
 	// preview would otherwise write a real submission under the author's name.
-	if (props.preview) return
+	if (props.preview || RUNS_PAUSED) return
 	if (!results.value.length) return
 	const codeToSave = code.value.replace(storedPrefix.value, '')
 
