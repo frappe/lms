@@ -325,6 +325,9 @@ class TestDiscussionParticipants(BaseTestUtils):
 		crowd = [self._user(f"Crowd {i}") for i in range(cap + 1)]
 		for user in (peer, muted, *crowd):
 			self._create_enrollment(user, self.course)
+			if not hasattr(frappe, "website_user_methods"):
+				# Frappe v16 notifies by email, which is always the user ID there.
+				frappe.db.set_value("User", user, "email", user)
 		topic = self.ask(self.learner)
 
 		def notified(people):

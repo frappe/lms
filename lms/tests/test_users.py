@@ -98,6 +98,8 @@ class TestSignupReplies(BaseTestUtils):
 
 	def test_sign_up_is_rate_limited_per_minute(self):
 		"""The limiter counts only inside a request; a sign-up page call is one."""
+		if not frappe.get_meta("Website Settings").has_field("max_signups_per_minute"):
+			self.skipTest("Frappe v16 has no per-minute sign-up setting")
 		frappe.db.set_single_value("Website Settings", "max_signups_per_minute", 2)
 		frappe.clear_document_cache("Website Settings", "Website Settings")
 		set_request(method="POST", path="/api/method/lms.lms.users.signup.sign_up")
