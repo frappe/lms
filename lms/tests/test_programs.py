@@ -125,6 +125,23 @@ class TestProgramGuards(BaseTestUtils):
 		progress = frappe.db.get_value("LMS Program Member", {"parent": program.name}, "progress")
 		self.assertEqual(progress, 100)
 
+	def test_an_instructor_orders_only_their_own_courses(self):
+		other = self._create_user_with_other_email("Program Stranger", ["LMS Instructor"]).name
+		frappe.set_user(other)
+		with self.assertRaises(frappe.PermissionError):
+			self.new_program(enforce_course_order=1)
+		program = self.new_program()
+		program.enforce_course_order = 1
+		with self.assertRaises(frappe.PermissionError):
+			program.save()
+		frappe.set_user("Administrator")
+		frappe.db.set_value("LMS Course", self.first, "published", 0)
+		frappe.set_user(other)
+		with self.assertRaises(frappe.PermissionError):
+			self.new_program()
+		frappe.set_user(self.instructor)
+		self.assertTrue(self.new_program(enforce_course_order=1).name)
+
 	def test_course_order_holds_on_the_server(self):
 		# B-12: the order was only a greyed-out card.
 		self.new_program(enforce_course_order=1, program_members=[{"member": self.learner}])

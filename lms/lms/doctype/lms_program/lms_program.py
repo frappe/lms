@@ -10,7 +10,7 @@ from frappe.query_builder import Bracket
 
 from lms.lms.access.assessment_lists import authored_condition
 from lms.lms.access.authored import has_authored_content_permission
-from lms.lms.access.course import render_condition
+from lms.lms.access.course import can_access_course, courses_authored_by, render_condition
 from lms.lms.access.sharing import SharedWithStaffOnly
 from lms.lms.course_details import build_course_cards
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
@@ -66,6 +66,7 @@ class LMSProgram(SharedWithStaffOnly, AuthoredDocument, Document):
 
 	def validate(self) -> None:
 		self.validate_program_courses()
+		self.validate_added_courses()
 		self.validate_program_members()
 		self.update_count()
 
@@ -77,6 +78,25 @@ class LMSProgram(SharedWithStaffOnly, AuthoredDocument, Document):
 				_("Course {0} has already been added to this program.").format(
 					frappe.bold(next(iter(duplicates)))
 				)
+			)
+
+	def validate_added_courses(self) -> None:
+		"""An enforced order keeps the program's members out of a course, so only the course's own
+		authors put it in such a program. Any other program takes the courses its author can open."""
+		user = frappe.session.user
+		if Member(user).is_moderator:
+			return
+		before = self.get_doc_before_save()
+		newly_ordered = self.enforce_course_order and not (before and before.enforce_course_order)
+		stored = {row.course for row in before.program_courses} if before and not newly_ordered else set()
+		added = {row.course for row in self.program_courses} - stored
+		if self.enforce_course_order:
+			allowed = courses_authored_by(user, added)
+		else:
+			allowed = {course for course in added if can_access_course(course, user=user)}
+		if added - allowed:
+			frappe.throw(
+				_("You are not authorized to add this course to the program."), frappe.PermissionError
 			)
 
 	def validate_program_members(self) -> None:
