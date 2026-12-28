@@ -4,6 +4,7 @@ import secrets
 from typing import TYPE_CHECKING
 
 import frappe
+from frappe.core.doctype.file.utils import get_safe_file_name
 from frappe.model.document import Document
 
 from lms.lms.course_transfer.archive import (
@@ -30,7 +31,8 @@ def export_course_zip(course_name: str, as_file: bool = False) -> str | None:
 	assets = get_course_assets(course, lessons, instructors, evaluator)
 	assessments, questions, test_cases = get_course_assessments(lessons)
 	safe_time = frappe.utils.now_datetime().strftime("%Y%m%d_%H%M%S")
-	zip_filename = f"{course.name}_{safe_time}_{secrets.token_hex(4)}.zip"
+	# A rename may put a path in the course's name.
+	zip_filename = f"{get_safe_file_name(course.name)}_{safe_time}_{secrets.token_hex(4)}.zip"
 	return create_course_zip(
 		zip_filename,
 		course,
