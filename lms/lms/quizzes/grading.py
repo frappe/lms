@@ -97,7 +97,8 @@ def process_results(results: list, quiz_details: dict) -> dict[str, Any]:
 			# An evaluator grades it later; whatever marks the page sent do not count.
 			result["marks"] = 0
 			answer = re.sub(
-				r'<img[^>]*src\s*=\s*["\'](?=data:)(.*?)["\']',
+				# Up to the next tag only, or a run of open tags reads the answer once for each.
+				r'<img[^<>]*src\s*=\s*["\'](?=data:)(.*?)["\']',
 				partial(_save_file, answer_files),
 				result["answer"][0],
 			)

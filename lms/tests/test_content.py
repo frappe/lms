@@ -1,5 +1,6 @@
 import json
 import re
+import time
 import unittest
 from pathlib import Path
 
@@ -11,7 +12,7 @@ from lms.lms.catalog.batches import get_batch_count, get_batches
 from lms.lms.catalog.courses import get_courses
 from lms.lms.doctype.lms_course_review.lms_course_review import save_review
 from lms.lms.html_sanitizer import FORM_CONTROL_TAGS
-from lms.lms.lessons.content import SANITISER_ARTEFACTS, sanitize_editorjs
+from lms.lms.lessons.content import SANITISER_ARTEFACTS, sanitize_editorjs, undo_sanitiser_artefacts
 from lms.lms.list_filters import MAX_PAGE_LENGTH
 from lms.lms.schedule_utils import get_evaluation_display_timezone
 from lms.tests.test_helpers import BaseTestUtils
@@ -63,6 +64,17 @@ class TestEditorJsSanitisation(unittest.TestCase):
 		stored = sanitize_editorjs(deep)
 		self.assertIn("&lt;img", stored)
 		self.assertNotIn("u003c", stored.lower())
+
+	def test_a_repair_reads_the_text_once(self):
+		opening = r'="\&quot;'
+		self.assertEqual(
+			undo_sanitiser_artefacts(rf'<a href{opening}x\&quot;" rel="noopener noreferrer">{opening}'),
+			rf"<a href=\"x\" rel=\"noopener noreferrer\">{opening}",
+		)
+		started = time.monotonic()
+		for text in (opening * 40_000, r'\&quot;"' + opening * 40_000):
+			self.assertEqual(undo_sanitiser_artefacts(text), text)
+		self.assertLess(time.monotonic() - started, 2)
 
 	def test_repair_rules_match_the_frontend(self):
 		source = (Path(lms.__file__).parent.parent / "frontend/src/utils/lessonForm.ts").read_text()
