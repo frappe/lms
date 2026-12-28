@@ -13,7 +13,7 @@ import werkzeug.utils
 from werkzeug.exceptions import HTTPException
 from werkzeug.wrappers import Response
 
-from lms.lms.compat import x_accel_response
+from lms.lms.compat import hash_sid, x_accel_response
 from lms.lms.scorm import storage, tracking
 from lms.lms.utils import acting_as
 
@@ -59,7 +59,14 @@ def get_play_url(package: frappe._dict, lesson: str) -> str:
 
 def get_play_prefix(package: str, lesson: str) -> str:
 	token = frappe.generate_hash(length=32)
-	claims = {"user": frappe.session.user, "package": package, "lesson": lesson}
+	sid, user = frappe.session.sid, frappe.session.user
+	claims = {
+		"user": user,
+		"package": package,
+		"lesson": lesson,
+		# A guest or an API key has no login: Frappe gives their user as the session.
+		"session": hash_sid(sid) if sid != user else None,
+	}
 	frappe.cache.set_value(get_cache_key(token), claims, expires_in_sec=PLAY_TOKEN_TTL)
 	return f"/{PLAY_PREFIX}{token}/{package}/"
 
@@ -116,7 +123,7 @@ def check_token_access(token: str, claims: frappe._dict, is_launch: bool) -> Non
 	if not is_launch and frappe.cache.get_value(key):
 		return
 	try:
-		if not frappe.db.get_value("User", claims.user, "enabled"):
+		if has_logged_out(claims.session) or not frappe.db.get_value("User", claims.user, "enabled"):
 			raise frappe.PermissionError
 		with acting_as(claims.user):
 			check_access(claims.package, [claims.lesson])
@@ -125,6 +132,15 @@ def check_token_access(token: str, claims: frappe._dict, is_launch: bool) -> Non
 		frappe.cache.delete_value(key)
 		raise
 	frappe.cache.set_value(key, 1, expires_in_sec=ACCESS_TTL)
+
+
+def has_logged_out(session: str | None) -> bool:
+	"""Whether the login a token was made in is over: logout and a password change delete its row."""
+	Sessions = frappe.qb.DocType("Sessions")
+	return (
+		bool(session)
+		and not frappe.qb.from_(Sessions).select(Sessions.sid).where(Sessions.sid == session).run()
+	)
 
 
 def check_access(package: str, lessons: list[str | None]) -> str:

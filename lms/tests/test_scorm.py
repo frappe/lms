@@ -10,6 +10,7 @@ import frappe
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
+from lms.lms.compat import hash_sid
 from lms.lms.doctype.course_chapter.course_chapter import get_course_outline, get_scorm_playback
 from lms.lms.doctype.lms_enrollment import lms_enrollment
 from lms.lms.lessons.completion import save_progress, save_scorm_progress
@@ -306,6 +307,20 @@ class TestScormServing(ScormPackageMixin, BaseTestUtils):
 	def test_a_play_token_stops_working_once_the_learner_loses_access(self):
 		path = self._play_path()
 		frappe.db.delete("LMS Enrollment", {"member": self.learner.name, "course": self.course_a.name})
+		with self.assertRaises(frappe.PermissionError):
+			self._render_as("Guest", path)
+
+	def test_a_play_token_ends_with_the_login_it_was_made_in(self):
+		sessions = frappe.qb.DocType("Sessions")
+		sid = frappe.generate_hash()
+		columns = (sessions.sid, sessions.user, sessions.status)
+		frappe.qb.into(sessions).columns(*columns).insert(hash_sid(sid), self.learner.name, "Active").run()
+		frappe.set_user(self.learner.name)
+		frappe.session.sid = sid
+		path = get_play_url(self.package_a, self.lesson_a).removeprefix("/")
+		frappe.set_user("Administrator")
+		self.assertEqual(self._page(self._render_as("Guest", path)), "<p>a-index</p>")
+		frappe.qb.from_(sessions).delete().where(sessions.sid == hash_sid(sid)).run()
 		with self.assertRaises(frappe.PermissionError):
 			self._render_as("Guest", path)
 
