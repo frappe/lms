@@ -242,20 +242,6 @@ def user_meta(app_path: str) -> dict[str, Any] | frappe._dict:
 	}
 
 
-def badge_meta(app_path: str) -> dict[str, Any] | frappe._dict:
-	_page, badge_name, email = app_path.split("/")[:3]
-	badge = frappe.db.get_value("LMS Badge", badge_name, ["title", "image", "description"], as_dict=True)
-	if not badge:
-		return frappe._dict()
-	return {
-		"title": badge.title,
-		"image": badge.image,
-		"description": badge.description,
-		"keywords": f"{badge.title}, {badge.description}",
-		"link": get_lms_route(f"badges/{badge_name}/{email}"),
-	}
-
-
 def assessment_meta(doctype: str, name: str, route: str) -> dict[str, Any] | frappe._dict:
 	if not frappe.db.exists(doctype, name) or not can_read(doctype, name):
 		return frappe._dict()
@@ -306,7 +292,6 @@ DOCUMENT_PAGES = (
 	(r"^batches/.*$", batch_page_meta),
 	(r"^job-openings/.*$", job_opening_meta),
 	(r"^user/.*$", user_meta),
-	(r"^badges/.*/.*$", badge_meta),
 	(r"^quizzes/[^/]+$", quiz_meta),
 	(r"^assignments/edit/[^/]+$", assignment_meta),
 )

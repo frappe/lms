@@ -301,6 +301,20 @@ class TestShellMetaScope(BaseTestUtils):
 					self.assertNotIn(title, str(meta))
 					self.assertFalse(meta.get("description"))
 
+	def test_a_badge_has_no_page_to_describe(self):
+		badge = frappe.get_doc(
+			doctype="LMS Badge",
+			title=f"Meta Badge {frappe.generate_hash(length=6)}",
+			description="Not public",
+			image="/assets/lms/images/badge.png",
+			reference_doctype="LMS Enrollment",
+			event="New",
+			user_field="member",
+			condition="{}",
+			enabled=0,
+		).insert()
+		self.assertEqual(self.meta_as("Guest", f"badges/{badge.name}/x"), {})
+
 	def test_a_profile_renders_only_for_lms_members(self):
 		"""E-17: get_profile_details' rule."""
 		path = f"user/{frappe.db.get_value('User', self.author.name, 'username')}"
