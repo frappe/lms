@@ -1,12 +1,14 @@
 """Files people attach: which they may use, and images pasted into text."""
 
 import mimetypes
+import re
 
 import frappe
 from bs4 import BeautifulSoup, Comment
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import strip_html
+from frappe.query_builder.functions import Locate
+from frappe.utils import get_datetime, sanitize_html, strip_html
 
 from lms.lms.roles import Member
 
@@ -122,6 +124,51 @@ def validate_attachable_file(doc: Document, fieldname: str) -> None:
 			),
 			frappe.PermissionError,
 		)
+
+
+PRIVATE_FILES = "/private/files/"
+
+
+def get_borrowed_files(doc: Document, fields: tuple[str, ...]) -> list[str]:
+	"""Private files of other users that this save newly cites in `fields`. A file uploaded
+	since the last save is new too: its URL was cited before it held anything."""
+	before = doc.get_doc_before_save()
+	cited = _text_of(doc, fields)
+	stored = _text_of(before, fields) if before else ""
+	last_saved = get_datetime(before.modified) if before else None
+	uploads = {}
+	for row in _private_files_in(cited):
+		if row.file_url in cited:
+			# The earliest row is the upload.
+			uploads.setdefault(row.file_url, row)
+	return [
+		url
+		for url, upload in uploads.items()
+		if upload.owner != frappe.session.user and (url not in stored or upload.creation > last_saved)
+	]
+
+
+def _text_of(doc: Document, fields: tuple[str, ...]) -> str:
+	"""As written, and as Frappe stores it: it cleans the text after validate."""
+	written = [doc.get(field) or "" for field in fields]
+	return "\n".join(written + [sanitize_html(text, always_sanitize=True) for text in written])
+
+
+def _private_files_in(text: str) -> list[dict]:
+	# Each citation with enough after it for its URL, as the text can be long.
+	starts = [match.start() for match in re.finditer(PRIVATE_FILES, text)]
+	if not starts:
+		return []
+	citations = "\n".join(text[start : start + 300] for start in starts)
+	file = frappe.qb.DocType("File")
+	query = (
+		frappe.qb.from_(file)
+		.select(file.file_url, file.owner, file.creation)
+		.where((file.is_private == 1) & file.file_url.like(f"{PRIVATE_FILES}%"))
+		.where(Locate(file.file_url, citations) > 0)
+		.orderby(file.creation, file.name)
+	)
+	return query.run(as_dict=True)
 
 
 MAX_INLINE_IMAGES = 10

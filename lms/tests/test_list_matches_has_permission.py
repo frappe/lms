@@ -6,6 +6,7 @@ from lms.tests.permission_fixtures import PermissionMatrixCase
 
 # Doctypes whose list and has_permission differ on purpose.
 KNOWN_DIFFERENCES = {
+	"File": "Anyone may read a public file or folder; Frappe lists a learner only their own.",
 	"LMS Certificate": "A published certificate is read by name; the list would name every certified learner.",
 }
 

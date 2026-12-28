@@ -80,6 +80,7 @@ permission_query_conditions = {
 	"Notification Log": "lms.lms.learner_access.get_hidden_query_conditions",
 	"Tag": "lms.lms.learner_access.get_hidden_query_conditions",
 	"Event": "lms.lms.learner_access.get_hidden_query_conditions",
+	"File": "lms.lms.access.files.get_file_query_conditions",
 	"Discussion Topic": "lms.lms.discussions.access.get_topic_query_conditions",
 	"Discussion Reply": "lms.lms.discussions.access.get_reply_query_conditions",
 	"LMS Course": "lms.lms.doctype.lms_course.lms_course.get_permission_query_conditions",
@@ -153,6 +154,8 @@ override_doctype_class = {
 	"Discussion Topic": "lms.lms.discussions.threads.LMSDiscussionTopic",
 	"Discussion Reply": "lms.lms.discussions.threads.LMSDiscussionReply",
 }
+
+extend_doctype_class = {"File": ["lms.lms.access.files.RestrictedFile"]}
 
 # Document Events
 # ---------------

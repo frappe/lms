@@ -1,5 +1,6 @@
 """Which questions show a private file, so serve_question_resource knows who may open it."""
 
+from datetime import datetime
 from typing import NamedTuple
 
 import frappe
@@ -44,10 +45,10 @@ class _QuestionReference(NamedTuple):
 	untouched: bool
 
 
-def _cites_by_author(file_url: str, author: str) -> list[tuple[str, bool]]:
+def _cites_by_author(file_url: str, author: str, uploaded_on: datetime) -> list[tuple[str, bool]]:
 	"""(question, explanation_only) for each question `author` may have written that cites
 	file_url, in one query. A content match vouches only through its author, so other
-	questions are not searched."""
+	questions are not searched, nor those last saved before the upload."""
 	question = frappe.qb.DocType("LMS Question")
 	content_author = frappe.qb.DocType("LMS Content Author")
 	authored = (
@@ -64,6 +65,7 @@ def _cites_by_author(file_url: str, author: str) -> list[tuple[str, bool]]:
 		.select(question.name, *(question[field] for field in QUESTION_MEDIA_FIELDS))
 		.where(cited)
 		.where(question.name.isin(authored) | (question.owner == author))
+		.where(question.modified >= uploaded_on)
 		.run()
 	)
 	cites = []
@@ -105,6 +107,7 @@ def _resolve_question_references(file_url: str) -> list[_QuestionReference]:
 		"File",
 		filters={"file_url": file_url, "is_private": 1},
 		fields=[
+			"file_url",
 			"owner",
 			"creation",
 			"modified",
@@ -114,6 +117,8 @@ def _resolve_question_references(file_url: str) -> list[_QuestionReference]:
 		],
 		order_by="creation asc, name asc",
 	)
+	# The database compares without case, the disk does not.
+	file_rows = [row for row in file_rows if row.file_url == file_url]
 	canonical_owner = file_rows[0].owner if file_rows else None
 
 	refs = [
@@ -134,7 +139,7 @@ def _resolve_question_references(file_url: str) -> list[_QuestionReference]:
 	]
 
 	if canonical_owner:
-		for name, explanation_only in _cites_by_author(file_url, canonical_owner):
+		for name, explanation_only in _cites_by_author(file_url, canonical_owner, file_rows[0].creation):
 			refs.append(_QuestionReference(name, explanation_only, False, canonical_owner, True, True))
 
 	return refs
