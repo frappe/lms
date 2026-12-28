@@ -231,7 +231,11 @@ doc_events = {
 		"on_trash": "lms.lms.doctype.evaluator_schedule.evaluator_schedule.delete_evaluator_schedule",
 	},
 	# Product events for Pulse: one per step a site takes (see lms.lms.telemetry).
-	"LMS Course": {"validate": CHILD_ROW_MOVE_GATE, "on_update": "lms.lms.telemetry.course_saved"},
+	"LMS Course": {
+		"validate": CHILD_ROW_MOVE_GATE,
+		"before_rename": "lms.lms.utils.refuse_shared_name",
+		"on_update": "lms.lms.telemetry.course_saved",
+	},
 	"Course Chapter": {"validate": CHILD_ROW_MOVE_GATE, "after_insert": "lms.lms.telemetry.chapter_created"},
 	# A course built with AI from another course reads each lesson edit, so Lumi never teaches a stale copy.
 	"Course Lesson": {
@@ -240,7 +244,11 @@ doc_events = {
 		"on_trash": "lms.lms.ai.course_material.lesson_changed",
 	},
 	"Google Calendar": {"validate": "lms.lms.evaluations.google_calendar.refuse_calendar_for_staff"},
-	"LMS Batch": {"validate": CHILD_ROW_MOVE_GATE, "on_update": "lms.lms.telemetry.batch_saved"},
+	"LMS Batch": {
+		"validate": CHILD_ROW_MOVE_GATE,
+		"before_rename": "lms.lms.utils.refuse_shared_name",
+		"on_update": "lms.lms.telemetry.batch_saved",
+	},
 	"LMS Live Class": {"after_insert": "lms.lms.telemetry.live_class_created"},
 	# An AI course's score and pass date follow the learner's progress and quiz results.
 	"LMS Enrollment": {

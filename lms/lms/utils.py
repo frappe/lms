@@ -6,6 +6,7 @@ from typing import Any
 
 import frappe
 from frappe import _
+from frappe.model.document import Document
 from frappe.utils.caching import site_cache
 
 from lms.lms.telemetry import demo_course
@@ -117,6 +118,17 @@ def slugify(title: str, used_slugs: list = None) -> str:
 # Course Instructor rows that several lookups key on `parent` alone, so the two
 # never take the same name.
 SLUGS_SHARED_WITH = {"LMS Course": "LMS Batch", "LMS Batch": "LMS Course"}
+
+
+def refuse_shared_name(doc: Document, method: str, old: str, new: str, merge: bool = False) -> None:
+	"""before_rename: a rename keeps the rule generate_slug starts a course or batch with."""
+	other = SLUGS_SHARED_WITH[doc.doctype]
+	# Frappe strips the name only after this.
+	if frappe.db.exists(other, new.strip()):
+		frappe.throw(
+			_("The name {0} is taken by a {1}. Choose another one.").format(new, _(other)),
+			frappe.DuplicateEntryError,
+		)
 
 
 def generate_slug(title: str, doctype: str, reserved: frozenset[str] = frozenset()) -> str:

@@ -801,6 +801,14 @@ class TestStaffScope(BaseTestUtils):
 			self._create_enrollment(self.learner, course)
 		self.assertEqual(get_filing_course(quiz, self.learner), max(joined))
 
+	def test_a_course_cannot_be_renamed_to_a_batchs_name(self):
+		frappe.set_user(self.author)
+		for name in (self.batch.name, f" {self.batch.name}"):
+			with self.subTest(name=name), self.assertRaises(frappe.DuplicateEntryError):
+				frappe.rename_doc("LMS Course", self.course.name, name)
+		new_name = f"renamed-{frappe.generate_hash(length=6)}"
+		self.assertEqual(frappe.rename_doc("LMS Course", self.course.name, new_name), new_name)
+
 	def test_what_a_learner_told_the_tutor_is_in_no_staff_view(self):
 		enrollment = frappe.db.get_value(
 			"LMS Enrollment", {"course": self.course.name, "member": self.learner}
