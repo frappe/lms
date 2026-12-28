@@ -6,7 +6,7 @@ from frappe.cache_manager import clear_defaults_cache
 from frappe.tests import change_settings
 from frappe.utils import add_days, now_datetime, nowdate
 
-from lms.lms.batches.notifications import send_batch_start_reminder
+from lms.lms.batches.notifications import send_batch_start_reminder, send_evaluation_deadline_reminder
 from lms.lms.course_notifications import send_notification_for_published_course
 from lms.lms.day1_email import SENT_KEY, Day1Email, first_admin, send_day1_email
 from lms.lms.doctype.lms_batch_enrollment import lms_batch_enrollment
@@ -230,6 +230,72 @@ class TestReminders(BaseTestUtils):
 			send_batch_start_reminder()
 			send_batch_start_reminder()
 		self.assertEqual([call.args[1].member for call in send_mail.call_args_list].count(self.learner), 1)
+
+	def evaluation_reminded(self):
+		with patch("lms.lms.batches.notifications.send_evaluation_deadline_mail") as send_mail:
+			send_evaluation_deadline_reminder()
+			send_evaluation_deadline_reminder()
+		return [call.args[1].member for call in send_mail.call_args_list]
+
+	def test_an_evaluation_deadline_reminder_reaches_an_uncertified_learner_once(self):
+		batch = self.batch(
+			end_date=add_days(nowdate(), 5), evaluation=1, evaluation_end_date=add_days(nowdate(), 10)
+		)
+		certified = self._user("Certified Learner")
+		self._create_batch_enrollment(self.learner, batch)
+		self._create_batch_enrollment(certified, batch)
+		self._create_certificate(self.course, certified)
+		reminded = self.evaluation_reminded()
+		self.assertEqual(reminded.count(self.learner), 1)
+		self.assertNotIn(certified, reminded)
+
+	def test_a_batch_missed_on_the_tenth_day_is_reminded_later(self):
+		batch = self.batch(
+			end_date=add_days(nowdate(), 2), evaluation=1, evaluation_end_date=add_days(nowdate(), 4)
+		)
+		self._create_batch_enrollment(self.learner, batch)
+		self.assertEqual(self.evaluation_reminded().count(self.learner), 1)
+
+	def test_a_learner_who_passed_the_evaluation_is_not_reminded(self):
+		batch = self.batch(
+			end_date=add_days(nowdate(), 5), evaluation=1, evaluation_end_date=add_days(nowdate(), 10)
+		)
+		self._create_batch_enrollment(self.learner, batch)
+		passed = [frappe._dict(member=self.learner, course=self.course)]
+		get_all = frappe.get_all
+
+		def with_a_pass(doctype, *args, **kwargs):
+			return passed if doctype == "LMS Certificate Evaluation" else get_all(doctype, *args, **kwargs)
+
+		with patch("lms.lms.batches.notifications.frappe.get_all", side_effect=with_a_pass):
+			self.assertNotIn(self.learner, self.evaluation_reminded())
+
+	def test_no_evaluation_deadline_reminder_before_the_ten_days_or_without_evaluation(self):
+		for fields in (
+			{
+				"evaluation": 1,
+				"evaluation_end_date": add_days(nowdate(), 11),
+				"end_date": add_days(nowdate(), 5),
+			},
+			{
+				"evaluation": 0,
+				"evaluation_end_date": add_days(nowdate(), 10),
+				"end_date": add_days(nowdate(), 5),
+			},
+		):
+			self._create_batch_enrollment(self.learner, self.batch(**fields))
+		self.assertNotIn(self.learner, self.evaluation_reminded())
+
+	def test_a_new_evaluation_end_date_allows_a_new_reminder(self):
+		name = self.batch(
+			end_date=add_days(nowdate(), 5), evaluation=1, evaluation_end_date=add_days(nowdate(), 10)
+		)
+		batch = frappe.get_doc("LMS Batch", name)
+		batch.db_set("evaluation_reminder_sent", 1)
+		batch.reload()
+		batch.evaluation_end_date = add_days(nowdate(), 20)
+		batch.save()
+		self.assertFalse(batch.evaluation_reminder_sent)
 
 	def test_enrollment_survives_a_failing_confirmation_email(self):
 		"""#2452: a mail that failed to render rolled back the whole enrolment."""

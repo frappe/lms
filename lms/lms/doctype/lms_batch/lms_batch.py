@@ -76,6 +76,7 @@ class LMSBatch(Document):
 		end_time: DF.Time
 		evaluation: DF.Check
 		evaluation_end_date: DF.Date | None
+		evaluation_reminder_sent: DF.Check
 		google_meet_account: DF.Link | None
 		instructors: DF.TableMultiSelect[CourseInstructor]
 		last_enrollment_date: DF.Date | None
@@ -127,6 +128,8 @@ class LMSBatch(Document):
 		self.validate_conferencing_provider()
 		if self.has_value_changed("start_date"):
 			self.start_reminder_sent = 0
+		if self.has_value_changed("evaluation_end_date"):
+			self.evaluation_reminder_sent = 0
 
 	def on_update(self) -> None:
 		if self.has_value_changed("published") and self.published:

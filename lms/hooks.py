@@ -258,6 +258,7 @@ scheduler_events = {
 		"lms.job.doctype.job_opportunity.job_opportunity.update_job_openings",
 		"lms.lms.doctype.lms_payment.lms_payment.send_payment_reminder",
 		"lms.lms.batches.notifications.send_batch_start_reminder",
+		"lms.lms.batches.notifications.send_evaluation_deadline_reminder",
 		"lms.lms.live_classes.reminders.send_live_class_reminder",
 		"lms.lms.lessons.titles.rename_settled_untitled_lessons",
 		"lms.lms.evaluations.jobs.clear_expired_time_off",
