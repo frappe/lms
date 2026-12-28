@@ -37,6 +37,7 @@ from lms.lms.telemetry import demo_batch, demo_course
 
 # What an author can teach from, as the upload button offers it.
 MATERIAL_TYPES = (".pdf", ".docx", ".txt", ".md")
+MAX_SOURCE_FILES = 50
 INLINE_TYPES = (".pdf", ".txt")
 
 
@@ -114,6 +115,7 @@ def connect_ai(provider: str, api_key: str, source: str | None = None) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@rate_limit(limit=60, seconds=3600, user_based=True)
 def add_source(
 	course: str, file_url: str | None = None, file_urls: list[str] | str | None = None
 ) -> list[dict]:
@@ -124,6 +126,8 @@ def add_source(
 	urls = frappe.parse_json(file_urls) if file_urls else [file_url]
 	if not urls or not all(isinstance(url, str) and url for url in urls):
 		frappe.throw(_("Pick a file to add."), title=_("No File"))
+	if len(urls) > MAX_SOURCE_FILES:
+		frappe.throw(_("Add at most {0} files at once.").format(MAX_SOURCE_FILES))
 	for url in urls:
 		_require_own_material(url)
 	material.add_sources(course, urls)

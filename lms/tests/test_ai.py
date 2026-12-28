@@ -281,6 +281,12 @@ class TestAICourseAccess(BaseTestUtils):
 		with self.assertRaises(frappe.PermissionError):
 			api.add_source(course, theirs)
 
+	def test_one_request_adds_a_limited_number_of_files(self):
+		course = self._course()
+		frappe.set_user(self.creator.name)
+		with self.assertRaisesRegex(frappe.ValidationError, "at most"):
+			api.add_source(course, file_urls=["/private/files/x.pdf"] * (api.MAX_SOURCE_FILES + 1))
+
 	def test_material_never_opens_as_a_web_page(self):
 		course = self._course()
 		frappe.set_user(self.creator.name)
