@@ -50,11 +50,8 @@ import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import { batchRouteLocation } from '@/composables/useBatchForms'
 import { useFormRoute } from '@/composables/useFormRoute'
-<<<<<<< HEAD
 import { submitResource } from '@/utils/resource'
-=======
 import { RUNS_PAUSED } from '@/pages/ProgrammingExercises/exerciseRunFlow'
->>>>>>> 9944eaa (chore: stop new programming exercises in lessons and batches)
 
 const props = defineProps({
 	batchName: {

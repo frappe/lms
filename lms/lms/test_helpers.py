@@ -79,21 +79,12 @@ class BaseTestUtils(IntegrationTestCase):
 	for cleanup.
 	"""
 
-<<<<<<< HEAD:lms/lms/test_helpers.py
-=======
 	@classmethod
 	def setUpClass(cls):
 		# Tests run and place exercises; the pause has its own tests, which turn it on.
 		cls.enterClassContext(patch("lms.lms.code_runner.RUNS_PAUSED", False))
 		super().setUpClass()
 
-	def set_request_ip(self, ip: str) -> None:
-		"""A request's IP, removed after the test: a leftover one makes later tests look up a country online."""
-		patcher = patch.object(frappe.local, "request_ip", ip)
-		patcher.start()
-		self.addCleanup(patcher.stop)
-
->>>>>>> 9944eaa (chore: stop new programming exercises in lessons and batches):lms/tests/test_helpers.py
 	def setUp(self):
 		super().setUp()
 		frappe.db.savepoint("lms_test")

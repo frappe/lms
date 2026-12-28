@@ -17,6 +17,7 @@ from frappe.utils import add_to_date, cint, now_datetime
 from frappe.utils.response import send_private_file
 from frappe.utils.telemetry import capture
 
+from lms.lms.code_runner import refuse_added_exercises
 from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 	batched_enrollment_updates,
 	update_enrollment,
@@ -31,25 +32,6 @@ from lms.lms.permissions import (
 	get_locked_lessons,
 	unplaceable_assessments,
 )
-<<<<<<< HEAD
-=======
-from lms.lms.code_runner import refuse_added_exercises
-from lms.lms.embeds import get_rejected_embeds
-from lms.lms.lessons.assessments import lesson_assessment_rows
-from lms.lms.lessons.completion import get_lesson_course
-from lms.lms.lessons.content import get_editorjs_blocks, sanitize_editorjs
-from lms.lms.lessons.files import (
-	_references_vouched_by_owner,
-	_resolve_lesson_references,
-	get_unvouched_files,
-)
-from lms.lms.lessons.outline import update_lesson_count
-from lms.lms.lessons.progress import (
-	recalculate_course_progress,
-)
-from lms.lms.locking import locked_count
-from lms.lms.roles import Member
->>>>>>> 9944eaa (chore: stop new programming exercises in lessons and batches)
 from lms.lms.utils import (
 	PRIVILEGED_ROLES,
 	compute_locked_lessons,

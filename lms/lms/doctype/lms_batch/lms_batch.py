@@ -14,6 +14,7 @@ from frappe.query_builder import Bracket
 from frappe.utils import add_days, cint, format_datetime, get_time, getdate, nowdate
 from pypika.terms import LiteralValue
 
+from lms.lms.code_runner import refuse_added_exercises
 from lms.lms.people import PeopleTable
 from lms.lms.permissions import (
 	CONFERENCING_ACCOUNT_FIELDS,
@@ -28,18 +29,7 @@ from lms.lms.permissions import (
 	is_site_administrator,
 	owns,
 )
-<<<<<<< HEAD
 from lms.lms.pricing import get_primary_currency, validate_prices
-=======
-from lms.lms.access.course import courses_authored_by
-from lms.lms.batches.notifications import send_notification_for_published_batch
-from lms.lms.code_runner import refuse_added_exercises
-from lms.lms.payments.callbacks import update_payment_record
-from lms.lms.people import PeopleTable
-from lms.lms.pricing import check_moderator_fields, get_primary_currency, validate_prices
-from lms.lms.roles import Member
-from lms.lms.services.conferencing import ConferencingService
->>>>>>> 9944eaa (chore: stop new programming exercises in lessons and batches)
 from lms.lms.student_view import batch_learners
 from lms.lms.telemetry import forget_demo_batch
 from lms.lms.user_emails import get_email_address, get_email_addresses
@@ -133,31 +123,20 @@ class LMSBatch(Document):
 		if not self.name and self.title:
 			self.name = generate_slug(self.title, "LMS Batch")
 
-<<<<<<< HEAD
 	def validate_added_assessments_and_courses(self):
 		"""A tagged Course Creator may add only assessments they administer and
 		courses they author. Checked against rows ADDED vs the stored batch, so
 		existing rows survive an edit made by someone else."""
-		user = frappe.session.user
-		roles = frappe.get_roles(user)
-		if is_site_administrator(user) or "Moderator" in roles or "Batch Evaluator" in roles:
-			return
-		if self.is_new():
-			return
-
-=======
-	def validate_added_assessments_and_courses(self) -> None:
-		"""Checked against rows ADDED vs the stored batch, so existing rows survive an
-		edit made by someone else. A Moderator adds anything."""
->>>>>>> 9944eaa (chore: stop new programming exercises in lessons and batches)
-		stored_assessments = {
-			(row.assessment_type, row.assessment_name)
-			for row in frappe.get_all(
-				"LMS Assessment",
-				filters={"parent": self.name},
-				fields=["assessment_type", "assessment_name"],
-			)
-		}
+		stored_assessments = set()
+		if not self.is_new():
+			stored_assessments = {
+				(row.assessment_type, row.assessment_name)
+				for row in frappe.get_all(
+					"LMS Assessment",
+					filters={"parent": self.name},
+					fields=["assessment_type", "assessment_name"],
+				)
+			}
 		added_assessments = [
 			row
 			for row in self.assessment
@@ -166,9 +145,12 @@ class LMSBatch(Document):
 		refuse_added_exercises({(row.assessment_type, row.assessment_name) for row in added_assessments})
 
 		user = frappe.session.user
-		if Member(user).is_moderator:
+		roles = frappe.get_roles(user)
+		if is_site_administrator(user) or "Moderator" in roles or "Batch Evaluator" in roles:
 			return
-		self.validate_added_courses(user)
+		if self.is_new():
+			return
+
 		self._validate_added_assessments(added_assessments, user)
 
 		stored_courses = set(frappe.get_all("Batch Course", filters={"parent": self.name}, pluck="course"))

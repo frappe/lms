@@ -60,11 +60,7 @@
 						:modelValue="code"
 						@update:modelValue="editCode"
 						:language="editorLanguage"
-<<<<<<< HEAD
-						:readonly="running"
-=======
-						:readonly="running || !ownsSubmission || RUNS_PAUSED"
->>>>>>> f18261f (chore: make programming exercises read-only for now)
+						:readonly="running || RUNS_PAUSED"
 						:label="__('Your Code')"
 					/>
 				</template>
@@ -471,16 +467,11 @@ const loadFalcon = async (): Promise<void> => {
 }
 
 const canRun = computed<boolean>(
-<<<<<<< HEAD
-	() => falconReady.value && !falconError.value && ownsSubmission.value
-=======
 	() =>
 		!RUNS_PAUSED &&
-		Boolean(exercise.value) &&
 		falconReady.value &&
 		!falconError.value &&
 		ownsSubmission.value
->>>>>>> f18261f (chore: make programming exercises read-only for now)
 )
 
 const submitCode = async () => {
