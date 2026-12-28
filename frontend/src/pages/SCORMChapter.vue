@@ -341,7 +341,7 @@ const enrollStudent = () => {
 // session. The SCORM API lives in its own window (the server inlines it, with the
 // learner's saved values) and posts here what the package sets.
 const PACKAGE_SANDBOX =
-	'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-pointer-lock allow-presentation'
+	'allow-scripts allow-forms allow-popups allow-modals allow-downloads allow-pointer-lock allow-presentation'
 
 const frame = ref(null)
 
