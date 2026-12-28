@@ -66,10 +66,11 @@ def process(package: str) -> None:
 			return
 		try:
 			values = extract(doc)
-		except (frappe.ValidationError, zipfile.BadZipFile, OSError) as e:
+		except (frappe.ValidationError, zipfile.BadZipFile) as e:
 			doc.db_set({"status": "Failed", "error": str(e)})
 			return
 		except Exception:
+			# An OSError names a path on the server, so only the log holds it.
 			frappe.log_error(f"SCORM package {package} could not be extracted")
 			doc.db_set({"status": "Failed", "error": _("The package could not be extracted.")})
 			return

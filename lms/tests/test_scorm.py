@@ -119,6 +119,11 @@ class TestScormExtraction(ScormPackageMixin, BaseTestUtils):
 					make_package_zip(extra=[(name, "<script>pwn</script>")]), "Invalid file path"
 				)
 
+	def test_a_failed_write_shows_no_path_of_the_server(self):
+		with patch.object(storage, "extract", side_effect=OSError(36, "File name too long", "/srv/site/x")):
+			doc = self._assert_failed(make_package_zip(), "could not be extracted")
+		self.assertNotIn("/srv", doc.error)
+
 	def test_symlinks_and_device_files_are_refused(self):
 		fifo = zipfile.ZipInfo("pipe")
 		fifo.external_attr = (stat.S_IFIFO | 0o644) << 16
