@@ -65,9 +65,9 @@ describe('chunked uploads', () => {
 		[true, '/api/method/upload_file'],
 		[false, '/api/method/lms.lms.uploads.upload_file'],
 	])(
-		'sends a file to the upload_file that takes chunks (Frappe 17: %s)',
-		async (frappeTakesChunks, endpoint) => {
-			vi.stubGlobal('frappe_takes_upload_chunks', frappeTakesChunks)
+		'sends a file to the upload_file the caller may use (Frappe\'s: %s)',
+		async (throughFrappe, endpoint) => {
+			vi.stubGlobal('uploads_through_frappe', throughFrappe)
 			const fetchMock = vi.fn(() =>
 				respond(200, { message: { file_url: '/files/a.mp4' } }),
 			)

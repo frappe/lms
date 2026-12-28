@@ -76,7 +76,7 @@ def get_users(
 		["username", "is", "set"],
 		["name", "not in", frappe.STANDARD_USERS],
 	]
-	if Member().is_learner_only:
+	if Member().is_learner_only:  # v16: learners reach these searches there
 		conditions.append(["name", "=", frappe.session.user])
 	or_filters = [["full_name", "like", f"%{txt}%"], ["username", "like", f"%{txt}%"]]
 	if exact_id:

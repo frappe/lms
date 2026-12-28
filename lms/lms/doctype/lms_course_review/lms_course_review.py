@@ -16,6 +16,7 @@ from lms.lms.catalog.reviews import get_course_review_rows
 from lms.lms.doctype.lms_course.lms_course import update_course_rating
 from lms.lms.feedback import LATEST_COMMENTS, is_low_rating
 from lms.lms.html_sanitizer import to_plain_text
+from lms.lms.learner_methods import allow_learners
 from lms.lms.locking import locked_count
 from lms.lms.roles import Member
 from lms.lms.users.public import hide_user_emails
@@ -89,6 +90,7 @@ class OwnReview(TypedDict):
 
 
 # email-ids: learners may read and write their review through REST again once no user ID is an email.
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def get_own_review(course: str) -> OwnReview | None:
 	"""The caller's review of `course`, rating out of 1."""
@@ -100,6 +102,7 @@ def get_own_review(course: str) -> OwnReview | None:
 	)
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def save_review(course: str, rating: float, review: str | None = None) -> str:
 	"""Create or update the caller's review of `course`. validate requires an enrollment."""

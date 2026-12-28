@@ -21,7 +21,7 @@
 					}}
 				</p>
 				<div v-if="!resume">
-					<FileUploader
+					<ChunkedFileUploader
 						:fileTypes="['.pdf']"
 						:validateFile="validateFile"
 						:private="true"
@@ -49,7 +49,7 @@
 								</Button>
 							</div>
 						</template>
-					</FileUploader>
+					</ChunkedFileUploader>
 				</div>
 				<div v-else class="flex items-center">
 					<div class="border rounded-5 p-2 me-2">
@@ -69,7 +69,8 @@
 	</Dialog>
 </template>
 <script setup>
-import { Dialog, FileUploader, Button, toast } from 'frappe-ui'
+import { Dialog, Button, toast } from 'frappe-ui'
+import ChunkedFileUploader from '@/components/Controls/ChunkedFileUploader.vue'
 import { useFrappePostCall, useFrappeMutation } from '@/data'
 import { ref } from 'vue'
 import { getFileSize } from '@/utils/'

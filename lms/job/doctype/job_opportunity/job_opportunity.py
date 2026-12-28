@@ -11,6 +11,7 @@ from frappe.utils import add_months, cint, getdate, strip_html_tags, validate_ur
 
 from lms.lms.files import validate_attachable_file, validate_image
 from lms.lms.html_sanitizer import sanitize_rich_text
+from lms.lms.learner_methods import allow_learners
 from lms.lms.list_filters import check_filter_value
 from lms.lms.roles import STAFF_ROLES, Member, Role
 from lms.lms.users.public import hide_user_emails
@@ -222,6 +223,7 @@ def get_job_opportunities_count(filters: dict | None = None, or_filters: dict | 
 	return rows[0].count
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def get_job_form(job: str) -> dict:
 	"""The editable fields of a job post, for its poster or a Moderator."""
@@ -231,6 +233,7 @@ def get_job_form(job: str) -> dict:
 
 
 # email-ids: learners may post through frappe.client again once they hold DocPerms on Job Opportunity.
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def save_job_opportunity(job: str, details: dict) -> str:
 	"""Post a job (`job` is "new") or update one as its poster or a Moderator. Learners

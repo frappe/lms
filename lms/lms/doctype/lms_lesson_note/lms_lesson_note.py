@@ -8,6 +8,7 @@ from frappe import _
 from frappe.model.document import Document
 
 from lms.lms.access.lesson import can_access_lesson
+from lms.lms.learner_methods import allow_learners
 
 NOTE_FIELDS = ("color", "highlighted_text", "note")
 
@@ -42,6 +43,7 @@ class LMSLessonNote(Document):
 
 
 # email-ids: learners may keep notes through REST again once no user ID is an email.
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def get_notes(lesson: str) -> list[NoteRow]:
 	"""The caller's notes and highlights on `lesson`."""
@@ -52,6 +54,7 @@ def get_notes(lesson: str) -> list[NoteRow]:
 	)
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def save_note(
 	lesson: str,
@@ -72,6 +75,7 @@ def save_note(
 	return {"name": doc.name, **{field: doc.get(field) for field in NOTE_FIELDS}}
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def delete_note(name: str) -> None:
 	"""Delete one of the caller's notes."""

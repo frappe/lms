@@ -1,5 +1,4 @@
 import frappe
-from frappe.modules.utils import get_module_list
 from frappe.permissions import AUTOMATIC_ROLES
 
 from lms.lms.roles import Role
@@ -10,7 +9,7 @@ def execute() -> None:
 	over REST, `owner` and `modified_by` included, past every permission hook; earlier
 	patches shared enrollments and certificates with their learner. Only learners lose them,
 	as `Member.is_learner_only` asks: anyone with another role that opens Desk keeps theirs."""
-	doctypes = frappe.get_all("DocType", {"module": ("in", get_module_list("lms"))}, pluck="name")
+	doctypes = frappe.get_all("DocType", {"module": ("in", frappe.get_module_list("lms"))}, pluck="name")
 	desk_roles = set(frappe.get_all("Role", {"desk_access": 1}, pluck="name")) - {
 		*AUTOMATIC_ROLES,
 		Role.STUDENT,

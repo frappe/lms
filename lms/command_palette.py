@@ -6,6 +6,7 @@ from frappe import _
 from lms.lms.access.batch import authored_batch_condition
 from lms.lms.access.course import courses_authored_by
 from lms.lms.learner_access import get_readable_list
+from lms.lms.learner_methods import allow_learners
 from lms.lms.roles import MODERATOR_ROLES, Member
 from lms.sqlite import LearningSearch
 
@@ -50,6 +51,7 @@ CURRENT_FIELDS = {
 RESULT_FIELDS = ("doctype", "name", "title", "modified")
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def search_sqlite(query: str, category: str | None = None) -> list[dict]:
 	"""Command palette search over what the caller may read, optionally in one category."""

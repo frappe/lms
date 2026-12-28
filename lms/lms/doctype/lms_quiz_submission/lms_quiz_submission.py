@@ -18,6 +18,7 @@ from lms.lms.access.submission import (
 )
 from lms.lms.ai.quiz_pick import picked_for
 from lms.lms.html_sanitizer import sanitize_rich_text
+from lms.lms.learner_methods import allow_learners
 from lms.lms.lessons.completion import complete_lessons_after_grading
 from lms.lms.users.public import without_user_ids
 from lms.lms.utils import get_lms_route
@@ -268,6 +269,7 @@ def grade_quiz_submission(submission: str, marks: dict[str, int]) -> dict:
 
 
 # email-ids: learners may list their attempts through REST again once no user ID is an email.
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_own_attempts(quiz: str) -> list[dict]:

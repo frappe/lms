@@ -5,6 +5,8 @@ import frappe
 from frappe.model.document import Document
 from frappe.utils import cint
 
+from lms.lms.learner_methods import allow_learners
+
 
 class LMSSource(Document):
 	# begin: auto-generated types
@@ -26,6 +28,7 @@ MAX_SEARCH_RESULTS = 20
 
 # email-ids: learners may search through Frappe's own link query once they hold a DocPerm here.
 # Frappe's LMS Source link search calls this through the standard_queries hook.
+@allow_learners
 @frappe.whitelist(methods=["GET", "POST"])
 def search_sources(
 	doctype: str, txt: str, searchfield: str, start: int, page_len: int, filters: dict

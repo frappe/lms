@@ -8,6 +8,7 @@ from frappe.utils import cint, flt, nowdate
 from pypika import Case
 
 from lms.lms.access.course import can_edit_course
+from lms.lms.learner_methods import allow_learners
 from lms.lms.people import get_active_graders
 from lms.lms.roles import STAFF_ROLES
 
@@ -50,6 +51,7 @@ class ClaimedCertificate(TypedDict):
 	template: str
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def create_certificate(course: str) -> ClaimedCertificate:
 	"""Claim the caller's completion certificate for a course they finished."""
@@ -137,6 +139,7 @@ def get_default_template() -> str | None:
 	return get_default_certificate_template()
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_certification_details(course: str) -> dict:

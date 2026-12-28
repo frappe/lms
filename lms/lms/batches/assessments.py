@@ -4,12 +4,14 @@ import frappe
 from frappe import _
 
 from lms.lms.access.batch import can_change_batch_assessments, is_batch_staff
+from lms.lms.learner_methods import allow_learners
 from lms.lms.utils import get_lms_route
 
 if TYPE_CHECKING:
 	from lms.lms.doctype.lms_batch.lms_batch import LMSBatch
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def get_assessments(batch: str) -> list[dict]:
 	"""A batch's assessments with the caller's own submission status, for its learners and staff."""

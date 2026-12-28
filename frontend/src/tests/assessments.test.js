@@ -12,6 +12,7 @@ import AssignmentForm from '@/pages/Forms/AssignmentForm.vue'
 import ProgrammingExercises from '@/pages/ProgrammingExercises/ProgrammingExercises.vue'
 import ProgrammingExerciseForm from '@/pages/Forms/ProgrammingExerciseForm.vue'
 import ProgrammingExerciseSubmission from '@/pages/ProgrammingExercises/ProgrammingExerciseSubmission.vue'
+import ProgrammingExerciseSubmissions from '@/pages/ProgrammingExercises/ProgrammingExerciseSubmissions.vue'
 import { messageOf } from '@/pages/ProgrammingExercises/exerciseRunFlow'
 import AssessmentShare from '@/components/Assessment/AssessmentShare.vue'
 import AssessmentBlockPreview from '@/components/Assessment/AssessmentBlockPreview.vue'
@@ -19,7 +20,7 @@ import AssessmentForm from '@/pages/Forms/AssessmentForm.vue'
 import { useAssessmentAuthors } from '@/composables/useAssessmentAuthors'
 import SubmissionsPage from '@/components/Submissions/SubmissionsPage.vue'
 import { installFrappe, message, methodOf } from './helpers/frappe'
-import { FrappeVue } from '@/data'
+import { FrappeVue, resetPermissions } from '@/data'
 
 vi.mock('vue-router', async (importOriginal) => ({
 	...(await importOriginal()),
@@ -27,9 +28,9 @@ vi.mock('vue-router', async (importOriginal) => ({
 	useRoute: () => ({ hash: '' }),
 	onBeforeRouteLeave: vi.fn(),
 }))
-const { held } = vi.hoisted(() => ({ held: { value: null } }))
-vi.mock('@framework/ui/composables/useUserRoles', () => ({
-	useUserRoles: () => ({ roles: held }),
+const { held } = vi.hoisted(() => ({ held: { roles: null } }))
+vi.mock('@/stores/user', () => ({
+	usersStore: () => ({ userResource: { data: held } }),
 }))
 vi.mock('@/composables/useFormRoute', () => ({
 	useFormRoute: () => ({ close: vi.fn(), saveAndReplace: vi.fn() }),
@@ -466,6 +467,23 @@ describe('a submissions page', () => {
 		})
 		expect(wrapper.vm.totalSubmissions.data).toBe(3)
 	})
+
+	it('offers the member filter, whose search refuses learners, to staff only', () => {
+		const filtersFor = (data) =>
+			mountSdk(ProgrammingExerciseSubmissions, {
+				global: {
+					stubs: { SubmissionsPage: true },
+					provide: { $user: { data } },
+				},
+			})
+				.getComponent({ name: 'SubmissionsPage' })
+				.props('config')
+				.filters.map((filter) => filter.key)
+		expect(filtersFor({ username: 'ann' })).toEqual(['exercise', 'status'])
+		expect(filtersFor({ can_review_assessments: true })).toContain(
+			'member.username'
+		)
+	})
 })
 
 describe('the assignment form', () => {
@@ -518,7 +536,8 @@ describe('the assignment form', () => {
 
 describe('programming exercises', () => {
 	it('lists them a page at a time and counts them through get_count', async () => {
-		held.value = ['LMS Instructor']
+		held.roles = ['LMS Instructor']
+		resetPermissions()
 		const { requests } = install((req) =>
 			req.url.startsWith('/api/resource/')
 				? { data: { data: [{ name: 'PE-1' }] } }

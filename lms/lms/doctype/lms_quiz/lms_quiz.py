@@ -18,6 +18,7 @@ from lms.lms.ai.quiz_pick import personal_questions
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
 from lms.lms.doctype.lms_question.lms_question import readable_questions
 from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import get_open_attempt
+from lms.lms.learner_methods import allow_learners
 from lms.lms.lessons.assessments import RenamableAssessment
 from lms.lms.private_media import (
 	QUESTION_PRIVATE_MEDIA_ENDPOINT,
@@ -198,6 +199,7 @@ QuizSubmitResult = TypedDict(
 )
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def submit_quiz(
 	quiz: str,
@@ -308,6 +310,7 @@ class QuizWithQuestions(TypedDict):
 	questions_by_name: dict
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_quiz_with_questions(quiz: str, student_view: str | None = None) -> QuizWithQuestions:

@@ -1,21 +1,12 @@
 """Inviting a batch's learners to its live classes."""
 
-from typing import Any
-
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.query_builder import Bracket
 from frappe.utils import cint, get_email_address, nowdate
-from pypika.terms import LiteralValue
 
-from lms.lms.access.course import render_condition
-from lms.lms.roles import Member
 from lms.lms.student_view import batch_learners
 from lms.lms.utils import get_lms_route
-
-# What LMS makes calendar Events for.
-EVENT_DOCTYPES = ("LMS Live Class", "LMS Certificate Request")
 
 
 def add_event_participants(event: Document, users: list[str]) -> None:
@@ -283,30 +274,6 @@ def withdraw_invite(live_class: str, member: str) -> None:
 	event.set("event_participants", guests)
 	# nosemgrep: lms-unjustified-ignore-permissions - the class's own event; removing the learner was already authorised
 	event.save(ignore_permissions=True)
-
-
-def event_has_permission(doc: Document, ptype: str | None = None, user: str | None = None) -> bool:
-	"""An Event lists its guests' emails, so a learner reads no class's or evaluation's Event;
-	LMS shows them the class."""
-	user = user or frappe.session.user
-	if doc.owner == user or not Member(user).is_learner_only:
-		return True
-	return not any(frappe.db.exists(doctype, {"event": doc.name}) for doctype in EVENT_DOCTYPES)
-
-
-def get_event_query_conditions(user: str | None = None, **kwargs: Any) -> str:
-	"""List-read counterpart of :func:`event_has_permission`."""
-	user = user or frappe.session.user
-	if not Member(user).is_learner_only:
-		return ""
-	event = frappe.qb.DocType("Event")
-	condition = event.owner == LiteralValue(frappe.db.escape(user))
-	hidden = [frappe.qb.DocType(doctype) for doctype in EVENT_DOCTYPES]
-	listed = [
-		event.name.notin(frappe.qb.from_(row).select(row.event).where(row.event.isnotnull()))
-		for row in hidden
-	]
-	return render_condition(Bracket(condition | (listed[0] & listed[1])))
 
 
 def get_batch_instructors(batch: str) -> list[str]:

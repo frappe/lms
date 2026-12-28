@@ -4,8 +4,10 @@ import frappe
 from frappe import _
 
 from lms.lms.access.course import can_edit_course
+from lms.lms.learner_methods import allow_learners
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def enroll_in_course(course: str) -> str:
 	"""Enroll the caller in `course`. before_insert checks publishing, self-learning and payment."""

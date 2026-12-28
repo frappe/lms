@@ -54,14 +54,14 @@ export async function uploadInChunks(
 	return saved
 }
 
-/** Upload a file in chunks through Frappe's upload_file, or Learning's on Frappe before 17. */
+/** Upload a file in chunks through Frappe's upload_file, or Learning's for learners and on Frappe before 17. */
 export function uploadFile(
 	file: File,
 	fields: UploadFields = {},
 	onProgress?: (uploaded: number, total: number) => void,
 	signal?: AbortSignal
 ): Promise<any> {
-	const endpoint = window.frappe_takes_upload_chunks
+	const endpoint = window.uploads_through_frappe
 		? '/api/method/upload_file'
 		: '/api/method/lms.lms.uploads.upload_file'
 	const form: Record<string, string> = {

@@ -19,6 +19,7 @@ from lms.patches.v2_0 import (
 	rename_staff_roles,
 	revoke_learner_docperms,
 	set_certificate_evaluator_from_evaluation,
+	set_lms_user_types,
 )
 from lms.patches.v2_0 import rename_evaluator_schedule_doctypes as rename_patch
 from lms.patches.v2_0.grant_instructor_to_batch_evaluators import CREATED_DOCTYPES, get_batch_workers
@@ -45,52 +46,44 @@ class TestEvaluatorRoleCRUD(BaseTestUtils):
 		self.assertTrue(self._has_schedule(holder))
 
 
-class TestLearnersAreSystemUsers(IntegrationTestCase):
-	def new_user(self, email: str, *roles: str):
-		user = frappe.new_doc("User")
-		user.update({"email": email, "first_name": "New", "send_welcome_email": False})
-		for role in roles:
-			user.append("roles", {"role": role})
-		# nosemgrep: lms-unjustified-ignore-permissions - test fixture seeding, not the permission under test
-		return user.insert(ignore_permissions=True)
-
-	def test_the_patch_moves_existing_learners_and_leaves_staff_defaults(self):
-		from lms.patches.v2_0 import make_lms_users_system_users
-
-		portal_role = "LMS Test Portal Role"
+class TestUserTypesFollowRoles(BaseTestUtils):
+	def test_the_patch_opens_desk_to_staff_and_closes_it_to_learners(self):
+		portal_role = "Test Portal Role"
 		frappe.get_doc({"doctype": "Role", "role_name": portal_role, "desk_access": 0}).insert(
 			ignore_if_duplicate=True
 		)
-		learner = self.new_user(f"{frappe.generate_hash(length=8)}@example.com")
-		portal_user = self.new_user(f"{frappe.generate_hash(length=8)}@example.com", portal_role)
-		staff = self.new_user(f"{frappe.generate_hash(length=8)}@example.com", Role.INSTRUCTOR)
-		desk_user = self.new_user(f"{frappe.generate_hash(length=8)}@example.com", "Website Manager")
-		users = (learner, portal_user, staff, desk_user)
-		for user in users:
-			frappe.db.set_value(
-				"User",
-				user.name,
-				{"user_type": "Website User", "default_app": None},
-			)
-			frappe.db.set_value("Notification Settings", user.name, "enable_email_event_reminders", 1)
-		frappe.db.set_value("Role", Role.STUDENT, "desk_access", 0)
-
-		make_lms_users_system_users.execute()
-
-		self.assertEqual(frappe.db.get_value("Role", Role.STUDENT, "desk_access"), 1)
-		rows = {
-			user.name: frappe.db.get_value("User", user.name, ["user_type", "default_app"], as_dict=True)
-			for user in users
+		website, system = "Website User", "System User"
+		types_by_user = {
+			self._user("Type Learner"): (system, website),
+			self._user("Type Customer", portal_role): (system, website),
+			self._user("Type Instructor", Role.INSTRUCTOR): (website, system),
+			# Another app's Desk role: the patch leaves its holder's type alone.
+			self._user("Type Wiki Learner", "Website Manager"): (website, website),
+			self._user("Type Staff", "Website Manager"): (system, system),
 		}
-		self.assertEqual(rows[learner.name], {"user_type": "System User", "default_app": "lms"})
-		# Another app's portal user is a System User too, as their roles say, and keeps where they land.
-		self.assertEqual(rows[portal_user.name], {"user_type": "System User", "default_app": None})
-		self.assertEqual(rows[staff.name], {"user_type": "System User", "default_app": None})
-		self.assertEqual(rows[desk_user.name], {"user_type": "Website User", "default_app": None})
-		for user in (learner, portal_user):
-			self.assertEqual(
-				frappe.db.get_value("Notification Settings", user.name, "enable_email_event_reminders"), 0
-			)
+		for user, (old_type, _new_type) in types_by_user.items():
+			frappe.db.set_value("User", user, "user_type", old_type)
+		expected = {user: new_type for user, (_old_type, new_type) in types_by_user.items()}
+		unchanged = {user for user, (old_type, new_type) in types_by_user.items() if old_type == new_type}
+		frappe.db.set_value("Role", Role.STUDENT, "desk_access", 1)
+		frappe.db.set_value("Role", Role.INSTRUCTOR, "desk_access", 0)
+
+		Sessions = frappe.qb.DocType("Sessions")
+		# The second run changes nobody, so it logs out nobody.
+		for run, signed_in in ((1, unchanged), (2, set(expected))):
+			for user in expected:
+				frappe.qb.into(Sessions).columns("sid", "user").insert(f"{run}-{user}", user).run()
+			set_lms_user_types.execute()
+			with self.subTest(run=run):
+				query = (
+					frappe.qb.from_(Sessions).select(Sessions.user).where(Sessions.user.isin(list(expected)))
+				)
+				self.assertEqual(set(query.run(pluck=True)), signed_in)
+				types = {user: frappe.db.get_value("User", user, "user_type") for user in expected}
+				self.assertEqual(types, expected)
+				self.assertEqual(frappe.db.get_value("User", "Administrator", "user_type"), "System User")
+				self.assertEqual(frappe.db.get_value("Role", Role.STUDENT, "desk_access"), 0)
+				self.assertEqual(frappe.db.get_value("Role", Role.INSTRUCTOR, "desk_access"), 1)
 
 
 class TestRefreshUsernameCopies(BaseTestUtils):

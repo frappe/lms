@@ -8,6 +8,8 @@ from frappe.query_builder import functions as fn
 from frappe.utils import cint, cstr
 from pypika.queries import QueryBuilder
 
+from lms.lms.learner_methods import allow_learners
+
 MAX_PARTICIPANTS_PAGE = 100
 MAX_START = 10000
 
@@ -28,6 +30,7 @@ class CertificationCategory(TypedDict):
 
 
 # POST too: frappe-ui list resources and call() post.
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 @frappe.read_only()
 def get_certified_participants(
@@ -73,6 +76,7 @@ def get_certified_participants(
 
 
 # POST too: frappe-ui list resources and call() post.
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 @frappe.read_only()
 def get_count_of_certified_members(filters: dict | None = None) -> int:
@@ -120,6 +124,7 @@ def get_certification_query(filters: dict | None = None) -> QueryBuilder:
 
 
 # POST too: frappe-ui list resources post.
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_certification_categories() -> list[CertificationCategory]:

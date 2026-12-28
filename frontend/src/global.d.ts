@@ -22,8 +22,8 @@ declare global {
 		file_chunk_size?: number
 		/** Bytes; System Settings `max_file_size`. */
 		max_file_size?: number
-		// Frappe 17's upload_file takes chunks; before it, lms.lms.uploads.upload_file does.
-		frappe_takes_upload_chunks?: boolean
+		// Else to lms.lms.uploads.upload_file: Frappe's takes no chunks before 17, and refuses learners some media.
+		uploads_through_frappe?: boolean
 	}
 }
 

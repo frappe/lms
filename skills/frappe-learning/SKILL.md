@@ -36,7 +36,7 @@ The user needs a Learning role:
 
 System Manager alone is not enough. The course and batch methods check for the Moderator role or an instructor row, not for System Manager. Administrator counts as a Moderator only when it has the Moderator role, so work as a named user.
 
-Learning users are System Users, so `doc` commands and `method call` work for them as for anyone in Desk, and what they reach is set by their roles. An account whose only role is LMS Student cannot send email from records, change Events, or list other users.
+Moderators, instructors and evaluators are System Users, so `doc` commands and `method call` work for them as for anyone in Desk, and what they reach is set by their roles. An account whose only role is LMS Student is a Website User: it has no Desk, and on Frappe v17 it may call only the methods marked `@allow_learners` or `allow_guest`.
 
 - `frappectl doc create` and `doc update` read stdin when it is not a terminal, and hang in an agent's shell. Pass `--input <file>`, or `< /dev/null` with `--set`.
 - Send dict and list arguments as JSON: `-F 'filters:={"published":1}'`.

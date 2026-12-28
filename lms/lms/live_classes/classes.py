@@ -5,6 +5,7 @@ from frappe import _
 
 from lms.lms.access.batch import can_run_live_classes
 from lms.lms.learner_access import get_readable_list
+from lms.lms.learner_methods import allow_learners
 
 
 @frappe.whitelist(methods=["GET"])
@@ -34,6 +35,7 @@ LIVE_CLASS_LIST_FIELDS = (
 )
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def get_batch_live_classes(filters: dict) -> list[dict]:
 	"""The classes of `filters["batch_name"]` the caller may read, for the batch's Classes tab

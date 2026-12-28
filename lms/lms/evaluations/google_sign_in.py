@@ -21,10 +21,10 @@ from lms.lms.utils import get_lms_route
 def authorize_evaluator_calendar() -> dict[str, str]:
 	"""Start Google sign-in for the caller's own calendar.
 
-	Frappe's authorize_access checks desk write permission, which portal
-	evaluators don't have. The redirect URI must stay Frappe's callback, since
-	that is the one registered with Google; lms overrides the callback (see
-	google_calendar_callback) to finish the flow for these users.
+	Frappe's authorize_access needs write permission, which an evaluator has only on a
+	calendar they created, and an admin may have created theirs. The redirect URI
+	must stay Frappe's callback, since that is the one registered with Google; lms
+	overrides the callback (see google_calendar_callback) to finish the flow for them.
 	"""
 	from frappe.integrations.doctype.google_calendar.google_calendar import get_authentication_url
 

@@ -42,6 +42,11 @@ earn certificates.
 - Access checks go through the helpers in `lms/lms/access/`, not role checks
   written inline. A method with `allow_guest=True` needs a rate limit and must not
   return content a guest cannot open.
+- Learners are Website Users; every other LMS role opens Desk. A whitelisted method that
+  a learner's page calls needs `@allow_learners` above `@frappe.whitelist` and a line in
+  `lms/tests/learner_endpoints.txt`. Without it Frappe v17 refuses learners the method; v16
+  does not, so the method still checks who may call it.
+- Code runs on Frappe v16 and v17. What v16 lacks goes in `lms/lms/compat.py`.
 - Business logic and validation belong in the DocType controller, not only in a
   whitelisted method or the Vue form.
 - Schema changes that affect existing sites need a patch in `lms/patches.txt`.

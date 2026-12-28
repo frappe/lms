@@ -9,7 +9,7 @@ from werkzeug.wrappers import Request
 
 from lms.lms.course_transfer.upload import upload_zip
 from lms.lms.roles import Role
-from lms.lms.uploads import frappe_takes_upload_chunks, upload_file
+from lms.lms.uploads import upload_file, uploads_through_frappe
 from lms.tests.test_helpers import BaseTestUtils
 
 
@@ -18,6 +18,11 @@ def _zip_bytes() -> bytes:
 	with zipfile.ZipFile(buffer, "w") as archive:
 		archive.writestr("imsmanifest.xml", "<manifest />")
 	return buffer.getvalue()
+
+
+def rename_upload(doc):
+	doc.file_name = f"scanned-{doc.file_name}"
+	return doc
 
 
 class UploadRequests(BaseTestUtils):
@@ -61,8 +66,8 @@ class UploadRequests(BaseTestUtils):
 
 
 class TestUploadFile(UploadRequests):
-	"""Frappe's upload_file takes no chunks before 17, so Learning's own one does, for the
-	learners and instructors who have no desk access."""
+	"""Frappe's upload_file takes no chunks before 17 and refuses learners some media, so
+	Learning's own one takes those."""
 
 	upload_method = staticmethod(upload_file)
 
@@ -72,7 +77,7 @@ class TestUploadFile(UploadRequests):
 		self.other = self._user("Upload Other")
 		frappe.cache.delete_keys("rl:lms.lms.uploads.upload_file")
 
-	def test_a_learner_without_desk_access_uploads_a_video_in_chunks(self):
+	def test_a_learner_uploads_a_video_in_chunks(self):
 		content = bytes(range(256))
 		*partial, file = self.upload_in_chunks(self.student, content, "answer.mp4", is_private=1)
 
@@ -89,15 +94,33 @@ class TestUploadFile(UploadRequests):
 		with self.assertRaises(frappe.PermissionError):
 			self.upload_as("Guest", b"%PDF", "notes.pdf")
 
-	def test_frappe_takes_chunks_from_version_17(self):
-		for version, expected in (("15.80.0", False), ("16.2.0", False), ("17.0.0-dev", True)):
-			with self.subTest(version=version), patch("frappe.__version__", version):
-				self.assertEqual(frappe_takes_upload_chunks(), expected)
+	def test_only_staff_upload_through_frappe_from_version_17(self):
+		instructor = self._user("Upload Instructor", Role.INSTRUCTOR)
+		for version, user, expected in (
+			("16.2.0", instructor, False),
+			("17.0.0-dev", instructor, True),
+			("17.0.0-dev", self.student, False),
+		):
+			frappe.set_user(user)
+			with self.subTest(version=version, user=user), patch("frappe.__version__", version):
+				self.assertEqual(uploads_through_frappe(), expected)
+
+	def test_a_learner_uploads_audio_and_webp(self):
+		"""Frappe's upload_file refuses a Website User both."""
+		for filename in ("answer.mp3", "answer.wav", "photo.webp"):
+			with self.subTest(filename=filename):
+				self.assertTrue(self.upload_as(self.student, b"media", filename, is_private=1).name)
+
+	def test_an_app_can_change_a_learners_file_before_it_is_saved(self):
+		with self.patch_hooks({"after_file_upload": [f"{__name__}.rename_upload"]}):
+			file = self.upload_as(self.student, b"notes", "notes.txt", is_private=1)
+
+		self.assertEqual(frappe.db.get_value("File", file.name, "file_name"), "scanned-notes.txt")
 
 
 class TestUploadZip(UploadRequests):
-	"""upload_file refuses a ZIP from anyone without desk access, which is every LMS
-	role, so course import and SCORM chapters upload through this instead."""
+	"""Frappe's upload_file takes no chunks before 17, so course import and SCORM chapters
+	upload through this instead."""
 
 	def setUp(self):
 		super().setUp()

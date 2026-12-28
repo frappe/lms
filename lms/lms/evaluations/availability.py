@@ -19,6 +19,7 @@ from lms.lms.evaluations.slots import (
 	get_schedule_range_end_date,
 	group_slots_by_display_date,
 )
+from lms.lms.learner_methods import allow_learners
 from lms.lms.roles import MODERATOR_ROLES, STAFF_ROLES, Member, Role
 from lms.lms.schedule_utils import format_timezone, get_evaluation_display_timezone
 
@@ -48,6 +49,7 @@ def search_evaluators(
 	).run()
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_schedule(course: str, batch: str | None = None) -> list[dict]:

@@ -1,11 +1,12 @@
 import frappe
 from frappe.core.api.file import get_file_chunk_size, get_max_file_size
-from frappe.translate import get_translation_version, get_user_lang
+from frappe.translate import get_user_lang
 from frappe.utils import get_system_timezone
 from frappe.utils.telemetry import capture
 
+from lms.lms.compat import get_translation_version
 from lms.lms.page_meta import get_meta
-from lms.lms.uploads import frappe_takes_upload_chunks
+from lms.lms.uploads import uploads_through_frappe
 from lms.lms.utils import (
 	get_lms_path,
 	resolve_text_direction,
@@ -41,7 +42,7 @@ def get_boot() -> frappe._dict:
 			"csrf_token": frappe.sessions.get_csrf_token(),
 			"max_file_size": get_max_file_size(),
 			"file_chunk_size": get_file_chunk_size(),
-			"frappe_takes_upload_chunks": frappe_takes_upload_chunks(),
+			"uploads_through_frappe": uploads_through_frappe(),
 			"site_name": frappe.local.site,
 			"lms_path": get_lms_path(),
 			"lang": lang,

@@ -12,6 +12,7 @@ from lms.lms.access.sharing import SharedWithStaffOnly
 from lms.lms.course_details import build_course_cards
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
 from lms.lms.learner_access import can_read, get_readable_list
+from lms.lms.learner_methods import allow_learners
 from lms.lms.locking import locked_get_all
 from lms.lms.program_progress import get_member_progress, queue_program_recount, queue_progress_recount
 from lms.lms.roles import MODERATOR_ROLES, Member, Role
@@ -251,6 +252,7 @@ class ProgramDetails(TypedDict):
 
 
 # email-ids: learners may list and read programs through REST again once no user ID is an email.
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_programs() -> Programs:
@@ -279,6 +281,7 @@ def get_programs() -> Programs:
 	}
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_program_details(program_name: str) -> ProgramDetails:
@@ -321,6 +324,7 @@ def get_course_cards(program: str) -> list[dict]:
 	return cards
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def enroll_in_program(program: str) -> None:
 	"""Join a published program as the caller. Joining does not enroll in its courses."""

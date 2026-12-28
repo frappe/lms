@@ -30,6 +30,7 @@ from lms.lms.ai import (
 	transcripts,
 	tts,
 )
+from lms.lms.learner_methods import allow_learners
 from lms.lms.roles import Member, require_learning_admin
 from lms.lms.telemetry import demo_batch, demo_course
 
@@ -217,6 +218,7 @@ def draft_plan(course: str, reset_progress: bool | int = False) -> str:
 # Conversations
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=200, seconds=3600, user_based=True)
 def lesson_reply(session: str, message: str, spoken: bool | int = False) -> dict:
@@ -232,6 +234,7 @@ def lesson_reply(session: str, message: str, spoken: bool | int = False) -> dict
 	return reply
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET", "POST"])
 def session_entries(session: str, since: int | str = 0, path: str = "active") -> dict:
 	"""A lesson's transcript, from Flow; Flow checks that the session is the caller's to read."""
@@ -240,18 +243,21 @@ def session_entries(session: str, since: int | str = 0, path: str = "active") ->
 	return entries(session, since=since, path=path)
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def checked_turn(session: str) -> dict:
 	"""Called when a turn ends: the replies to show instead, when it asked more than one thing."""
 	return conversation.checked_turn(session)
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def roleplay_points(session: str) -> list[int]:
 	"""The points of the learner's role-play covered so far."""
 	return conversation.roleplay_points(session)
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def source_file(document: str, course: str) -> None:
 	"""Open a cited document, for a learner of the course or someone building it."""
@@ -284,6 +290,7 @@ def source_file(document: str, course: str) -> None:
 	)
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def source_excerpt(
 	document: str,
@@ -302,6 +309,7 @@ def _require_citation_reader(course: str) -> None:
 		course_learning.get_enrollment(course)
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def speech_providers() -> list[str]:
 	"""The hosted voices this site can speak with; empty means the browser voice. Any signed-in
@@ -309,6 +317,7 @@ def speech_providers() -> list[str]:
 	return tts.providers()
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def transcription_available() -> bool:
 	"""Whether this site can write speech down (the local sidecar, or DeepInfra's Whisper); without
@@ -317,6 +326,7 @@ def transcription_available() -> bool:
 	return bool(transcripts.speech_service())
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def spoken_names(session: str) -> list[str]:
 	"""The names a conversation of the learner's uses; empty for anyone else's."""
@@ -335,6 +345,7 @@ def _require_voice_user() -> None:
 		frappe.throw(_("Voice is for the learners of an AI course."), frappe.PermissionError)
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=10, seconds=60)
 def transcribe(session: str | None = None) -> dict:
@@ -361,6 +372,7 @@ def transcribe(session: str | None = None) -> dict:
 	return {"text": text}
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=40, seconds=60)
 def speech(text: str, character: str = "lumi", provider: str | None = None) -> None:
@@ -378,6 +390,7 @@ def speech(text: str, character: str = "lumi", provider: str | None = None) -> N
 	)
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=200, seconds=3600, user_based=True)
 def roleplay_reply(session: str, message: str, spoken: bool | int = False) -> dict:
@@ -582,24 +595,28 @@ def reset_enrollment_lesson(enrollment: str, lesson: str) -> None:
 
 
 # It brings the learner's course result up to date, which writes, so it takes POST only.
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def ai_lesson_state(lesson: str) -> dict:
 	"""The lesson's AI part as the learner sees it, their result so far, and the course's state."""
 	return course_learning.lesson_state(lesson)
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def submit_scenario(lesson: str, choice: int) -> dict:
 	"""Grade the learner's choice in a lesson's scenario; the first answer counts."""
 	return course_learning.submit_scenario(lesson, int(choice))
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def prepare_lesson_conversation(lesson: str, poll: int = 0) -> dict:
 	"""Open the lesson's conversation while the learner reads its start screen; a `poll` only reads."""
 	return course_learning.prepare_conversation(lesson, poll=bool(cint(poll)))
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=30, seconds=3600, user_based=True)
 def start_lesson_teaching(lesson: str, mode: str | None = None) -> str:
@@ -608,6 +625,7 @@ def start_lesson_teaching(lesson: str, mode: str | None = None) -> str:
 	return course_learning.start_teaching(lesson, mode=mode)
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=30, seconds=3600, user_based=True)
 def start_lesson_roleplay(lesson: str, mode: str | None = None) -> str:
@@ -615,12 +633,14 @@ def start_lesson_roleplay(lesson: str, mode: str | None = None) -> str:
 	return course_learning.start_roleplay(lesson, mode=mode)
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def finish_lesson_roleplay(lesson: str) -> None:
 	"""Send the lesson's role-play transcript to the grader."""
 	course_learning.finish_roleplay(lesson)
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def record_lesson_moment(lesson: str, idea: int | None = None, correct: bool = False) -> None:
 	"""Count a moment the learner answered in a lesson with Lumi against its key idea."""
@@ -632,6 +652,7 @@ def record_lesson_moment(lesson: str, idea: int | None = None, correct: bool = F
 	ideas.record_moment(evidence, None if idea in (None, "") else int(idea), bool(frappe.parse_json(correct)))
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def acknowledge_course(course: str) -> dict:
 	"""Record that the learner, done with every lesson, confirms they understand the course."""
@@ -639,6 +660,7 @@ def acknowledge_course(course: str) -> dict:
 
 
 # It brings the learner's course result up to date, which writes, so it takes POST only.
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def my_course_summary(course: str) -> dict:
 	"""The learner's own results in the course, for its Finish lesson."""

@@ -11,6 +11,7 @@ from frappe.utils import now_datetime
 from frappe.utils.file_manager import safe_b64decode
 
 from lms.lms.access.submission import can_review_submission
+from lms.lms.learner_methods import allow_learners
 
 # Quiz answers may embed inline images as data: URIs. Only raster image types are
 # permitted. A data: URI with an active-document extension (.xhtml, .xsl, .html,
@@ -150,6 +151,7 @@ class ViolationLogRow(TypedDict):
 	frame: str | None
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_quiz_violation_logs(submission: str) -> list[ViolationLogRow]:

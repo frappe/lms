@@ -145,6 +145,7 @@ const SUBMISSION_API =
 	'lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission'
 const studentConfig: SubmissionsConfig = {
 	...config,
+	filters: config.filters.filter(({ key }) => key !== 'member.username'),
 	listUrl: `${SUBMISSION_API}.get_own_submissions`,
 	countUrl: `${SUBMISSION_API}.get_own_submission_count`,
 }

@@ -17,6 +17,7 @@ from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 	AlreadyEnrolledError,
 	save_unless_enrolled,
 )
+from lms.lms.learner_methods import allow_learners
 from lms.lms.live_classes.invites import add_learner_to_live_classes, remove_learner_from_live_classes
 from lms.lms.locking import locked_count
 from lms.lms.roles import Member
@@ -216,6 +217,7 @@ class LMSBatchEnrollment(Document):
 				save_unless_enrolled(enrollment, ignore_permissions=True)
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def enroll_in_batch(batch: str) -> None:
 	"""Enroll the caller in `batch`, and so in its courses. Enrolling twice is a no-op."""

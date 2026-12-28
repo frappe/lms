@@ -2,10 +2,12 @@
 
 import frappe
 
+from lms.lms.learner_methods import allow_learners
 from lms.lms.users.public import hide_user_emails
 
 
 # Called without params (GET); `filters` is optional, so it stays dual.
+@allow_learners
 @frappe.whitelist(methods=["GET", "POST"])
 @frappe.read_only()
 def get_notifications(filters: dict | None = None) -> list[dict]:
@@ -41,6 +43,7 @@ def get_notifications(filters: dict | None = None) -> list[dict]:
 	return hide_user_emails(notifications, "from_user")
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_unread_notification_count() -> int:

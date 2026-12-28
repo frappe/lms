@@ -6,7 +6,6 @@ from lms.tests.permission_fixtures import PermissionMatrixCase
 
 # Doctypes whose list and has_permission differ on purpose.
 KNOWN_DIFFERENCES = {
-	"File": "Frappe's Home folders are readable by anyone; the list shows a learner only their own files.",
 	"LMS Certificate": "A published certificate is read by name; the list would name every certified learner.",
 }
 
@@ -32,7 +31,7 @@ class TestListMatchesHasPermission(PermissionMatrixCase):
 		self._outline(owned, "Owned")
 		frappe.db.set_value("LMS Certificate", self.certificate, "published", 1)
 
-		doctypes = sorted((set(hooks.has_permission) & set(hooks.permission_query_conditions)) - {"*"})
+		doctypes = sorted(set(hooks.has_permission) & set(hooks.permission_query_conditions))
 		differing = {}
 		for doctype in doctypes:
 			for actor in self.users:

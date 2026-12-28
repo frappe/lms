@@ -7,6 +7,7 @@ from frappe import _
 from frappe.utils import getdate
 
 from lms.lms.doctype.lms_certificate.lms_certificate import evaluates_certificate
+from lms.lms.learner_methods import allow_learners
 from lms.lms.roles import Member
 
 
@@ -21,6 +22,7 @@ class UpcomingEvaluation(TypedDict):
 
 
 # email-ids: learners may book and read evaluations through REST again once no user ID is an email.
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 @frappe.read_only()
 def get_upcoming_evaluations(
@@ -41,6 +43,7 @@ def get_upcoming_evaluations(
 	)
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def request_evaluation(
 	course: str, date: str, start_time: str, end_time: str, batch: str | None = None
@@ -64,6 +67,7 @@ def request_evaluation(
 
 
 # email-ids: a learner may cancel through REST once they hold write on their own requests.
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def cancel_evaluation(request: str) -> None:
 	"""Cancel an upcoming evaluation. Its member or its staff may call."""

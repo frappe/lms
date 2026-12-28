@@ -1,5 +1,4 @@
 import frappe
-from frappe.modules.utils import get_module_list
 
 from lms.lms.roles import STAFF_ROLES, Role
 
@@ -13,7 +12,7 @@ def execute() -> None:
 	own; each removed row is copied to the staff roles LMS now ships a row for and the
 	customised set lacks, unless a holder of the role lacks LMS Student and would gain it.
 	Rerunning it removes LMS Student rows added since, which is intended."""
-	doctypes = frappe.get_all("DocType", {"module": ("in", get_module_list("lms"))}, pluck="name")
+	doctypes = frappe.get_all("DocType", {"module": ("in", frappe.get_module_list("lms"))}, pluck="name")
 	held_by_non_learners = get_roles_held_without_student()
 	for name in frappe.get_all(
 		"Custom DocPerm", {"parent": ("in", doctypes), "role": Role.STUDENT}, pluck="name"

@@ -14,6 +14,7 @@ from frappe.utils import cint, get_datetime, now_datetime
 from lms.lms.access.assessment import can_access_quiz, can_administer_assessment
 from lms.lms.ai.quiz_pick import personal_questions
 from lms.lms.doctype.lms_quiz_submission.lms_quiz_submission import MaximumAttemptsExceededError
+from lms.lms.learner_methods import allow_learners
 from lms.lms.private_media import get_questions_by_name
 from lms.lms.quizzes.grading import check_choice_answers, check_input_answers
 from lms.lms.schedule_utils import assert_within_schedule
@@ -213,6 +214,7 @@ def new_attempt(quiz: str) -> LMSQuizAttempt:
 	return attempt
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def start_quiz_attempt(quiz: str) -> QuizAttemptStart | ExpiredQuizAttempt:
 	"""Start or resume the caller's attempt at a quiz they may take: its questions and time left.
@@ -228,6 +230,7 @@ def start_quiz_attempt(quiz: str) -> QuizAttemptStart | ExpiredQuizAttempt:
 	return {**(attempt or new_attempt(quiz)).get_start_payload(), "resumed": bool(attempt)}
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def check_answer(quiz: str, question: str, answers: list[str | None]) -> AnswerCheck:
 	"""Check an answer in the caller's attempt at a quiz that shows answers, and record it:
