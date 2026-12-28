@@ -215,7 +215,7 @@ def get_names_for_mentions(search_term: str, page_length: int = 10) -> list[dict
 		return []
 	if not frappe.only_has_select_perm("User"):
 		return search.get_names_for_mentions(search_term, page_length)
-	return search_mentions(search_term, min(cint(page_length), search.MAX_MENTIONS_PAGE_LENGTH))
+	return search_mentions(search_term, min(max(cint(page_length), 1), search.MAX_MENTIONS_PAGE_LENGTH))
 
 
 # Replaces frappe.desk.form.load.get_user_info_for_viewers, which accepts both.

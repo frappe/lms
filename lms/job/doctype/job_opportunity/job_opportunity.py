@@ -203,8 +203,8 @@ def get_job_opportunities(
 		filters=filters,
 		or_filters=or_filters,
 		fields=LIST_FIELDS,
-		start=cint(start),
-		page_length=min(cint(page_length), MAX_PAGE_LENGTH),
+		start=max(cint(start), 0),
+		page_length=min(max(cint(page_length), 1), MAX_PAGE_LENGTH),
 		order_by="creation desc",
 	)
 	applicants = count_applicants([job.name for job in jobs])

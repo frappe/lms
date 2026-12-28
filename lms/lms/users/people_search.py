@@ -106,7 +106,7 @@ def search_people(
 		distinct=True,
 		order_by="full_name asc",
 		limit_start=cint(start),
-		limit=min(cint(page_len), 20),
+		limit=min(max(cint(page_len), 1), 20),
 		run=False,
 	)
 	return limit_to_visible_users(query).run(as_dict=True)

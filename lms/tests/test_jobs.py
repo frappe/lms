@@ -201,6 +201,8 @@ class TestJobVisibility(BaseTestUtils):
 		self.as_user(self.poster.name, save_job_opportunity, self.open_job.name, {"status": "Closed"})
 		self.assertEqual(frappe.db.get_value("Job Opportunity", self.open_job.name, "status"), "Closed")
 
+	def test_the_list_always_has_a_page_size(self):
+		self.assertEqual(len(get_job_opportunities(page_length=0)), 1)
 
 	def test_the_hourly_limit_counts_new_posts_not_edits(self):
 		key = f"rl:{job_opportunity.__name__}.count_job_post:{self.poster.name}:3600"
