@@ -754,6 +754,16 @@ class TestStaffScope(BaseTestUtils):
 		remove_course_and_batch_shares()
 		self.assertFalse(frappe.db.exists("DocShare", stale.name))
 
+	def test_only_a_moderator_follows_every_record_of_a_limited_doctype(self):
+		frappe.set_user(self.author)
+		with self.assertRaises(frappe.PermissionError):
+			can_join_room("LMS Enrollment", "")
+		frappe.set_user(self._user("Room Moderator", Role.MODERATOR))
+		self.assertTrue(can_join_room("LMS Enrollment", ""))
+		# LMS limits no list of someone who works in another app.
+		frappe.set_user(self._user("Room Colleague", "Website Manager"))
+		self.assertTrue(can_join_room("Event", ""))
+
 	def test_a_shared_quiz_shows_each_course_only_its_own_attempts(self):
 		quiz = self._create_quiz(self._create_quiz_questions(), "Scope Quiz").name
 		self._set_authors("LMS Quiz", quiz, ["Administrator"])

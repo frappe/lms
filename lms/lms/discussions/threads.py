@@ -335,10 +335,18 @@ def get_people(doctype: str, name: str) -> set[str]:
 @frappe.whitelist(methods=["GET"])
 def can_join_room(doctype: str, name: str | None = None, ptype: str = "read") -> bool:
 	"""frappe.realtime.has_permission, which also lets a topic's participants, who hold no
-	DocPerm, into its room. Learners join no doctype room."""
+	DocPerm, into its room. Learners join no doctype room, and of the LMS staff only Moderators
+	join one whose rows LMS limits: its `list_update` names every row saved, the caller's or not."""
 	# email-ids: a doctype room's `list_update` names whoever saved each row by user ID.
-	if not name and Member().is_learner_only:
-		frappe.throw(_("Learners cannot follow a whole doctype."), frappe.PermissionError)
+	if not name and (
+		Member().is_learner_only
+		or (
+			Member().is_staff
+			and not Member().is_moderator
+			and doctype in frappe.get_hooks("permission_query_conditions", app_name="lms")
+		)
+	):
+		frappe.throw(_("You cannot follow every record of this type."), frappe.PermissionError)
 	if doctype != DISCUSSION_ROOM:
 		return realtime.has_permission(doctype, name, ptype)
 	if not frappe.db.exists("Discussion Topic", name) or not can_read("Discussion Topic", name):
