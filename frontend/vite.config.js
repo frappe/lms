@@ -109,7 +109,6 @@ export default defineConfig(async ({ mode }) => {
 			fs: {
 				allow: ['..', '../..', '../../..', '../../../..'],
 			},
-			host: '0.0.0.0', // Accept connections from any network interface
 			allowedHosts: true,
 			// SCORM packages are served by Frappe's SCORMRenderer at /scorm/... and, behind
 			// a play token, /scorm-play/... (this prefix matches both).
