@@ -13,6 +13,7 @@ from frappe.utils import cint, strip_html_tags
 
 from lms.lms.access.course import can_edit_course
 from lms.lms.ai import material, transcripts
+from lms.lms.files import get_upload
 from lms.lms.lessons.content import get_editorjs_blocks
 from lms.lms.lessons.outline import get_lesson_index, get_lesson_url, get_lessons
 
@@ -159,7 +160,7 @@ def _may_hear(video: "Video", course: str) -> bool:
 	if video.provider != "file":
 		return True
 
-	file = frappe.db.get_value("File", {"file_url": video.id}, ["is_private", "owner"], as_dict=True)
+	file = get_upload(video.id)
 	return bool(file) and (not file.is_private or can_edit_course(course, user=file.owner))
 
 

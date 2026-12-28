@@ -15,6 +15,7 @@ from lms.lms import telemetry
 from lms.lms.ai import public_web
 from lms.lms.ai.connect import ensure_search
 from lms.lms.ai.setup import friendly_error
+from lms.lms.files import get_upload
 
 if TYPE_CHECKING:
 	from lms.lms.doctype.lms_course.lms_course import LMSCourse
@@ -43,7 +44,7 @@ HELPERS_STALLED = RATE_LIMIT_WAITS * RATE_LIMIT_PAUSE + 60
 def add_sources(goal: str, file_urls: list[str]) -> None:
 	"""Read files in the background, one at a time, so a long PDF neither blocks the request
 	nor races other files for the provider's per-minute limit."""
-	files = [frappe.get_doc("File", {"file_url": file_url}) for file_url in file_urls]
+	files = get_uploads(file_urls)
 	# Material holds what a course's own people may read, and learners open it through the
 	# course, so it is never a public file anyone can fetch by its address.
 	if any(not file.is_private for file in files):
@@ -60,6 +61,13 @@ def add_sources(goal: str, file_urls: list[str]) -> None:
 		goal=goal,
 		file_urls=file_urls,
 	)
+
+
+def get_uploads(file_urls: list[str]) -> list[Document]:
+	files = [get_upload(file_url) for file_url in file_urls]
+	if not all(files):
+		frappe.throw(_("A file is missing. Upload it again."), frappe.DoesNotExistError)
+	return files
 
 
 def knowledge_base(goal: str) -> Any:
@@ -176,7 +184,7 @@ def read_sources(goal: str, file_urls: list[str]) -> None:
 	files = []
 	try:
 		kb = knowledge_base(goal)
-		files = [frappe.get_doc("File", {"file_url": file_url}) for file_url in file_urls]
+		files = get_uploads(file_urls)
 		for file in files:
 			Reader(goal, kb, file).read()
 	finally:

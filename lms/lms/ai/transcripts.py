@@ -24,6 +24,7 @@ import requests
 from frappe.utils import add_days, now_datetime
 
 from lms.lms.ai import voice as voice_server
+from lms.lms.files import get_upload
 from lms.lms.lessons.content import get_editorjs_blocks
 
 TRANSCRIPT_DOCTYPE = "LMS Video Transcript"
@@ -316,11 +317,8 @@ def _bunny_host(video: Video) -> str | None:
 def _media_url(video: Video) -> str | None:
 	"""Where ffmpeg can listen to the video, when the platform allows it."""
 	if video.provider == "file":
-		try:
-			path = frappe.get_doc("File", {"file_url": video.id}).get_full_path()
-		except frappe.DoesNotExistError:
-			frappe.clear_last_message()
-			return None
+		file = get_upload(video.id)
+		path = file.get_full_path() if file else ""
 		# A File can name any URL, which ffmpeg would fetch from inside the network.
 		return path if os.path.isfile(path) else None
 	if video.provider == "cloudflare":

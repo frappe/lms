@@ -126,6 +126,20 @@ def validate_attachable_file(doc: Document, fieldname: str) -> None:
 		)
 
 
+def get_upload(file_url: str) -> Document | None:
+	"""The earliest File row whose URL is exactly `file_url` (the column ignores case). Frappe adds
+	a row for each record that attaches the URL, owned by whoever saved it, so a later row says
+	nothing about whose file it is."""
+	rows = frappe.get_all(
+		"File",
+		filters={"file_url": file_url, "is_folder": 0},
+		fields=["name", "file_url"],
+		order_by="creation asc",
+	)
+	name = next((row.name for row in rows if row.file_url == file_url), None)
+	return frappe.get_doc("File", name) if name else None
+
+
 PRIVATE_FILES = "/private/files/"
 
 

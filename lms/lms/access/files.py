@@ -5,6 +5,7 @@
 is attached to, never at the hooks that narrow that role to one's own courses."""
 
 import frappe
+from frappe.core.doctype.file.utils import generate_file_name, get_safe_file_name
 from frappe.query_builder import Bracket
 from pypika.terms import LiteralValue
 
@@ -13,11 +14,25 @@ from lms.lms.access.course import render_condition
 from lms.lms.access.lesson import file_has_permission
 from lms.lms.access.submission import SUBMISSION_ASSESSMENT_FIELDS, submission_query_conditions
 from lms.lms.doctype.lms_quiz_violation_log import lms_quiz_violation_log
+from lms.lms.files import get_upload
 from lms.lms.roles import Member
 
 
 class RestrictedFile:
 	"""Extends File: /private/files asks `is_downloadable`, which runs no has_permission hook."""
+
+	def before_insert(self) -> None:
+		"""Frappe gives a repeated upload the address of the first, and `get_upload` counts it as
+		that uploader's. Staff who upload a colleague's private file again get their own copy."""
+		is_upload = bool(self.get("content")) and not self.get("file_url")
+		super().before_insert()
+		if not (is_upload and self.is_private and Member().is_staff):
+			return
+		first = get_upload(self.file_url)
+		if first and first.owner != frappe.session.user:
+			# A free name first: v17 puts equal bytes of the same name at one address.
+			self.file_name = generate_file_name(get_safe_file_name(self.file_name), is_private=True)
+			self.save_file(ignore_existing_file_check=True)
 
 	def is_downloadable(self) -> bool:
 		# The upload's own row too: anyone may add a row that names a file they can read.

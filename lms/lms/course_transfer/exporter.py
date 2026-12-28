@@ -10,6 +10,7 @@ from lms.lms.course_transfer.archive import (
 	get_assessment_map,
 )
 from lms.lms.course_transfer.zip_writer import create_course_zip
+from lms.lms.files import get_upload
 from lms.lms.lessons.content import get_editorjs_blocks
 from lms.lms.people import get_active_graders
 from lms.lms.roles import Role
@@ -191,20 +192,12 @@ def get_course_documents(course: "LMSCourse", lessons: "list[CourseLesson]") -> 
 
 
 def get_exportable_file(file_url: str, course_documents: set[tuple[str, str]]) -> Document | None:
-	"""The earliest File row whose url matches file_url exactly (the column ignores case), if
-	attached to the course, its chapters or lessons, or readable by the exporter. A later row
-	naming the same url can be one the exporter made, so it never decides."""
-	rows = frappe.get_all(
-		"File",
-		filters={"file_url": file_url, "is_folder": 0},
-		fields=["name", "file_url"],
-		order_by="creation asc",
-	)
-	original = next((row.name for row in rows if row.file_url == file_url), None)
-	if not original:
+	"""The upload at `file_url`, if attached to the course, its chapters or lessons, or readable
+	by the exporter."""
+	file_doc = get_upload(file_url)
+	if not file_doc:
 		return None
 
-	file_doc = frappe.get_doc("File", original)
 	attached_to = (file_doc.attached_to_doctype, file_doc.attached_to_name)
 	if attached_to in course_documents or frappe.has_permission("File", "read", doc=file_doc):
 		return file_doc

@@ -247,6 +247,40 @@ class TestAICourseAccess(BaseTestUtils):
 		with self.assertRaises(frappe.PermissionError):
 			api.add_source(course, private.file_url)
 
+	def test_a_file_row_the_author_made_does_not_make_the_upload_theirs(self):
+		course = self._course()
+		upload = frappe.get_doc(
+			{"doctype": "File", "file_name": "salaries.txt", "content": "secret 2", "is_private": 1}
+		).insert()
+		copy = frappe.copy_doc(upload)
+		copy.name, copy.owner = frappe.generate_hash(length=10), self.creator.name
+		copy.creation = frappe.utils.add_days(upload.creation, 1)
+		copy.db_insert()
+		frappe.set_user(self.creator.name)
+		with self.assertRaises(frappe.PermissionError):
+			api.add_source(course, upload.file_url)
+
+	def test_a_file_a_colleague_also_uploaded_is_the_authors_own(self):
+		course = self._course()
+		colleague = self._user("Same File", "LMS Instructor")
+		uploads = []
+		for user in (colleague, self.creator.name, self.creator.name):
+			frappe.set_user(user)
+			uploads.append(
+				frappe.get_doc(
+					{"doctype": "File", "file_name": "Week #1.txt", "content": course * 9, "is_private": 1}
+				).insert()
+			)
+		theirs, own, again = (file.file_url for file in uploads)
+		self.assertNotEqual(theirs, own)
+		self.assertEqual(own, again)
+		self.assertEqual(uploads[1].get_content(), course * 9)
+		api.add_source(course, own)
+		question = {"doctype": "LMS Question", "question": f'<img src="{own}">', "type": "Open Ended"}
+		frappe.get_doc(question).insert()
+		with self.assertRaises(frappe.PermissionError):
+			api.add_source(course, theirs)
+
 	def test_material_never_opens_as_a_web_page(self):
 		course = self._course()
 		frappe.set_user(self.creator.name)
