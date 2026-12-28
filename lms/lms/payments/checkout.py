@@ -16,7 +16,7 @@ from lms.lms.doctype.lms_batch.lms_batch import is_enrollment_open
 from lms.lms.doctype.lms_program.lms_program import check_course_order
 from lms.lms.payments.coupons import apply_coupon, get_gst, hold_coupon
 from lms.lms.payments.enrollment import complete_enrollment
-from lms.lms.pricing import get_billing_country, get_price
+from lms.lms.pricing import get_billing_country, get_price, own_address
 from lms.lms.student_view import batch_learners
 from lms.lms.utils import get_lms_route
 
@@ -376,15 +376,14 @@ def get_billing_address() -> dict | None:
 	"""The caller's saved billing address."""
 	return frappe.db.get_value(
 		"Address",
-		{"email_id": get_email_address()},
+		own_address(),
 		["name", "address_title as billing_name", *ADDRESS_FIELDS],
 		as_dict=True,
 	)
 
 
 def save_address(address: frappe._dict) -> str:
-	email = get_email_address()
-	filters = {"email_id": email}
+	filters = own_address()
 	if frappe.db.exists("Address", filters):
 		address_doc = frappe.get_last_doc("Address", filters=filters)
 	else:
@@ -396,7 +395,7 @@ def save_address(address: frappe._dict) -> str:
 			"address_title": frappe.db.get_value("User", frappe.session.user, "full_name"),
 			"address_type": "Billing",
 			"is_primary_address": 1,
-			"email_id": email,
+			"email_id": filters["email_id"],
 		}
 	)
 	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own billing address, limited to ADDRESS_FIELDS

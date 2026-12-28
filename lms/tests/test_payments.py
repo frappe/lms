@@ -7,9 +7,10 @@ from frappe.utils import add_to_date, set_request
 from lms.lms.doctype.lms_payment.lms_payment import checkout, get_order_summary
 from lms.lms.payments import checkout as payments_module
 from lms.lms.payments.callbacks import PAYMENT_RECHECKS, recheck_payment, update_payment_record
-from lms.lms.payments.checkout import Checkout
+from lms.lms.payments.checkout import Checkout, get_billing_address
 from lms.lms.payments.coupons import apply_coupon, hold_coupon
 from lms.lms.payments.enrollment import complete_enrollment
+from lms.lms.pricing import get_billing_country
 from lms.lms.roles import Role
 from lms.tests.fixtures.gateway import record_gateway_request
 from lms.tests.fixtures.razorpay import mock_razorpay
@@ -129,6 +130,29 @@ class TestCheckout(PaymentTestCase):
 		self.assertEqual(
 			frappe.db.get_value("LMS Payment", payment.name, "payment_for_document"), self.course
 		)
+
+	def test_an_address_another_user_saved_with_the_buyers_email_is_not_billed(self):
+		email = frappe.db.get_value("User", self.buyer, "email")
+		frappe.set_user(self.other)
+		planted = frappe.get_doc(
+			{
+				"doctype": "Address",
+				"address_title": frappe.generate_hash(length=8),
+				"address_type": "Billing",
+				"address_line1": "Elsewhere",
+				"city": "Oslo",
+				"country": "Norway",
+				"email_id": email,
+			}
+		).insert()
+		frappe.set_user(self.buyer)
+		self.assertIsNone(get_billing_address())
+		self.assertNotEqual(get_billing_country(), "Norway")
+		payment = self.buy()
+		self.assertEqual(frappe.db.get_value("Address", planted.name, "city"), "Oslo")
+		self.assertEqual(frappe.db.get_value("Address", payment.address, "owner"), self.buyer)
+		frappe.set_user(self.buyer)
+		self.assertEqual(get_billing_address()["name"], payment.address)
 
 	def test_a_retry_at_the_same_price_reuses_the_unpaid_payment(self):
 		"""#2517: every checkout attempt added another unpaid LMS Payment."""
