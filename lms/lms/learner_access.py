@@ -18,16 +18,14 @@ from typing import Any
 import frappe
 from frappe import _
 from frappe import email as frappe_email
-from frappe.database.query import Engine
 from frappe.desk import search
 from frappe.desk.form import load
 from frappe.desk.notifications import extract_mentions
 from frappe.model.document import Document
 from frappe.permissions import get_role_permissions, has_user_permission
 from frappe.utils import cint
-from pypika.queries import QueryBuilder
-from pypika.terms import Criterion
 
+from lms.lms.access.site import get_site_conditions
 from lms.lms.roles import Member
 from lms.lms.users.search import search_mentions
 
@@ -102,23 +100,6 @@ def has_lms_hook(hooks: list[str]) -> bool:
 	"""Another app's hook alone, such as Frappe's for a public Note, narrows its DocPerms and
 	opens nothing without them."""
 	return any(hook.startswith("lms.") for hook in hooks)
-
-
-def get_site_conditions(doctype: str, query: QueryBuilder) -> list[Criterion]:
-	"""What frappe.get_list adds besides role permissions: the hooks, the site's permission
-	query scripts and the user's User Permissions. No Frappe branch offers a public function for
-	this, so it drives Engine; test_site_conditions_use_engine_methods pins the names it relies on."""
-	engine = Engine()
-	engine.user = frappe.session.user
-	engine.doctype = engine.permission_doctype = doctype
-	engine.reference_doctype = None
-	engine.ignore_user_permissions = False
-	engine.query = query
-	table = frappe.qb.DocType(doctype)
-	return [
-		*engine.get_permission_query_conditions(doctype, table),
-		*engine.get_user_permission_conditions(doctype, table),
-	]
 
 
 def refuse_learner_assignment(doc: Document, method: str | None = None) -> None:

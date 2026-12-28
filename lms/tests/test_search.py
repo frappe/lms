@@ -1,4 +1,5 @@
 import frappe
+from frappe.permissions import add_user_permission
 from frappe.tests import IntegrationTestCase
 from frappe.utils import nowdate
 
@@ -160,7 +161,8 @@ class TestDraftScope(BaseTestUtils):
 		frappe.set_user(user)
 		try:
 			rows = [row(doctype, name, **extra)]
-			return is_visible(rows[0], doctype, frappe.get_roles(), {}, get_authored_drafts(rows))
+			permitted = get_permitted_names(rows)
+			return is_visible(rows[0], doctype, frappe.get_roles(), permitted, get_authored_drafts(rows))
 		finally:
 			frappe.set_user("Administrator")
 
@@ -173,6 +175,15 @@ class TestDraftScope(BaseTestUtils):
 						user, "LMS Batch", self.draft_batch.name, published=0, start_date="2099-01-01"
 					)
 				)
+
+	def test_a_user_permission_hides_other_published_courses(self):
+		allowed, hidden = (
+			self._create_course(f"Palette {label} {frappe.generate_hash(length=6)}", self.author.name).name
+			for label in ("Allowed", "Hidden")
+		)
+		add_user_permission("LMS Course", allowed, self.other_author.name)
+		self.assertTrue(self.visible_as(self.other_author.name, "LMS Course", allowed, published=1))
+		self.assertFalse(self.visible_as(self.other_author.name, "LMS Course", hidden, published=1))
 
 	def test_a_course_unpublished_since_the_last_reindex_is_hidden(self):
 		stale = {"results": [row("LMS Course", self.draft.name, title="Leaked", published=1, modified=1)]}

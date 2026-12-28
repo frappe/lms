@@ -6,6 +6,7 @@ from frappe.utils import cint, flt
 from pypika.queries import QueryBuilder
 from pypika.terms import ExistsCriterion
 
+from lms.lms.access.site import limit_to_visible_users
 from lms.lms.bulk_enrollment.enroll import (
 	ENROLL_TARGETS,
 	RESERVED_USERS,
@@ -166,6 +167,7 @@ def search_users(
 	)
 	if not moderator:
 		query = query.where(holds_only(User.name, LMS_ROLES))
+	query = limit_to_visible_users(query)
 	query = query.where(~ExistsCriterion(_blocking_enrollment(doctype, docname, include_enrolled)))
 	if names is not None:
 		match = User.username.isin(names)

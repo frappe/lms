@@ -7,6 +7,7 @@ from frappe import _
 from frappe.utils import cint
 
 from lms.lms.access.authored import owns
+from lms.lms.access.site import limit_to_visible_users
 from lms.lms.people import (
 	OWNER_SITE_ROLE,
 	ROLES_BY_DOCTYPE,
@@ -97,7 +98,7 @@ def search_people(
 		names = [name for name in frappe.parse_json(names) if isinstance(name, str)]
 		filters.append(["name", "in", names or [""]])
 		or_filters, start, page_len = None, 0, len(names)
-	return frappe.get_all(
+	query = frappe.get_all(
 		"User",
 		filters=filters,
 		or_filters=or_filters,
@@ -106,7 +107,9 @@ def search_people(
 		order_by="full_name asc",
 		limit_start=cint(start),
 		limit=min(cint(page_len), 20),
+		run=False,
 	)
+	return limit_to_visible_users(query).run(as_dict=True)
 
 
 # The frappectl skill calls it, and frappectl sends GET on a read-only session.
@@ -150,7 +153,7 @@ def search_users_by_role(
 			["username", "like", f"%{txt}%"],
 		]
 
-	results = frappe.get_all(
+	query = frappe.get_all(
 		"User",
 		filters=filters,
 		or_filters=or_filters,
@@ -158,7 +161,9 @@ def search_users_by_role(
 		distinct=True,
 		limit_page_length=limit,
 		order_by="full_name asc",
+		run=False,
 	)
+	results = limit_to_visible_users(query).run(as_dict=True)
 
 	return [
 		{

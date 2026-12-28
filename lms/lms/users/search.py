@@ -5,6 +5,7 @@ from frappe.client import PAGE_LENGTH_FOR_LINK_VALIDATION
 from frappe.core.doctype.user.user import user_query as frappe_user_query
 from pypika.queries import QueryBuilder
 
+from lms.lms.access.site import limit_to_visible_users
 from lms.lms.roles import Member
 from lms.lms.utils import get_lms_route
 
@@ -92,8 +93,8 @@ def get_users(
 		run=False,
 	)
 	if allowed:
-		query = query.where(frappe.qb.DocType("User").name.isin(allowed))
-	return query.run()
+		return query.where(frappe.qb.DocType("User").name.isin(allowed)).run()
+	return limit_to_visible_users(query).run()
 
 
 def search_mentions(search_term: str, page_length: int) -> list[dict]:

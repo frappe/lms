@@ -4,10 +4,12 @@ from unittest.mock import patch
 import frappe
 import frappe.client
 from frappe.core.doctype.user.user import change_password
+from frappe.permissions import add_user_permission
 from frappe.utils import getdate, set_request
 
 from lms.install import give_user_list_permission
 from lms.lms.doctype.lms_badge.lms_badge import assign_badge
+from lms.lms.evaluations.availability import search_evaluators
 from lms.lms.learner_access import get_names_for_mentions
 from lms.lms.profile import calculate_current_streak, get_profile_details
 from lms.lms.roles import Member, Role
@@ -480,6 +482,24 @@ class TestPeopleSearchEmails(BaseTestUtils):
 		found = dict(self.payloads(self.instructor, self.hash))
 		self.assertIn(f"Zed{self.hash}", found["search_people"])
 		self.assertEqual(dict(self.payloads(self.learner, self.hash))["search_users"], "[]")
+
+	def test_a_search_shows_only_the_users_the_site_lets_the_caller_see(self):
+		add_user_permission("User", self.instructor, self.instructor)
+		found = dict(self.payloads(self.instructor, self.hash))
+		found["search_evaluators"] = frappe.as_json(
+			search_evaluators("Evaluator Schedule", self.hash, "name", 0, 20)
+		)
+		for name in (
+			"search_users",
+			"search_user_ids",
+			"user_query",
+			"search_people",
+			"search_people by ID",
+			"search_users_by_role",
+			"search_evaluators",
+		):
+			with self.subTest(search=name):
+				self.assertEqual(found[name], "[]")
 
 	def test_a_moderator_gets_the_email_where_the_members_list_and_people_picker_show_it(self):
 		found = dict(self.payloads(self.moderator, self.hash))

@@ -39,7 +39,6 @@ from lms.lms.learner_access import (
 	get_names_for_mentions,
 	get_readable_list,
 	get_recipient_avatars,
-	get_site_conditions,
 	get_user_info_for_viewers,
 )
 from lms.lms.lessons.editing import add_lesson
@@ -305,7 +304,7 @@ class TestLearnerAccess(BaseTestUtils):
 		for name in ("get_permission_query_conditions", "get_user_permission_conditions"):
 			self.assertTrue(
 				callable(getattr(Engine, name, None)),
-				f"frappe.database.query.Engine.{name} changed: update lms.lms.learner_access.get_site_conditions",
+				f"frappe.database.query.Engine.{name} changed: update lms.lms.access.site.get_site_conditions",
 			)
 		frappe.set_user(self.learner)
 		self.assertTrue(get_site_conditions("User", frappe.get_all("User", run=False)))
