@@ -3,6 +3,8 @@
 
 """Who may read and review assessment submissions and a member's learning activity."""
 
+from collections.abc import Iterable
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
@@ -12,7 +14,7 @@ from pypika.queries import QueryBuilder, Table
 from pypika.terms import Criterion, LiteralValue, Term
 
 from lms.lms.access.assessment_lists import authored_condition, is_unrestricted
-from lms.lms.access.assessment_placements import course_placements, enrolled_in, running_batches
+from lms.lms.access.assessment_placements import course_placements, running_batches
 from lms.lms.access.authored import role_parents
 from lms.lms.access.batch import authored_batch_condition, taught_by
 from lms.lms.access.course import render_condition
@@ -34,17 +36,23 @@ MEMBER_ONLY_READS = ("write", "delete")
 def get_submission_scope(doctype: str, assessment: str, member: str) -> tuple[list, list]:
 	"""The courses and batches a submission by `member` can be reviewed in: courses
 	whose student-visible lesson places the assessment and that `member` is enrolled
-	in, and batches that run it and that `member` is enrolled in. Sorted, so the
-	first of each is a stable pick."""
+	in, and batches that run it and that `member` is enrolled in. The earliest enrollment
+	first: a course that shares the assessment and enrolls `member` later takes over nothing."""
 	assessment_doctype, _ = SUBMISSION_ASSESSMENT_FIELDS[doctype]
-	courses = enrolled_in(set(course_placements(assessment_doctype, assessment)), member)
-	running = running_batches(assessment_doctype, assessment)
-	batches = (
-		frappe.get_all("LMS Batch Enrollment", {"member": member, "batch": ("in", running)}, pluck="batch")
-		if running
-		else []
+	return (
+		enrolled_since("LMS Enrollment", "course", course_placements(assessment_doctype, assessment), member),
+		enrolled_since(
+			"LMS Batch Enrollment", "batch", running_batches(assessment_doctype, assessment), member
+		),
 	)
-	return sorted(courses), sorted(set(batches))
+
+
+def enrolled_since(doctype: str, field: str, candidates: Iterable[str], member: str) -> list[str]:
+	"""Those of `candidates` that `member` is enrolled in, by when they joined."""
+	filters = {"member": member, field: ("in", list(candidates))}
+	return (
+		frappe.get_all(doctype, filters, pluck=field, order_by="creation asc, name asc") if candidates else []
+	)
 
 
 def set_submission_scope(doc: Document) -> None:

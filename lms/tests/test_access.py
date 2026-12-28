@@ -31,7 +31,7 @@ from lms.lms.discussions.threads import can_join_room
 from lms.lms.doctype.course_lesson.course_lesson import (
 	get_permission_query_conditions as lesson_query_conditions,
 )
-from lms.lms.doctype.lms_quiz_submission.lms_quiz_submission import delete_attempts
+from lms.lms.doctype.lms_quiz_submission.lms_quiz_submission import delete_attempts, get_filing_course
 from lms.lms.home.admin import admin_home
 from lms.lms.home.lists import get_admin_live_classes, get_created_courses
 from lms.lms.learner_access import (
@@ -783,6 +783,14 @@ class TestStaffScope(BaseTestUtils):
 		)
 		doc.db_insert()
 		return doc.name
+
+	def test_a_shared_quiz_is_filed_where_the_learner_enrolled_first(self):
+		quiz = self._create_quiz(self._create_quiz_questions(), title="Filed First").name
+		joined = [self._course_with_lessons(author).name for author in (self.author, self.other)]
+		for course in sorted(joined, reverse=True):
+			self._place_in_lesson(course, "LMS Quiz", quiz)
+			self._create_enrollment(self.learner, course)
+		self.assertEqual(get_filing_course(quiz, self.learner), max(joined))
 
 	def test_what_a_learner_told_the_tutor_is_in_no_staff_view(self):
 		enrollment = frappe.db.get_value(
