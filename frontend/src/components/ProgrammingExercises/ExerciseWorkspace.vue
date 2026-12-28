@@ -6,6 +6,7 @@
 			:subtitle="title"
 		>
 			<Button
+				v-if="!readOnly"
 				variant="ghost"
 				size="sm"
 				data-testid="reset-code"
@@ -13,7 +14,7 @@
 			>
 				{{ __('Reset') }}
 			</Button>
-			<Tooltip>
+			<Tooltip v-if="!readOnly">
 				<Button
 					variant="solid"
 					size="sm"
@@ -42,7 +43,11 @@
 			>
 				<TabList class="h-11 bg-surface-gray-1 px-3.5 py-0">
 					<TabTrigger value="problem" :label="__('Problem')" />
-					<TabTrigger value="tests" :label="__('Test cases')" />
+					<TabTrigger
+						v-if="!readOnly || results.length"
+						value="tests"
+						:label="__('Test cases')"
+					/>
 				</TabList>
 				<TabPanel value="problem">
 					<div data-testid="problem-pane" class="min-h-0 overflow-y-auto p-3.5">
@@ -118,6 +123,8 @@ const props = defineProps<{
 	duration: number | null
 	running: boolean
 	canRun: boolean
+	// No Run and no Reset: the exercise can only be read.
+	readOnly?: boolean
 	saved: boolean
 }>()
 

@@ -54,6 +54,7 @@ from lms.lms.bulk_enrollment import (
 	resolve_payment,
 	search_users,
 )
+from lms.lms.code_runner import refuse_paused_runs
 from lms.lms.course_import_export import (
 	export_course_zip,
 	get_uploaded_zip_path,
@@ -3134,6 +3135,7 @@ def _exercise_for_viewer(doc, author: bool) -> dict:
 def evaluate_programming_exercise(exercise: str, outputs: list) -> list[dict]:
 	"""Score a run server-side. The browser runs the code, so it holds each input,
 	but it must never hold a hidden case's expected output."""
+	refuse_paused_runs()
 	if not isinstance(exercise, str):
 		frappe.throw(_("exercise must be a string"))
 	if not isinstance(outputs, list):
@@ -3167,6 +3169,7 @@ def _score_test_case(case, produced, author: bool) -> dict:
 @frappe.whitelist(methods=["POST"])
 def create_programming_exercise_submission(exercise: str, submission: str, code: str, test_cases: list):
 	frappe.only_for(["Moderator", "Course Creator", "Batch Evaluator"])
+	refuse_paused_runs()
 	if submission == "new":
 		return make_new_exercise_submission(exercise, code, test_cases)
 	else:

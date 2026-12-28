@@ -117,6 +117,8 @@ vi.mock(
 	async (importOriginal) => ({
 		...(await importOriginal<object>()),
 		collectOutputs,
+		// These tests are about a run, so they run with the pause off.
+		RUNS_PAUSED: false,
 	})
 )
 
