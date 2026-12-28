@@ -23,6 +23,7 @@ import frappe
 import requests
 from frappe.utils import add_days, now_datetime
 
+from lms.lms.ai import public_web
 from lms.lms.ai import voice as voice_server
 from lms.lms.files import get_upload
 from lms.lms.lessons.content import get_editorjs_blocks
@@ -275,7 +276,12 @@ def _fetch_vtt(url: str) -> str | None:
 		return None
 	if url.startswith("//"):
 		url = "https:" + url
-	response = requests.get(url, headers=HTTP_HEADERS, timeout=HTTP_TIMEOUT)
+	try:
+		# The video's owner may set redirects on the address, so each step must be public.
+		response = public_web.fetch("GET", public_web.get_final_address(url), timeout=HTTP_TIMEOUT)
+	except frappe.ValidationError:
+		frappe.clear_last_message()
+		return None
 	if not response.ok or "WEBVTT" not in response.text[:200]:
 		return None
 	return vtt_text(response.text)
@@ -369,6 +375,12 @@ def _speech(media: str, hint: str) -> Reading:
 
 def _audio_chunks(media: str, folder: Path) -> list[Path]:
 	"""The video's sound as small mono MP3 pieces, each one request to the speech service."""
+	# The video's owner decides what a playlist names: never this server's files or plain http.
+	if media.startswith("https://"):
+		limits = ["-protocol_whitelist", "https,httpproxy,tls,tcp,crypto"]
+	else:
+		# The demuxers of VIDEO_FILE_TYPES: an upload may be a playlist that names other files here.
+		limits = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm,ogg"]
 	subprocess.run(
 		[
 			"ffmpeg",
@@ -376,6 +388,7 @@ def _audio_chunks(media: str, folder: Path) -> list[Path]:
 			"-loglevel",
 			"error",
 			"-y",
+			*limits,
 			"-i",
 			media,
 			"-vn",
