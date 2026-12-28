@@ -93,7 +93,7 @@ def get_user_info() -> UserInfo | None:
 	user.hide_profile_nudge = cint(frappe.defaults.get_user_default("lms_hide_profile_nudge"))
 	user.is_fc_site = is_fc_site()
 	# Someone signed in without an LMS role is treated as a guest.
-	user.has_lms_role = Member().has_lms_role or user.is_system_manager
+	user.has_lms_role = member.has_lms_role
 	user.sitename = frappe.local.site
 	user.developer_mode = frappe.conf.developer_mode
 	if user.is_fc_site and user.is_system_manager:

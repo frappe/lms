@@ -74,7 +74,8 @@ class Member:
 
 	@property
 	def has_lms_role(self) -> bool:
-		return self.has_role(*LMS_ROLES)
+		"""A System Manager may hold none of LMS_ROLES, and counts as a Moderator."""
+		return self.has_role(*LMS_ROLES, Role.SYSTEM_MANAGER)
 
 	@property
 	def is_learner_only(self) -> bool:

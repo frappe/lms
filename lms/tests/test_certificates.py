@@ -357,10 +357,20 @@ class TestCertificateReaders(BaseTestUtils):
 		bystander = frappe.get_doc("User", self._user("Bystander"))
 		bystander.remove_roles(Role.STUDENT)
 		frappe.set_user(bystander.name)
-		with self.assertRaises(frappe.PermissionError):
-			get_user_certificates(username)
+		for read in (
+			lambda: get_user_certificates(username),
+			get_certified_participants,
+			get_count_of_certified_members,
+		):
+			with self.assertRaises(frappe.PermissionError):
+				read()
 		frappe.set_user(self.other)
 		self.assertEqual([row.name for row in get_user_certificates(username)], [self.certificate.name])
+		# A System Manager from before LMS was installed holds no role of its own.
+		frappe.set_user("Administrator")
+		bystander.add_roles("System Manager")
+		frappe.set_user(bystander.name)
+		self.assertTrue(get_count_of_certified_members())
 
 	def test_only_a_published_certificate_is_anyone_elses_to_print(self):
 		frappe.db.set_value("LMS Certificate", self.certificate.name, "published", 0)

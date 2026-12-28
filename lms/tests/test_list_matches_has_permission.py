@@ -31,6 +31,9 @@ class TestListMatchesHasPermission(PermissionMatrixCase):
 		owned = self._course("Owned", owner=self.users["other_creator"])
 		self._outline(owned, "Owned")
 		frappe.db.set_value("LMS Certificate", self.certificate, "published", 1)
+		self._create_enrollment(self.users["enrolled"], owned)
+		certificate = self._create_certificate(owned, self.users["enrolled"]).name
+		frappe.db.set_value("LMS Certificate", certificate, "published", 0)
 
 		doctypes = sorted(set(hooks.has_permission) & set(hooks.permission_query_conditions))
 		differing = {}
@@ -46,6 +49,8 @@ class TestListMatchesHasPermission(PermissionMatrixCase):
 			},
 			{},
 		)
+		listed_only = {actor: found["listed only"] for actor, found in differing["LMS Certificate"].items()}
+		self.assertFalse(any(listed_only.values()), listed_only)
 		self.assertEqual(
 			set(differing) & set(KNOWN_DIFFERENCES), set(KNOWN_DIFFERENCES), "a known difference is fixed"
 		)

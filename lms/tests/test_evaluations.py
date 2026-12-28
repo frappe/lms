@@ -21,7 +21,12 @@ from lms.lms.evaluations.google_sign_in import (
 )
 from lms.lms.evaluations.jobs import mark_past_evals_awaiting_result
 from lms.lms.evaluations.meetings import add_participants, book_calendar_event
-from lms.lms.evaluations.requests import cancel_evaluation, request_evaluation, schedule_meeting
+from lms.lms.evaluations.requests import (
+	cancel_evaluation,
+	get_evaluation_outcome,
+	request_evaluation,
+	schedule_meeting,
+)
 from lms.lms.evaluations.slots import group_slots_by_display_date
 from lms.tests.test_helpers import BaseTestUtils
 
@@ -408,9 +413,9 @@ class TestEvaluationScope(BaseTestUtils):
 		cls.grader = cls._user("Grader", "LMS Evaluator")
 		cls.other_grader = cls._user("Other Grader", "LMS Evaluator")
 		cls.member = cls._user("Member")
-		instructor = cls._user("Instructor", "LMS Instructor")
-		cls.course = cls._course_with_lessons(instructor).name
-		cls.other_course = cls._course_with_lessons(instructor).name
+		cls.instructor = cls._user("Instructor", "LMS Instructor")
+		cls.course = cls._course_with_lessons(cls.instructor).name
+		cls.other_course = cls._course_with_lessons(cls.instructor).name
 		cls._set_evaluator(cls.course, cls.grader)
 		cls._set_evaluator(cls.other_course, cls.other_grader)
 
@@ -474,6 +479,14 @@ class TestEvaluationScope(BaseTestUtils):
 		frappe.set_user(self.grader)
 		with self.assertRaisesRegex(frappe.ValidationError, "cancelled"):
 			grade_evaluation(cancelled, "Pass", rating=4)
+
+	def test_a_grade_reaches_only_those_who_may_read_the_evaluation(self):
+		request = self.request()
+		frappe.set_user(self.grader)
+		grade_evaluation(request, "Fail", rating=2, summary="Not yet")
+		self.assertEqual(get_evaluation_outcome(request)["evaluation"].summary, "Not yet")
+		frappe.set_user(self.instructor)
+		self.assertIsNone(get_evaluation_outcome(request)["evaluation"])
 
 	def test_a_learner_picks_neither_the_evaluator_nor_the_status_of_a_request(self):
 		self._create_enrollment(self.member, self.course)
