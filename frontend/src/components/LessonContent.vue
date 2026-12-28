@@ -53,6 +53,7 @@
 			<PdfBlock v-if="inlinePdf" :file="getId(block)" />
 			<div v-else class="not-prose my-5 overflow-hidden rounded-7">
 				<iframe
+					:sandbox="frameSandbox(getId(block))"
 					:src="safeUrl(getId(block))"
 					:title="__('PDF document')"
 					width="100%"
@@ -83,6 +84,7 @@
 				width="100%"
 				height="400"
 				class="block"
+				:sandbox="frameSandbox(getId(block))"
 				:src="safeUrl(getId(block))"
 				:title="__('Embedded content')"
 				frameborder="0"
@@ -102,6 +104,7 @@ import Quiz from '@/components/QuizBlock.vue'
 import PdfBlock from '@/components/PdfBlock.vue'
 // @ts-expect-error markdown-it ships no type declarations
 import MarkdownIt from 'markdown-it'
+import { frameSandbox } from '@/utils/blockDom'
 import { extractYoutubeID, getMacroArg } from '@/utils/lessonMacros'
 import { usesWebkitPdfViewer } from '@/utils/pdfViewer'
 import { safeUrl } from '@/utils/safeUrl'

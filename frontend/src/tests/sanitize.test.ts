@@ -3,7 +3,7 @@ import cases from '../../../lms/tests/fixtures/embed_pattern_cases.json'
 import { sanitizeRichHTML } from '@/utils/sanitizeRichHTML'
 import { sanitizeOnWrite } from '@/utils/sanitizeOnWrite'
 import { safeUrl } from '@/utils/safeUrl'
-import { embedFrame } from '@/utils/blockDom'
+import { embedFrame, frameSandbox } from '@/utils/blockDom'
 import { SAFE_HTML_LEVELS, sanitizeAt } from '@/directives/safeHtmlLevels'
 import {
 	extractIframeSrc,
@@ -110,7 +110,29 @@ describe('safeUrl', () => {
 	it('builds no block frame for a rejected URL, and none a quote can break out of', () => {
 		expect(embedFrame('javascript:alert(1)', {})).toBeUndefined()
 		const frame = embedFrame('/files/a" onload="alert(1)', {})
-		expect(frame?.getAttributeNames()).toEqual(['src'])
+		expect(frame?.getAttributeNames()).toEqual(['sandbox', 'src'])
+	})
+
+	it('frames an uploaded page without the site session, and leaves a PDF alone', () => {
+		const served =
+			'/api/method/lms.lms.doctype.course_lesson.course_lesson.serve_resource?file_url=/private/files/'
+		for (const [url, sandboxed] of [
+			['/files/page.html', true],
+			['/files/page.html?file_url=/files/a.pdf', true],
+			['/files/a.pdf/../page.html#a.pdf', true],
+			[`${window.location.origin}/files/image.svg`, true],
+			[`${served}page.html`, true],
+			['/api/method/other_app.api.serve?name=a.pdf', true],
+			['/lms/a.pdf', true],
+			['/files/Handbook.PDF', false],
+			[`${served}a.pdf`, false],
+			['https://video.example.com/embed/1', false],
+		] as const) {
+			const sandbox = embedFrame(url, {})?.getAttribute('sandbox')
+			expect(sandbox != null, url).toBe(sandboxed)
+			expect(sandbox ?? '').not.toContain('allow-same-origin')
+		}
+		expect(frameSandbox('https://')).toBe('')
 	})
 })
 
