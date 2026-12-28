@@ -14,6 +14,7 @@ from frappe.query_builder import Bracket
 from frappe.utils import add_days, cint, format_datetime, get_time, getdate, nowdate
 from pypika.terms import LiteralValue
 
+from lms.lms.code_runner import refuse_added_exercises
 from lms.lms.people import PeopleTable
 from lms.lms.permissions import (
 	CONFERENCING_ACCOUNT_FIELDS,
@@ -126,6 +127,23 @@ class LMSBatch(Document):
 		"""A tagged Course Creator may add only assessments they administer and
 		courses they author. Checked against rows ADDED vs the stored batch, so
 		existing rows survive an edit made by someone else."""
+		stored_assessments = set()
+		if not self.is_new():
+			stored_assessments = {
+				(row.assessment_type, row.assessment_name)
+				for row in frappe.get_all(
+					"LMS Assessment",
+					filters={"parent": self.name},
+					fields=["assessment_type", "assessment_name"],
+				)
+			}
+		added_assessments = [
+			row
+			for row in self.assessment
+			if (row.assessment_type, row.assessment_name) not in stored_assessments
+		]
+		refuse_added_exercises({(row.assessment_type, row.assessment_name) for row in added_assessments})
+
 		user = frappe.session.user
 		roles = frappe.get_roles(user)
 		if is_site_administrator(user) or "Moderator" in roles or "Batch Evaluator" in roles:
@@ -133,19 +151,6 @@ class LMSBatch(Document):
 		if self.is_new():
 			return
 
-		stored_assessments = {
-			(row.assessment_type, row.assessment_name)
-			for row in frappe.get_all(
-				"LMS Assessment",
-				filters={"parent": self.name},
-				fields=["assessment_type", "assessment_name"],
-			)
-		}
-		added_assessments = [
-			row
-			for row in self.assessment
-			if (row.assessment_type, row.assessment_name) not in stored_assessments
-		]
 		self._validate_added_assessments(added_assessments, user)
 
 		stored_courses = set(frappe.get_all("Batch Course", filters={"parent": self.name}, pluck="course"))

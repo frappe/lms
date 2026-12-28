@@ -5,6 +5,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { runLiveCode } from '@/pages/ProgrammingExercises/liveCode'
 
+// These tests are about a run, so they run with the pause off.
+vi.mock(
+	'@/pages/ProgrammingExercises/exerciseRunFlow',
+	async (importOriginal) => ({
+		...(await importOriginal<object>()),
+		RUNS_PAUSED: false,
+	})
+)
+
 type Message = { msgtype: string; file?: string; data?: string }
 
 // Stands in for the runner script's LiveCodeSession: hands the test the

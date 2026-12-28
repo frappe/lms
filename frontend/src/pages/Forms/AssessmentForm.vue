@@ -51,6 +51,7 @@ import HeaderButton from '@/components/HeaderButton.vue'
 import { batchRouteLocation } from '@/composables/useBatchForms'
 import { useFormRoute } from '@/composables/useFormRoute'
 import { submitResource } from '@/utils/resource'
+import { RUNS_PAUSED } from '@/pages/ProgrammingExercises/exerciseRunFlow'
 
 const props = defineProps({
 	batchName: {
@@ -87,7 +88,14 @@ const refusal = computed(() => {
 const assessmentTypes = computed(() => [
 	{ label: __('Quiz'), value: 'LMS Quiz' },
 	{ label: __('Assignment'), value: 'LMS Assignment' },
-	{ label: __('Programming Exercise'), value: 'LMS Programming Exercise' },
+	...(RUNS_PAUSED
+		? []
+		: [
+				{
+					label: __('Programming Exercise'),
+					value: 'LMS Programming Exercise',
+				},
+		  ]),
 ])
 
 const assessmentResource = createResource({
