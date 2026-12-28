@@ -42,7 +42,11 @@ def add_course(goal: str, course: str) -> None:
 		frappe.throw(_("This course no longer exists."), frappe.DoesNotExistError)
 	if document in material.documents(doc):
 		frappe.throw(_("The material already has a document called {0}.").format(document))
-	doc.append("source_courses", {"course": course, "document": document, "lessons": "{}"})
+	# `owner` is who linked it, kept by lesson_changed to the courses they may still edit.
+	doc.append(
+		"source_courses",
+		{"course": course, "document": document, "lessons": "{}", "owner": frappe.session.user},
+	)
 	# nosemgrep: lms-unjustified-ignore-permissions - the endpoint checked the caller builds both courses; the source table is written through the course
 	doc.save(ignore_permissions=True)
 	material.set_reading(goal, document, 0, 0)
@@ -225,14 +229,16 @@ def course_documents(goal: str) -> dict[str, dict]:
 
 
 def lesson_changed(doc: "CourseLesson", method: str | None = None) -> None:
-	"""doc_event on Course Lesson: every course teaching from this lesson's course reads the change."""
+	"""doc_event on Course Lesson: every course teaching from this lesson's course reads the
+	change, while whoever linked them may still edit this one."""
 	course = doc.course or frappe.db.get_value("Course Chapter", doc.chapter, "course")
 	if not course:
 		return
-	for parent in frappe.get_all(
-		SOURCE_TABLE, filters={"course": course, "parenttype": "LMS Course"}, pluck="parent"
+	for link in frappe.get_all(
+		SOURCE_TABLE, filters={"course": course, "parenttype": "LMS Course"}, fields=["parent", "owner"]
 	):
-		enqueue_sync(parent, course)
+		if can_edit_course(course, user=link.owner):
+			enqueue_sync(link.parent, course)
 
 
 def _block_text(block: dict) -> str:

@@ -425,6 +425,20 @@ class TestAIMaterialGuards(BaseTestUtils):
 		self._link(own)
 		self.assertIn(own.name, frappe.get_all("LMS Course Source", {"parent": self.course}, pluck="course"))
 
+	def test_a_linked_course_is_read_again_only_while_the_linker_builds_it(self):
+		other = self._course_with_lessons(self.author.name)
+		with patch.object(course_material, "enqueue_sync"):
+			frappe.set_user(self.author.name)
+			course_material.add_course(self.course, other.name)
+			frappe.set_user("Administrator")
+		lesson = frappe.get_doc("Course Lesson", other.lesson)
+		with patch.object(course_material, "enqueue_sync") as enqueue:
+			course_material.lesson_changed(lesson)
+			enqueue.assert_called_once_with(self.course, other.name)
+			frappe.get_doc("User", self.author.name).remove_roles("LMS Instructor")
+			course_material.lesson_changed(lesson)
+			enqueue.assert_called_once()
+
 	def test_a_course_the_author_does_not_build_is_not_read_again(self):
 		other = self._course_of_someone_else()
 		frappe.set_user(self.author.name)
