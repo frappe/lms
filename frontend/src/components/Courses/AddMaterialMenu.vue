@@ -36,7 +36,6 @@
 		<Button
 			variant="subtle"
 			:class="buttonClass"
-			:aria-label="__('Add material')"
 			:loading="uploading || adding"
 			:label="uploadLabel || label"
 		>
