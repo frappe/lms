@@ -1,5 +1,5 @@
 import { computed, reactive } from 'vue'
-import { useFrappeQuery } from '@/data'
+import { useFrappeCache, useFrappeQuery } from '@/data'
 import { batchDetailsQuery } from '@/data/queries/batches'
 import type { FrappeError } from '@/data'
 import type { RouteLocationRaw, Router } from 'vue-router'
@@ -94,11 +94,16 @@ export function useBatchDetails<T = BatchDetails>(
 	batchName: () => string
 ): BatchDetailsResource<T> {
 	const call = useFrappeQuery(batchDetailsQuery(batchName))
+	const cache = useFrappeCache()
 	return reactive({
 		data: computed(() => (call.data.value?.message as T | undefined) ?? null),
 		loading: call.isValidating,
 		fetched: computed(() => call.data.value !== undefined),
 		error: call.error,
-		reload: () => call.mutate(),
+		reload: () => {
+			// The batch's card in the list shows its seats left too.
+			cache.invalidate(['lms.lms.catalog.batches.get_batches'])
+			return call.mutate()
+		},
 	}) as BatchDetailsResource<T>
 }
