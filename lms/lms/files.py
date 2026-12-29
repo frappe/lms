@@ -37,6 +37,10 @@ def validate_image(path: str) -> str:
 
 	# Saved, not set_value: the save is what moves the file to the public folder.
 	file = frappe.get_doc("File", own_file)
+	same_bytes = {"content_hash": file.content_hash, "is_private": 1, "owner": ("!=", frappe.session.user)}
+	if file.content_hash and frappe.db.exists("File", same_bytes):
+		# v16 moves the file of every row with these bytes, so another user's keeps its place.
+		file = frappe.new_doc("File", file_name=file.file_name, content=file.get_content(encodings=[]))
 	file.is_private = 0
 	# A learner's file stays private without this: see keep_learner_upload_private.
 	file.flags.shown_to_everyone = True

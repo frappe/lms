@@ -156,14 +156,16 @@ class TestUploadFile(UploadRequests):
 		"""Frappe's upload_file and other apps make the File themselves."""
 		self.upload_as(self.student, b"sets the request", "request.txt", is_private=1)
 		frappe.set_user(self.student)
-		# nosemgrep: lms-unjustified-ignore-permissions - stands in for another app's upload method
-		file = frappe.get_doc(
-			{"doctype": "File", "file_name": "other-way.txt", "is_private": 0, "content": b"other way"}
-		).insert(ignore_permissions=True)
-		saved = frappe.get_doc("File", file.name)
-		self.assertEqual(saved.is_private, 1)
-		self.assertTrue(saved.file_url.startswith("/private/"))
-		self.assertEqual(saved.get_content(), "other way")
+		for named in ({"file_name": "other-way.txt"}, {"file_url": "/files/other-way.txt"}):
+			with self.subTest(**named):
+				# nosemgrep: lms-unjustified-ignore-permissions - stands in for another app's upload method
+				file = frappe.get_doc(
+					{"doctype": "File", "is_private": 0, "content": f"other way {named}".encode(), **named}
+				).insert(ignore_permissions=True)
+				saved = frappe.get_doc("File", file.name)
+				self.assertEqual(saved.is_private, 1)
+				self.assertTrue(saved.file_url.startswith("/private/"))
+				self.assertEqual(saved.get_content(), f"other way {named}")
 
 	def test_a_row_that_names_a_public_file_leaves_it_public(self):
 		instructor = self._user("Upload Instructor", Role.INSTRUCTOR)

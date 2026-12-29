@@ -90,7 +90,9 @@ class TestDiscussionParticipants(BaseTestUtils):
 		file_name = f"shared_{frappe.generate_hash(length=6)}.txt"
 		first = self.upload_as(self.outsider, file_name, file_name)
 		second = self.upload_as(self.learner, file_name, file_name)
-		self.assertEqual(second.file_url, first.file_url)
+		self.assertNotEqual(second.file_url, first.file_url)
+		# Files stored before each uploader got their own copy still share an address.
+		second.db_set("file_url", first.file_url)
 		self.as_user(
 			self.learner,
 			discussion.create_topic,

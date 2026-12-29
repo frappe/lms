@@ -4,6 +4,8 @@
 """Which private files staff may list and download. Frappe looks at the role on the record a file
 is attached to, never at the hooks that narrow that role to one's own courses."""
 
+import os
+
 import frappe
 from frappe.core.doctype.file.utils import generate_file_name, get_safe_file_name
 from frappe.query_builder import Bracket
@@ -15,6 +17,7 @@ from lms.lms.access.lesson import file_has_permission
 from lms.lms.access.submission import SUBMISSION_ASSESSMENT_FIELDS, submission_query_conditions
 from lms.lms.doctype.lms_quiz_violation_log import lms_quiz_violation_log
 from lms.lms.files import get_upload
+from lms.lms.learner_access import keep_learner_upload_private
 from lms.lms.roles import Member
 
 
@@ -23,10 +26,15 @@ class RestrictedFile:
 
 	def before_insert(self) -> None:
 		"""Frappe gives a repeated upload the address of the first, and `get_upload` counts it as
-		that uploader's. Staff who upload a colleague's private file again get their own copy."""
-		is_upload = bool(self.get("content")) and not self.get("file_url")
+		that uploader's. Whoever uploads another user's private file again gets their own copy."""
+		is_upload = bool(self.get("content")) and not self.is_remote_file
+		if is_upload and self.file_url:
+			# Frappe stores the bytes at a new address, but reads `is_private` from this one.
+			self.file_name = self.file_name or os.path.basename(self.file_url)
+			self.file_url = None
+		keep_learner_upload_private(self)
 		super().before_insert()
-		if not (is_upload and self.is_private and Member().is_staff):
+		if not (is_upload and self.is_private):
 			return
 		first = get_upload(self.file_url)
 		if first and first.owner != frappe.session.user:

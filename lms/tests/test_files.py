@@ -345,6 +345,26 @@ class TestPrivateFileReattach(BaseTestUtils):
 		self.assertFalse(public_url.startswith("/private/"))
 		self.assertTrue(os.path.exists(frappe.get_doc("File", file.name).get_full_path()))
 
+	def test_a_learners_copy_of_a_file_leaves_the_other_persons_where_it_is(self):
+		"""v16 moves the file of every row with the same bytes."""
+		image, notes = (
+			self._upload(self.victim, f"theirs-{self.hash}.png", PNG + self.hash.encode()),
+			self._upload(self.victim, f"theirs-{self.hash}.txt"),
+		)
+		copy = self._upload(self.student, f"mine-{self.hash}.png", PNG + self.hash.encode())
+		self.assertNotEqual(copy.file_url, image.file_url)
+		frappe.set_user(self.student)
+		self.assertTrue(validate_image(copy.file_url).startswith("/files/"))
+		upload = frappe.new_doc("File", file_name=f"mine-{self.hash}.txt", content=notes.get_content())
+		upload.insert()
+		self.assertTrue(upload.is_private and upload.file_url.startswith("/private/files/"))
+		frappe.set_user("Administrator")
+		for file in (image, notes):
+			with self.subTest(file=file.file_name):
+				stored = frappe.get_doc("File", file.name)
+				self.assertEqual((stored.file_url, stored.is_private), (file.file_url, 1))
+				self.assertTrue(stored.exists_on_disk())
+
 	def test_a_file_with_only_the_name_of_an_image_stays_private(self):
 		file = self._upload(self.student, f"fake-{self.hash}.png")
 		frappe.set_user(self.student)
