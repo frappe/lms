@@ -4,6 +4,7 @@ import { sanitizeRichHTML } from '@/utils/sanitizeRichHTML'
 import { sanitizeOnWrite } from '@/utils/sanitizeOnWrite'
 import { safeUrl } from '@/utils/safeUrl'
 import { embedFrame, frameSandbox } from '@/utils/blockDom'
+import safeHtml from '@/directives/safeHtml'
 import { SAFE_HTML_LEVELS, sanitizeAt } from '@/directives/safeHtmlLevels'
 import {
 	extractIframeSrc,
@@ -13,7 +14,7 @@ import {
 
 const LEVELS = Object.keys(SAFE_HTML_LEVELS)
 const ATTACK =
-	'<img src=x onerror=alert(1)><script>alert(1)</script><form><input></form>'
+	'<img src=x onerror=alert(1)><script>alert(1)</script><form><input></form><p>x<style>a{}</style></p>'
 
 describe('the sanitizers', () => {
 	it.each([
@@ -27,7 +28,7 @@ describe('the sanitizers', () => {
 		'%s drops scripts, handlers and forms',
 		(_, clean) => {
 			const out = clean(ATTACK)
-			expect(out).not.toMatch(/onerror|<script|<input|<form/i)
+			expect(out).not.toMatch(/onerror|<script|<input|<form|<style/i)
 		}
 	)
 
@@ -133,6 +134,24 @@ describe('safeUrl', () => {
 			expect(sandbox ?? '').not.toContain('allow-same-origin')
 		}
 		expect(frameSandbox('https://')).toBe('')
+	})
+
+	it('keeps author HTML from covering the page around it', () => {
+		const show = (el: HTMLElement, value: string) =>
+			safeHtml.mounted?.(el, { arg: 'rich', value } as never, null as never, null)
+		const block = document.createElement('div')
+		show(block, '<a href="/x" style="position:fixed">x</a>')
+		expect(block.style.clipPath).toBe('inset(0)')
+		expect(block.style.overflow).toBe('')
+		show(block, '<pre>a long line of code</pre>')
+		expect(block.style.overflow).toBe('auto hidden')
+
+		// An inline box that wraps is clipped to its first line.
+		const span = block.appendChild(document.createElement('span'))
+		block.style.clipPath = ''
+		show(span, 'a long answer')
+		expect(span.style.clipPath).toBe('')
+		expect(block.style.clipPath).toBe('inset(0)')
 	})
 })
 

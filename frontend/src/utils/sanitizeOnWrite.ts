@@ -22,6 +22,7 @@ export const sanitizeOnWrite = (html?: string | null): string => {
 			'option',
 			'label',
 			'fieldset',
+			'style',
 		],
 		FORBID_ATTR: ['formaction', 'formmethod', 'formenctype'],
 	})

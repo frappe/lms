@@ -151,7 +151,7 @@ class TestFormControlTagParity(unittest.TestCase):
 		frontend = set(re.findall(r"'([^']+)'", match.group(1)))
 		self.assertEqual(
 			frontend,
-			set(FORM_CONTROL_TAGS),
+			{*FORM_CONTROL_TAGS, "style"},  # Frappe itself drops <style> with its CSS
 			"safeHtmlLevels.ts and html_sanitizer.FORM_CONTROL_TAGS have diverged. The SPA "
 			"hides what it forbids; only the backend list keeps it out of email and exports.",
 		)
