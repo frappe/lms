@@ -1,4 +1,4 @@
-import { Code } from 'lucide-vue-next'
+import { Code } from '@lucide/vue'
 import { registerDirectives } from '@/directives'
 import { h, createApp } from 'vue'
 import { HTML_ESCAPE_MAP } from '@/utils/format'

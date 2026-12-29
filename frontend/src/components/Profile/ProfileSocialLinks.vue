@@ -27,7 +27,7 @@
 	</div>
 </template>
 <script setup lang="ts">
-import { Github, Linkedin, Twitter } from 'lucide-vue-next'
+import { Github, Linkedin, Twitter } from '@/utils/lucideIcons'
 import { safeUrl } from '@/utils/safeUrl'
 
 defineProps<{

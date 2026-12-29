@@ -1,4 +1,4 @@
-import { Pencil } from 'lucide-vue-next'
+import { Pencil } from '@lucide/vue'
 import { registerDirectives } from '@/directives'
 import { createApp, h, markRaw } from 'vue'
 import type { App } from 'vue'

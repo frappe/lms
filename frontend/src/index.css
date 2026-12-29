@@ -8,7 +8,7 @@ html {
 	color-scheme: light;
 }
 
-/* lucide-vue-next defaults to stroke 2; match frappe-ui's own 1.5 icons. */
+/* @lucide/vue defaults to stroke 2; match frappe-ui's own 1.5 icons. */
 svg.lucide {
 	stroke-width: 1.5;
 }
