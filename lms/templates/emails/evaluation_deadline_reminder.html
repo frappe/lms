@@ -1,0 +1,24 @@
+<p>
+    {{ _("Dear ") }} {{ student_name }},
+</p>
+<br>
+<p>
+    {{ _("The last day to schedule evaluations for your batch {0} is {1}.").format(title, frappe.utils.format_date(evaluation_end_date, "long")) }}
+    {{ _("You won't be able to schedule an evaluation after this date.") }}
+</p>
+<br>
+<p>
+    {{ _("If you have already scheduled your evaluation, you can ignore this email.") }}
+</p>
+<br>
+<p>
+    <a href="{{ get_lms_route('batches/' ~ name) }}">👉 {{ _("Schedule your evaluation") }}</a>
+</p>
+<br>
+<p>
+    {{ _("If you have any questions or require assistance, feel free to contact us.") }}
+</p>
+<br>
+<p>
+    {{ _("Best Regards") }}
+</p>
