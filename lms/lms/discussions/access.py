@@ -96,11 +96,9 @@ def get_reply_query_conditions(user: str | None = None, **kwargs: Any) -> str:
 
 
 def participant_topics_condition(topic: Table, user: str) -> Criterion:
-	"""SQL counterpart of :func:`can_participate`.
-	shortcut: a course owner counts without the LMS Instructor role can_edit_course asks for."""
+	"""SQL counterpart of :func:`can_participate`."""
 	member = LiteralValue(frappe.db.escape(user))
 	lesson = frappe.qb.DocType("Course Lesson")
-	course = frappe.qb.DocType("LMS Course")
 	enrollment = frappe.qb.DocType("LMS Enrollment")
 	batch = frappe.qb.DocType("LMS Batch")
 	batch_enrollment = frappe.qb.DocType("LMS Batch Enrollment")
@@ -108,18 +106,13 @@ def participant_topics_condition(topic: Table, user: str) -> Criterion:
 	enrolled_courses = (
 		frappe.qb.from_(enrollment).select(enrollment.course).where(enrollment.member == member)
 	)
-	owned_courses = frappe.qb.from_(course).select(course.name).where(course.owner == member)
 	enrolled_lessons = lesson.course.isin(enrolled_courses)
 	if locked := get_locked_lessons_of(user):
 		enrolled_lessons &= lesson.name.notin(list(locked))
 	lessons = (
 		frappe.qb.from_(lesson)
 		.select(lesson.name)
-		.where(
-			enrolled_lessons
-			| lesson.course.isin(taught_by("LMS Course", user))
-			| lesson.course.isin(owned_courses)
-		)
+		.where(enrolled_lessons | lesson.course.isin(taught_by("LMS Course", user)))
 	)
 	enrolled_batches = (
 		frappe.qb.from_(batch_enrollment)

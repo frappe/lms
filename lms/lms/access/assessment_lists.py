@@ -98,7 +98,10 @@ def _assessment_reach_condition(
 
 def authored_condition(doctype: str, assessment: Table, user: str) -> Criterion | None:
 	"""SQL mirror of :func:`is_content_author`: a stored `authors` row naming
-	`user`, or -- only when the row carries no `authors` rows at all -- its owner."""
+	`user`, or -- only when the row carries no `authors` rows at all -- its owner.
+	Nothing once `user` is no longer staff."""
+	if not Member(user).is_staff:
+		return assessment.name.isnull()
 	author = frappe.qb.DocType("LMS Content Author")
 	named_doctype = LiteralValue(frappe.db.escape(doctype))
 	named_field = LiteralValue(frappe.db.escape("authors"))

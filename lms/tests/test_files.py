@@ -4,6 +4,7 @@ import os
 from unittest.mock import patch
 
 import frappe
+from frappe.core.doctype.file.utils import find_file_by_url
 from frappe.utils import add_days, now_datetime
 
 from lms.job.doctype.job_opportunity.job_opportunity import save_job_opportunity
@@ -77,7 +78,7 @@ class TestServeResource(BaseTestUtils):
 	@classmethod
 	def cite(cls, lesson, url):
 		content = json.dumps({"blocks": [{"type": "upload", "data": {"file_url": url}}]})
-		frappe.db.set_value("Course Lesson", lesson, "content", content, update_modified=False)
+		frappe.db.set_value("Course Lesson", lesson, "content", content)
 
 	def served(self, user, url, serve=serve_resource):
 		frappe.set_user(user)
@@ -136,6 +137,66 @@ class TestServeResource(BaseTestUtils):
 		lesson.save()
 		self.assertTrue(self.served(self.attacker, secret))
 
+	def test_a_lesson_or_question_cannot_newly_cite_a_colleagues_unrelated_file(self):
+		"""The colleague authors the course, or is named an author, so a citation would vouch."""
+		notes = self.private_file(self.author, f"private-{self.course.name}.txt")
+		editor = self._user("Media Editor", "LMS Instructor")
+		course = frappe.get_doc("LMS Course", self.course.name)
+		course.append("instructors", {"instructor": editor})
+		course.save()
+		frappe.set_user(editor)
+		lesson = frappe.get_doc("Course Lesson", self.course.lesson)
+		stored = lesson.content
+		lesson.content = json.dumps({"blocks": [{"type": "upload", "data": {"file_url": notes}}]})
+		with self.assertRaises(frappe.PermissionError):
+			lesson.save()
+		lesson = frappe.get_doc("Course Lesson", self.course.lesson)
+		lesson.instructor_content = stored
+		lesson.save()
+		for url, refused in ((notes, True), (self.private_file(editor, f"own-{editor}.txt"), False)):
+			frappe.set_user(editor)
+			question = frappe.new_doc("LMS Question")
+			question.update({"question": f'<p>See</p><img src="{url}">', "type": "Open Ended"})
+			question.set("authors", [{"author": self.author}, {"author": editor}])
+			with self.subTest(url=url):
+				if refused:
+					self.assertRaises(frappe.PermissionError, question.insert)
+				else:
+					question.insert()
+
+	def test_a_url_cited_before_its_file_exists_is_not_served(self):
+		url = f"/private/files/later-{self.course.name}.txt"
+		self.cite(self.course.lesson, url)
+		question = self._create_quiz_questions()[0].name
+		frappe.db.set_value(
+			"LMS Question", question, {"question": f'<img src="{url}">', "owner": self.author}
+		)
+		self.assertEqual(self.private_file(self.author, os.path.basename(url)), url)
+		self.assertEqual(_resolve_question_references(url), [])
+		self.assertFalse(self.served(self.author, url))
+		self.cite(self.course.lesson, url)
+		self.assertTrue(self.served(self.author, url))
+
+	def test_an_evaluator_reaches_no_file_of_a_course_they_do_not_teach(self):
+		evaluator = self._user("Media Evaluator", "LMS Evaluator")
+		secret = self.private_file(self.author, f"answer-key-{self.course.name}.txt")
+		attached = {"attached_to_doctype": "Course Lesson", "attached_to_name": self.course.lesson}
+		frappe.db.set_value(
+			"File", {"file_url": secret}, {**attached, "attached_to_field": "instructor_content"}
+		)
+		frappe.db.set_value("Course Lesson", self.course.lesson, "include_in_preview", 1)
+		for user, reached in ((evaluator, False), (self.author, True)):
+			frappe.set_user(user)
+			listed = frappe.get_list("File", {"file_url": secret}, pluck="file_url")
+			with self.subTest(user=user):
+				self.assertEqual(bool(find_file_by_url(secret)), reached)
+				self.assertEqual(listed, [secret] if reached else [])
+		frappe.set_user(evaluator)
+		own_row = frappe.new_doc("File", file_name="mine.txt", file_url=secret, is_private=1)
+		own_row.name = frappe.generate_hash(length=10)
+		own_row.db_insert()
+		self.assertFalse(frappe.get_doc("File", own_row.name).is_downloadable())
+
 	def test_a_question_image_reaches_the_quiz_learners_once_the_quiz_opens(self):
 		serve = serve_question_resource
 		self.assertTrue(self.served(self.student, self.question_file, serve))
@@ -149,6 +210,20 @@ class TestServeResource(BaseTestUtils):
 		frappe.db.set_value("LMS Question", self.question, "question", f'<img src="{self.question_file}">')
 		self.assertFalse(self.served(self.student, self.question_file, serve))
 		self.assertTrue(self.served(self.author, self.question_file, serve))
+
+	def test_a_question_serves_no_file_whose_name_differs_only_in_case(self):
+		secret = self.private_file(self.victim, f"Prompt-{self.course.name}.png")
+		self.assertEqual(secret.lower(), self.question_file.lower())
+		frappe.db.set_value("LMS Question", self.question, "question", f'<img src="{secret}">')
+		self.assertFalse(self.served(self.author, secret, serve_question_resource))
+
+	def test_a_citation_is_read_as_frappe_stores_it(self):
+		notes = self.private_file(self.author, f"stored-{self.course.name}.txt")
+		frappe.set_user(self.attacker)
+		question = frappe.new_doc("LMS Question")
+		question.update({"question": f"<p>{notes.replace('files', '<x>files')}</p>", "type": "Open Ended"})
+		question.set("authors", [{"author": self.author}, {"author": self.attacker}])
+		self.assertRaises(frappe.PermissionError, question.insert)
 
 	def test_an_explanation_image_waits_until_answers_are_shown(self):
 		frappe.db.set_value(
@@ -269,6 +344,26 @@ class TestPrivateFileReattach(BaseTestUtils):
 		frappe.set_user("Administrator")
 		self.assertFalse(public_url.startswith("/private/"))
 		self.assertTrue(os.path.exists(frappe.get_doc("File", file.name).get_full_path()))
+
+	def test_a_learners_copy_of_a_file_leaves_the_other_persons_where_it_is(self):
+		"""v16 moves the file of every row with the same bytes."""
+		image, notes = (
+			self._upload(self.victim, f"theirs-{self.hash}.png", PNG + self.hash.encode()),
+			self._upload(self.victim, f"theirs-{self.hash}.txt"),
+		)
+		copy = self._upload(self.student, f"mine-{self.hash}.png", PNG + self.hash.encode())
+		self.assertNotEqual(copy.file_url, image.file_url)
+		frappe.set_user(self.student)
+		self.assertTrue(validate_image(copy.file_url).startswith("/files/"))
+		upload = frappe.new_doc("File", file_name=f"mine-{self.hash}.txt", content=notes.get_content())
+		upload.insert()
+		self.assertTrue(upload.is_private and upload.file_url.startswith("/private/files/"))
+		frappe.set_user("Administrator")
+		for file in (image, notes):
+			with self.subTest(file=file.file_name):
+				stored = frappe.get_doc("File", file.name)
+				self.assertEqual((stored.file_url, stored.is_private), (file.file_url, 1))
+				self.assertTrue(stored.exists_on_disk())
 
 	def test_a_file_with_only_the_name_of_an_image_stays_private(self):
 		file = self._upload(self.student, f"fake-{self.hash}.png")

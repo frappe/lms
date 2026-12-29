@@ -3,6 +3,7 @@
 import frappe
 from frappe.utils import strip_html
 
+from lms.lms.access.batch import taught_by
 from lms.lms.lessons.content import get_editorjs_blocks
 from lms.lms.telemetry import demo_course, own_courses
 
@@ -46,10 +47,9 @@ def last_edited_draft(user: str) -> frappe._dict | None:
 		filters=[
 			["published", "=", 0],
 			["name", "!=", demo_course() or ""],
-			["Course Instructor", "instructor", "=", user],
+			["name", "in", taught_by("LMS Course", user).run(pluck="name")],
 		],
 		fields=["name", "title", "modified"],
-		distinct=True,
 	)
 	if not drafts:
 		return None

@@ -32,8 +32,8 @@ DOCTYPE_GROUPS = {
 	"LMS Program": "Programs",
 }
 
-# Courses, batches and jobs keep their hand-written visibility rules below.
-PERMISSION_CHECKED_DOCTYPES = ("LMS Quiz", "LMS Assignment", "LMS Program")
+# Batches and jobs keep their hand-written visibility rules below; a course answers to both.
+PERMISSION_CHECKED_DOCTYPES = ("LMS Course", "LMS Quiz", "LMS Assignment", "LMS Program")
 
 # What decides who sees a row. The index lags a save until the next reindex, so these are
 # read from the document at search time.
@@ -155,13 +155,14 @@ def is_visible(
 	authored: dict[str, set] | None = None,
 ) -> bool:
 	drafts = (authored or {}).get(doctype, ())
+	is_permitted = row.get("name") in permitted.get(doctype, ())
 	if doctype == "LMS Course":
-		return can_access_course(row, drafts)
+		return is_permitted and can_access_course(row, drafts)
 	if doctype == "LMS Batch":
 		return can_access_batch(row, drafts)
 	if doctype == "Job Opportunity":
 		return can_access_job(row, roles)
-	return row.get("name") in permitted.get(doctype, ())
+	return is_permitted
 
 
 def get_permitted_names(rows: list) -> dict[str, set]:
@@ -190,6 +191,10 @@ def get_permitted_names(rows: list) -> dict[str, set]:
 			)
 		except frappe.PermissionError:
 			permitted[doctype] = set()
+	# Staff read only the programs they author, but the page of a published one is open to them.
+	if (programs := wanted.get("LMS Program")) and Member().is_staff:
+		filters = {"name": ("in", list(programs)), "published": 1}
+		permitted["LMS Program"].update(frappe.get_all("LMS Program", filters, pluck="name"))
 	return permitted
 
 

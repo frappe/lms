@@ -15,6 +15,15 @@ except ImportError:
 
 
 try:
+	from frappe.sessions import hash_sid
+except ImportError:
+
+	def hash_sid(sid: str) -> str:
+		"""Older v16 releases store the session ID as it is."""
+		return sid
+
+
+try:
 	from frappe.translate import get_translation_version
 except ImportError:
 	from frappe.utils import get_build_version as get_translation_version
@@ -45,4 +54,10 @@ except ImportError:
 		return [role] if role else []
 
 
-__all__ = ["get_signup_limit", "get_signup_roles", "get_translation_version", "x_accel_response"]
+__all__ = [
+	"get_signup_limit",
+	"get_signup_roles",
+	"get_translation_version",
+	"hash_sid",
+	"x_accel_response",
+]

@@ -10,6 +10,7 @@ from lms.lms.access.course import can_access_course
 from lms.lms.batches.details import BATCH_CARD_FIELDS, get_batch_card_details, get_learner_counts
 from lms.lms.course_details import build_course_cards
 from lms.lms.home.learner import _when, get_next_class_dates
+from lms.lms.people import EDITOR, is_eligible
 from lms.lms.roles import Member
 from lms.lms.student_view import STAFF_MEMBER_TYPE
 from lms.lms.telemetry import demo_batch, demo_course
@@ -177,6 +178,8 @@ def _batch_items(names: set[str]) -> list[dict]:
 def _taught_by(user: str, doctype: str) -> set[str]:
 	"""What the user teaches. The instructors are the makers; whoever saved the record counts only
 	when it has no instructors, so a course set up by Administrator for someone else is theirs."""
+	if not is_eligible(user, EDITOR, doctype):
+		return set()
 	names = set(
 		frappe.get_all(
 			"Course Instructor", filters={"instructor": user, "parenttype": doctype}, pluck="parent"

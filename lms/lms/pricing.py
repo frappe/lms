@@ -156,6 +156,12 @@ def price_rows(doc: Document | None) -> list[tuple]:
 	return [tuple(row.get(field) for field in PRICE_FIELDS) for row in doc.get("prices") or []]
 
 
+def own_address() -> dict[str, str]:
+	"""Filters for the caller's billing addresses. Anyone may save an Address with another user's
+	email, and its owner goes on reading what is billed to it."""
+	return {"email_id": get_email_address(), "owner": frappe.session.user}
+
+
 def get_billing_country(country: str | None = None) -> str | None:
 	"""The country a price and its tax are both worked out for: the one given, else
 	the buyer's latest billing address, else their profile, else their location."""
@@ -164,7 +170,7 @@ def get_billing_country(country: str | None = None) -> str | None:
 
 	address_country = frappe.get_all(
 		"Address",
-		filters={"email_id": get_email_address()},
+		filters=own_address(),
 		pluck="country",
 		order_by="creation desc",
 		limit=1,

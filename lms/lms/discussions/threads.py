@@ -11,6 +11,7 @@ from typing import TypedDict
 
 import frappe
 from frappe import _, realtime
+from frappe.rate_limiter import rate_limit
 from frappe.website.doctype.discussion_reply.discussion_reply import DiscussionReply
 from frappe.website.doctype.discussion_topic.discussion_topic import DiscussionTopic
 from pypika import functions as fn
@@ -60,7 +61,23 @@ class Reply(TypedDict):
 	user: Author | None
 
 
+# Counted when a post is saved, not per endpoint: Frappe's own submit_discussion posts too.
+@rate_limit(limit=20, seconds=60 * 60, user_based=True)
+def count_discussion_topic() -> None:
+	"""Refuse a user's 21st topic in an hour."""
+
+
+@rate_limit(limit=120, seconds=60 * 60, user_based=True)
+def count_discussion_reply() -> None:
+	"""Refuse a user's 121st reply in an hour."""
+
+
 class LMSDiscussionTopic(DiscussionTopic):
+	def before_insert(self) -> None:
+		# Opening a lesson starts its single thread; the learner posted nothing.
+		if not self.flags.single_thread:
+			count_discussion_topic()
+
 	def validate(self) -> None:
 		if not self.is_new() and (
 			self.has_value_changed("reference_doctype") or self.has_value_changed("reference_docname")
@@ -72,6 +89,9 @@ class LMSDiscussionTopic(DiscussionTopic):
 
 
 class LMSDiscussionReply(DiscussionReply):
+	def before_insert(self) -> None:
+		count_discussion_reply()
+
 	def validate(self) -> None:
 		# Released frappe skips JSON-shaped HTML, and replies are mailed out as written.
 		self.reply = sanitize_rich_text(restore_private_media_links(self.reply, images.ENDPOINT))
@@ -160,6 +180,7 @@ def open_thread(doctype: str, docname: str) -> dict[str, str]:
 		topic = frappe.db.get_value("Discussion Topic", filters, order_by="creation asc", for_update=True)
 	if not topic:
 		doc = frappe.get_doc({"doctype": "Discussion Topic", "title": docname, **filters})
+		doc.flags.single_thread = True
 		# nosemgrep: lms-unjustified-ignore-permissions - check_can_participate above and in validate; learners hold no DocPerm on discussions
 		topic = doc.insert(ignore_permissions=True).name
 	return {"name": topic}
@@ -314,10 +335,18 @@ def get_people(doctype: str, name: str) -> set[str]:
 @frappe.whitelist(methods=["GET"])
 def can_join_room(doctype: str, name: str | None = None, ptype: str = "read") -> bool:
 	"""frappe.realtime.has_permission, which also lets a topic's participants, who hold no
-	DocPerm, into its room. Learners join no doctype room."""
+	DocPerm, into its room. Learners join no doctype room, and of the LMS staff only Moderators
+	join one whose rows LMS limits: its `list_update` names every row saved, the caller's or not."""
 	# email-ids: a doctype room's `list_update` names whoever saved each row by user ID.
-	if not name and Member().is_learner_only:
-		frappe.throw(_("Learners cannot follow a whole doctype."), frappe.PermissionError)
+	if not name and (
+		Member().is_learner_only
+		or (
+			Member().is_staff
+			and not Member().is_moderator
+			and doctype in frappe.get_hooks("permission_query_conditions", app_name="lms")
+		)
+	):
+		frappe.throw(_("You cannot follow every record of this type."), frappe.PermissionError)
 	if doctype != DISCUSSION_ROOM:
 		return realtime.has_permission(doctype, name, ptype)
 	if not frappe.db.exists("Discussion Topic", name) or not can_read("Discussion Topic", name):

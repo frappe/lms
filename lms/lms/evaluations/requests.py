@@ -4,9 +4,11 @@ from typing import TypedDict
 
 import frappe
 from frappe import _
+from frappe.rate_limiter import rate_limit
 from frappe.utils import getdate
 
 from lms.lms.doctype.lms_certificate.lms_certificate import evaluates_certificate
+from lms.lms.learner_access import can_read
 from lms.lms.learner_methods import allow_learners
 from lms.lms.roles import Member
 
@@ -45,6 +47,7 @@ def get_upcoming_evaluations(
 
 @allow_learners
 @frappe.whitelist(methods=["POST"])
+@rate_limit(limit=20, seconds=60 * 60, user_based=True)
 def request_evaluation(
 	course: str, date: str, start_time: str, end_time: str, batch: str | None = None
 ) -> str:
@@ -90,7 +93,7 @@ def schedule_meeting(request: str) -> None:
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_evaluation_outcome(request: str) -> dict:
-	"""The evaluation and certificate of a booked request, for anyone who may read it,
+	"""The evaluation and certificate of a booked request, each for those who may read it,
 	found from the request so the page holds no member user ID. `can_grade` and
 	`can_issue_certificate` are the rules grade_evaluation and issue_certificate apply."""
 	frappe.has_permission("LMS Certificate Request", "read", doc=request, throw=True)
@@ -105,25 +108,28 @@ def get_evaluation_outcome(request: str) -> dict:
 		"course": booking.course,
 		"batch_name": booking.batch_name or ("is", "not set"),
 	}
+	evaluation = frappe.db.get_value(
+		"LMS Certificate Evaluation",
+		{**key, "date": booking.date, "start_time": booking.start_time},
+		["name", "status", "rating", "summary"],
+		as_dict=True,
+	)
+	certificate = frappe.db.get_value(
+		"LMS Certificate", key, ["name", "published", "issue_date", "expiry_date", "template"], as_dict=True
+	)
 	is_moderator = Member().is_moderator
 	user = frappe.session.user
 	return {
 		"can_grade": is_moderator or booking.evaluator == user,
 		"can_issue_certificate": is_moderator
 		or evaluates_certificate(booking.course, booking.batch_name, booking.member, user),
-		"evaluation": frappe.db.get_value(
-			"LMS Certificate Evaluation",
-			{**key, "date": booking.date, "start_time": booking.start_time},
-			["name", "status", "rating", "summary"],
-			as_dict=True,
-		),
-		"certificate": frappe.db.get_value(
-			"LMS Certificate",
-			key,
-			["name", "published", "issue_date", "expiry_date", "template"],
-			as_dict=True,
-		),
+		"evaluation": readable("LMS Certificate Evaluation", evaluation),
+		"certificate": readable("LMS Certificate", certificate),
 	}
+
+
+def readable(doctype: str, row: frappe._dict | None) -> frappe._dict | None:
+	return row if row and can_read(doctype, row.name) else None
 
 
 @frappe.whitelist(methods=["GET"])

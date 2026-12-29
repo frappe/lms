@@ -15,6 +15,7 @@ from lms.lms.doctype.lms_quiz.lms_quiz import submit_quiz
 from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import start_quiz_attempt
 from lms.lms.lessons.assessments import ASSESSMENT_BLOCK_KEYS
 from lms.lms.roles import Member, Role
+from lms.lms.users.signup import on_login
 
 # frappe keys cached documents as f"document_cache::{doctype}::{name}"
 # (frappe/model/document.py, get_document_cache_key).
@@ -179,6 +180,12 @@ class BaseTestUtils(IntegrationTestCase):
 	def _user(cls, label: str, *roles: str) -> str:
 		"""A new user holding `roles`, and LMS Student as every user does. Its ID is not its email."""
 		return cls._create_user_with_other_email(label, list(roles)).name
+
+	def _log_in(self, typed: str) -> None:
+		"""Make the user who typed `typed` at login the session user, through the login hook."""
+		login_manager = frappe._dict(user=typed)
+		on_login(login_manager)
+		frappe.set_user(login_manager.user)
 
 	@classmethod
 	def _course_with_lessons(cls, instructor: str, lessons: int = 1, **values) -> frappe._dict:

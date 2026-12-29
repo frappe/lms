@@ -30,12 +30,14 @@ from lms.lms.ai import (
 	transcripts,
 	tts,
 )
+from lms.lms.files import get_upload
 from lms.lms.learner_methods import allow_learners
 from lms.lms.roles import Member, require_learning_admin
 from lms.lms.telemetry import demo_batch, demo_course
 
 # What an author can teach from, as the upload button offers it.
 MATERIAL_TYPES = (".pdf", ".docx", ".txt", ".md")
+MAX_SOURCE_FILES = 50
 INLINE_TYPES = (".pdf", ".txt")
 
 
@@ -63,8 +65,8 @@ def _require_course_creator() -> None:
 def _require_own_material(file_url: str) -> None:
 	"""Material is read into the course and cited to its learners, so it is only a file the
 	author uploaded themselves, never another file on the site found by its address."""
-	file = frappe.get_doc("File", {"file_url": file_url})
-	if file.owner != frappe.session.user or not frappe.has_permission("File", "read", doc=file):
+	file = get_upload(file_url)
+	if not file or file.owner != frappe.session.user or not frappe.has_permission("File", "read", doc=file):
 		frappe.throw(_("Add a file you uploaded."), frappe.PermissionError)
 	if _extension(file.file_name) not in MATERIAL_TYPES:
 		frappe.throw(_("Add a PDF, Word, text or Markdown file."), title=_("File Type Not Supported"))
@@ -113,6 +115,7 @@ def connect_ai(provider: str, api_key: str, source: str | None = None) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@rate_limit(limit=60, seconds=3600, user_based=True)
 def add_source(
 	course: str, file_url: str | None = None, file_urls: list[str] | str | None = None
 ) -> list[dict]:
@@ -123,6 +126,8 @@ def add_source(
 	urls = frappe.parse_json(file_urls) if file_urls else [file_url]
 	if not urls or not all(isinstance(url, str) and url for url in urls):
 		frappe.throw(_("Pick a file to add."), title=_("No File"))
+	if len(urls) > MAX_SOURCE_FILES:
+		frappe.throw(_("Add at most {0} files at once.").format(MAX_SOURCE_FILES))
 	for url in urls:
 		_require_own_material(url)
 	material.add_sources(course, urls)
@@ -273,9 +278,9 @@ def source_file(document: str, course: str) -> None:
 		return
 	if not file_url:
 		frappe.throw(_("This document is no longer available."), frappe.DoesNotExistError)
-	file = frappe.get_doc("File", {"file_url": file_url})
+	file = get_upload(file_url)
 	# As serve_resource does for lesson files: only a file an author of this course uploaded.
-	if not can_edit_course(course, user=file.owner):
+	if not file or not can_edit_course(course, user=file.owner):
 		frappe.throw(_("This document is no longer available."), frappe.DoesNotExistError)
 	# Only a PDF or plain text opens in the browser; anything else is saved, never rendered on the
 	# site, so a file can never run script in the reader's session.
@@ -635,6 +640,7 @@ def start_lesson_roleplay(lesson: str, mode: str | None = None) -> str:
 
 @allow_learners
 @frappe.whitelist(methods=["POST"])
+@rate_limit(limit=20, seconds=3600, user_based=True)
 def finish_lesson_roleplay(lesson: str) -> None:
 	"""Send the lesson's role-play transcript to the grader."""
 	course_learning.finish_roleplay(lesson)

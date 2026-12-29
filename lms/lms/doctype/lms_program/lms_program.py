@@ -6,8 +6,11 @@ from typing import NotRequired, TypedDict
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.query_builder import Bracket
 
+from lms.lms.access.assessment_lists import authored_condition
 from lms.lms.access.authored import has_authored_content_permission
+from lms.lms.access.course import can_access_course, courses_authored_by, render_condition
 from lms.lms.access.sharing import SharedWithStaffOnly
 from lms.lms.course_details import build_course_cards
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
@@ -63,6 +66,7 @@ class LMSProgram(SharedWithStaffOnly, AuthoredDocument, Document):
 
 	def validate(self) -> None:
 		self.validate_program_courses()
+		self.validate_added_courses()
 		self.validate_program_members()
 		self.update_count()
 
@@ -74,6 +78,25 @@ class LMSProgram(SharedWithStaffOnly, AuthoredDocument, Document):
 				_("Course {0} has already been added to this program.").format(
 					frappe.bold(next(iter(duplicates)))
 				)
+			)
+
+	def validate_added_courses(self) -> None:
+		"""An enforced order keeps the program's members out of a course, so only the course's own
+		authors put it in such a program. Any other program takes the courses its author can open."""
+		user = frappe.session.user
+		if Member(user).is_moderator:
+			return
+		before = self.get_doc_before_save()
+		newly_ordered = self.enforce_course_order and not (before and before.enforce_course_order)
+		stored = {row.course for row in before.program_courses} if before and not newly_ordered else set()
+		added = {row.course for row in self.program_courses} - stored
+		if self.enforce_course_order:
+			allowed = courses_authored_by(user, added)
+		else:
+			allowed = {course for course in added if can_access_course(course, user=user)}
+		if added - allowed:
+			frappe.throw(
+				_("You are not authorized to add this course to the program."), frappe.PermissionError
 			)
 
 	def validate_program_members(self) -> None:
@@ -153,40 +176,45 @@ def has_program_authoring_permission(doc: Document, ptype: str | None, user: str
 	return has_authored_content_permission(doc, ptype, user)
 
 
-def has_permission(doc: Document, ptype: str = "read", user: str | None = None) -> bool:
-	user = user or frappe.session.user
-
+def can_view_program(program: str, user: str) -> bool:
+	"""Who opens the program's page, which names no member: whoever authors programs, its
+	members, and anyone once it is published."""
 	if user == "Guest" and not guest_access_allowed():
 		return False
-
-	if ptype not in PROGRAM_READ_PTYPES:
-		return has_program_authoring_permission(doc, ptype, user)
-
 	if has_authoring_role(user):
 		return True
-
-	is_enrolled = frappe.db.exists("LMS Program Member", {"parent": doc.name, "member": user})
-	if is_enrolled:
+	if frappe.db.exists("LMS Program Member", {"parent": program, "member": user}):
 		return True
+	return bool(frappe.db.get_value("LMS Program", program, "published"))
 
-	is_program_published = frappe.db.get_value("LMS Program", doc.name, "published")
-	if is_program_published:
-		return True
 
-	return False
+def has_permission(doc: Document, ptype: str = "read", user: str | None = None) -> bool:
+	user = user or frappe.session.user
+	if ptype not in PROGRAM_READ_PTYPES:
+		return has_program_authoring_permission(doc, ptype, user)
+	# Only staff hold a read DocPerm, and the document they would read lists the members:
+	# they read, as they write, the programs they author. Its page stays open to them.
+	if Member(user).is_staff:
+		return has_program_authoring_permission(doc, "write", user)
+	return can_view_program(doc.name, user)
 
 
 def get_permission_query_conditions(user: str | None = None) -> str:
-	"""List-read counterpart of has_permission above: published, or a member."""
+	"""List-read counterpart of has_permission above: authored for staff; for a learner,
+	published or joined."""
 	user = user or frappe.session.user
-	if user == "Administrator":
+	if user == "Administrator" or Member(user).is_moderator:
 		return ""
 
 	if user == "Guest" and not guest_access_allowed():
 		return "1 = 0"
 
 	if has_authoring_role(user):
-		return ""
+		return render_condition(
+			Bracket(authored_condition("LMS Program", frappe.qb.DocType("LMS Program"), user))
+		)
+	if Member(user).is_staff:
+		return "1 = 0"
 
 	escaped = frappe.db.escape(user)
 	return f"""(`tabLMS Program`.published = 1 or `tabLMS Program`.name in (
@@ -233,11 +261,17 @@ class ProgramCard(TypedDict):
 	course_count: int
 	member_count: int
 	progress: NotRequired[int]
+	can_edit: NotRequired[bool]
 
 
 class Programs(TypedDict):
 	enrolled: list[ProgramCard]
 	published: list[ProgramCard]
+
+
+class ProgramList(TypedDict):
+	programs: list[ProgramCard]
+	total: int
 
 
 class ProgramDetails(TypedDict):
@@ -265,8 +299,11 @@ def get_programs() -> Programs:
 			as_list=True,
 		)
 	)
-	programs = get_readable_list(
+	# Staff list through REST only the programs they author; here they see what a learner does.
+	get_list = frappe.get_all if Member().is_staff else get_readable_list
+	programs = get_list(
 		"LMS Program",
+		or_filters={"published": 1, "name": ["in", list(progress)]},
 		fields=["name", "published", "course_count", "member_count"],
 		order_by="creation desc",
 		limit_page_length=0,
@@ -281,13 +318,48 @@ def get_programs() -> Programs:
 	}
 
 
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_program_list(published: bool = True, title: str | None = None, limit: int = 24) -> ProgramList:
+	"""For the Programs page of whoever authors programs: every published program, or the
+	unpublished ones they author. REST lists only the ones they author, as it can name the members."""
+	if not has_authoring_role(frappe.session.user):
+		frappe.throw(_("You are not authorized to list programs."), frappe.PermissionError)
+	filters = {"published": int(published)}
+	if title:
+		filters["title"] = ["like", f"%{title}%"]
+	if not published:
+		drafts = frappe.get_list("LMS Program", filters=filters, pluck="name", limit_page_length=0)
+		filters["name"] = ["in", drafts]
+	programs = frappe.get_all(
+		"LMS Program",
+		filters=filters,
+		fields=["name", "published", "course_count", "member_count"],
+		order_by="creation desc",
+		limit_page_length=max(limit, 1),
+	)
+	return {
+		"programs": [
+			{**program, "can_edit": frappe.has_permission("LMS Program", "write", doc=program.name)}
+			for program in programs
+		],
+		"total": frappe.db.count("LMS Program", filters),
+	}
+
+
 @allow_learners
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_program_details(program_name: str) -> ProgramDetails:
 	"""A program's courses in order, each marked `eligible` once the one before it is complete,
 	and the caller's own progress. For members, visitors of a published program, and staff."""
-	if not frappe.db.exists("LMS Program", program_name) or not can_read("LMS Program", program_name):
+	user = frappe.session.user
+	# Staff read the document only of a program they author; its page is open to them as it was.
+	if not frappe.db.exists("LMS Program", program_name) or not (
+		can_view_program(program_name, user)
+		if Member(user).is_staff
+		else can_read("LMS Program", program_name)
+	):
 		frappe.throw(_("You are not authorized to view the details of this program."), frappe.PermissionError)
 
 	program = frappe.db.get_value(
@@ -296,7 +368,6 @@ def get_program_details(program_name: str) -> ProgramDetails:
 		["name", "published", "enforce_course_order", "course_count", "member_count"],
 		as_dict=True,
 	)
-	user = frappe.session.user
 	is_member = bool(frappe.db.exists("LMS Program Member", {"parent": program_name, "member": user}))
 	return {
 		**program,
@@ -328,4 +399,7 @@ def get_course_cards(program: str) -> list[dict]:
 @frappe.whitelist(methods=["POST"])
 def enroll_in_program(program: str) -> None:
 	"""Join a published program as the caller. Joining does not enroll in its courses."""
+	# Hidden and missing read the same, so the answer does not tell which names exist.
+	if not frappe.db.get_value("LMS Program", program, "published"):
+		frappe.throw(_("You cannot enroll in an unpublished program."))
 	frappe.get_doc("LMS Program", program).enroll_member(frappe.session.user)

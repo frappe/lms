@@ -8,6 +8,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
+from lms.lms.access.submission import open_to_caller
 from lms.lms.ai import ideas, learner
 from lms.lms.ai.course_learning import (
 	DEFAULT_PASS_MARK,
@@ -111,12 +112,16 @@ def _lesson_result(
 
 
 def _quiz_result(quiz: str, member: str) -> dict:
-	attempts = frappe.get_all(
-		"LMS Quiz Submission",
-		filters={"quiz": quiz, "member": member},
-		fields=["score", "score_out_of", "percentage", "passing_percentage"],
-		order_by="percentage desc",
-		limit=1,
+	submission = frappe.qb.DocType("LMS Quiz Submission")
+	attempts = (
+		frappe.qb.from_(submission)
+		.select(
+			submission.score, submission.score_out_of, submission.percentage, submission.passing_percentage
+		)
+		.where((submission.quiz == quiz) & open_to_caller(submission, "LMS Quiz Submission", member))
+		.orderby(submission.percentage, order=frappe.qb.desc)
+		.limit(1)
+		.run(as_dict=True)
 	)
 	if not attempts:
 		return {"quiz": quiz}

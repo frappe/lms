@@ -7,6 +7,7 @@ from frappe import _
 from frappe.utils import get_fullname, get_system_timezone, get_time, getdate, nowdate
 
 from lms.lms.access.course import check_can_book_evaluation
+from lms.lms.access.site import limit_to_visible_users
 from lms.lms.doctype.evaluator_schedule.evaluator_schedule import (
 	EvaluatorSchedule,
 	ensure_evaluator_schedule,
@@ -36,7 +37,7 @@ def search_evaluators(
 	EvaluatorSchedule = frappe.qb.DocType("Evaluator Schedule")
 	User = frappe.qb.DocType("User")
 	pattern = f"%{txt}%"
-	return (
+	query = (
 		frappe.qb.from_(EvaluatorSchedule)
 		.join(User)
 		.on(User.name == EvaluatorSchedule.evaluator)
@@ -46,7 +47,8 @@ def search_evaluators(
 		.orderby(User.full_name)
 		.limit(page_len)
 		.offset(start)
-	).run()
+	)
+	return limit_to_visible_users(query).run()
 
 
 @allow_learners

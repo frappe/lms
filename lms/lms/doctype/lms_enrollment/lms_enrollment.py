@@ -12,7 +12,7 @@ from frappe.model.document import Document
 from frappe.query_builder import Bracket
 from frappe.utils.telemetry import capture
 
-from lms.lms.access.batch import authored_batch_condition, is_batch_staff
+from lms.lms.access.batch import authored_batch_condition, can_edit_batch, is_batch_staff
 from lms.lms.access.course import (
 	can_edit_course,
 	course_record_has_permission,
@@ -365,12 +365,13 @@ def _write_enrollment(name: str, values: dict) -> None:
 
 def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:
 	"""An enrolment belongs to its learner, to the authors of its course, and to
-	the tagged instructors of the batch it came from: adding a learner to a batch
-	enrols them in its courses as whoever added them."""
+	the editors of the batch it came from: adding a learner to a batch enrols them
+	in its courses as whoever added them. The batch's other staff only read it."""
 	user = user or frappe.session.user
 	# enrollment_from_batch is set_only_once, so a save cannot repoint it.
 	batch = doc.get("enrollment_from_batch")
-	if batch and is_batch_staff(batch, user=user):
+	batch_access = is_batch_staff if ptype in ("read", "select", "print") else can_edit_batch
+	if batch and batch_access(batch, user=user):
 		return True
 	return course_record_has_permission(doc, ptype, user)
 

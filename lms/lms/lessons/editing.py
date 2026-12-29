@@ -58,10 +58,11 @@ def create_lesson(chapter: str, title: str | None = None, content: str | dict | 
 		frappe.throw(_("Chapter must be a string."))
 	title = _clean_lesson_title(title)
 	course = frappe.db.get_value("Course Chapter", chapter, "course")
-	if not course:
-		frappe.throw(_("Invalid chapter."))
+	# First, so a refusal does not tell a hidden chapter from a missing one.
 	if not can_edit_course(course):
 		frappe.throw(_("You do not have permission to add a lesson."), frappe.PermissionError)
+	if not course:
+		frappe.throw(_("Invalid chapter."))
 
 	idx = frappe.db.count("Lesson Reference", {"parent": chapter}) + 1
 	lesson = add_lesson(title or _("Untitled lesson"), chapter, course, idx)
@@ -104,10 +105,10 @@ def update_lesson_index(lesson: str, sourceChapter: str, targetChapter: str, idx
 		frappe.throw(_("You do not have permission to modify this lesson."), frappe.PermissionError)
 
 	target_course = frappe.db.get_value("Course Chapter", targetChapter, "course")
-	if not target_course:
-		frappe.throw(_("Chapter {0} does not exist.").format(targetChapter), frappe.DoesNotExistError)
 	if not can_edit_course(target_course):
 		frappe.throw(_("You do not have permission to modify this lesson."), frappe.PermissionError)
+	if not target_course:
+		frappe.throw(_("Chapter {0} does not exist.").format(targetChapter), frappe.DoesNotExistError)
 
 	same_chapter = sourceChapter == targetChapter
 	update_source_chapter(lesson, sourceChapter, idx, same_chapter)
@@ -271,10 +272,10 @@ def add_lesson(title: str, chapter: str, course: str, idx: int) -> str:
 @frappe.whitelist(methods=["POST"])
 def delete_chapter(chapter: str) -> None:
 	"""Delete a chapter with its lessons and SCORM package, for the course's authors."""
-	require_existing("Course Chapter", chapter)
 	course = frappe.db.get_value("Course Chapter", chapter, "course")
 	if not can_edit_course(course):
 		frappe.throw(_("You do not have permission to delete this chapter."), frappe.PermissionError)
+	require_existing("Course Chapter", chapter)
 	if frappe.db.get_value("LMS Course", course, "ai_status"):
 		# The plan's lessons leave one at a time, so Finish stays and their quizzes go with them.
 		from lms.lms.ai import course_plan, learner

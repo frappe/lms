@@ -10,6 +10,7 @@ import frappe
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
+from lms.lms.compat import hash_sid
 from lms.lms.doctype.course_chapter.course_chapter import get_course_outline, get_scorm_playback
 from lms.lms.doctype.lms_enrollment import lms_enrollment
 from lms.lms.lessons.completion import save_progress, save_scorm_progress
@@ -118,6 +119,11 @@ class TestScormExtraction(ScormPackageMixin, BaseTestUtils):
 				self._assert_failed(
 					make_package_zip(extra=[(name, "<script>pwn</script>")]), "Invalid file path"
 				)
+
+	def test_a_failed_write_shows_no_path_of_the_server(self):
+		with patch.object(storage, "extract", side_effect=OSError(36, "File name too long", "/srv/site/x")):
+			doc = self._assert_failed(make_package_zip(), "could not be extracted")
+		self.assertNotIn("/srv", doc.error)
 
 	def test_symlinks_and_device_files_are_refused(self):
 		fifo = zipfile.ZipInfo("pipe")
@@ -301,6 +307,20 @@ class TestScormServing(ScormPackageMixin, BaseTestUtils):
 	def test_a_play_token_stops_working_once_the_learner_loses_access(self):
 		path = self._play_path()
 		frappe.db.delete("LMS Enrollment", {"member": self.learner.name, "course": self.course_a.name})
+		with self.assertRaises(frappe.PermissionError):
+			self._render_as("Guest", path)
+
+	def test_a_play_token_ends_with_the_login_it_was_made_in(self):
+		sessions = frappe.qb.DocType("Sessions")
+		sid = frappe.generate_hash()
+		columns = (sessions.sid, sessions.user, sessions.status)
+		frappe.qb.into(sessions).columns(*columns).insert(hash_sid(sid), self.learner.name, "Active").run()
+		frappe.set_user(self.learner.name)
+		frappe.session.sid = sid
+		path = get_play_url(self.package_a, self.lesson_a).removeprefix("/")
+		frappe.set_user("Administrator")
+		self.assertEqual(self._page(self._render_as("Guest", path)), "<p>a-index</p>")
+		frappe.qb.from_(sessions).delete().where(sessions.sid == hash_sid(sid)).run()
 		with self.assertRaises(frappe.PermissionError):
 			self._render_as("Guest", path)
 
@@ -668,7 +688,7 @@ class TestScormProgress(ScormPackageMixin, BaseTestUtils):
 	def test_a_session_user_in_another_case_records_progress_in_a_sequential_course(self):
 		"""#3424: Lee.Learner@... for the stored lee.learner@... got a 403 on every report."""
 		frappe.db.set_value("LMS Course", self.course, "enforce_lesson_completion", 1)
-		frappe.set_user(self.learner.capitalize())
+		self._log_in(self.learner.capitalize())
 		save_scorm_progress(
 			self.lesson, values={"cmi.core.lesson_status": "passed", "cmi.core.score.raw": "99"}
 		)

@@ -74,6 +74,7 @@ export const SAFE_HTML_LEVELS = {
 			'option',
 			'label',
 			'fieldset',
+			'style',
 		],
 		FORBID_ATTR: ['formaction', 'formmethod', 'formenctype'],
 	},

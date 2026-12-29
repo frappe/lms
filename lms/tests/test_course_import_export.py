@@ -8,6 +8,7 @@ from unittest.mock import patch
 import frappe
 
 from lms.lms.course_transfer import archive as course_archive
+from lms.lms.course_transfer import exporter
 from lms.lms.course_transfer.archive import asset_member_path, is_safe_zip_member
 from lms.lms.course_transfer.exporter import export_course_as_zip
 from lms.lms.course_transfer.import_people import AmbiguousPersonError, get_local_user
@@ -313,6 +314,13 @@ class TestCourseExport(BaseTestUtils):
 		names = self.export(self.exporter).namelist()
 		self.assertIn("course.json", names)
 		self.assertNotIn(asset_member_path(secret), names)
+
+	def test_a_path_in_the_courses_name_does_not_place_the_export(self):
+		frappe.rename_doc("LMS Course", self.course.name, f"/tmp/{self.course.name}")
+		frappe.set_user(self.exporter)
+		with patch.object(exporter, "create_course_zip") as create:
+			exporter.export_course_zip(f"/tmp/{self.course.name}")
+		self.assertNotIn("/", create.call_args.args[0])
 
 	def test_only_a_system_manager_exports(self):
 		course = self._course_with_lessons(self.instructor).name

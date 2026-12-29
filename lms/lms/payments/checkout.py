@@ -14,9 +14,9 @@ from lms.lms.access.batch import is_batch_staff
 from lms.lms.access.course import can_edit_course
 from lms.lms.doctype.lms_batch.lms_batch import is_enrollment_open
 from lms.lms.doctype.lms_program.lms_program import check_course_order
-from lms.lms.payments.coupons import apply_coupon, get_gst
+from lms.lms.payments.coupons import apply_coupon, get_gst, hold_coupon
 from lms.lms.payments.enrollment import complete_enrollment
-from lms.lms.pricing import get_billing_country, get_price
+from lms.lms.pricing import get_billing_country, get_price, own_address
 from lms.lms.student_view import batch_learners
 from lms.lms.utils import get_lms_route
 
@@ -260,6 +260,8 @@ class Checkout:
 			redirect_to=self.redirect_url,
 			payment=payment.name,
 			receipt=payment.name,
+			# Razorpay captures the order's amount itself, as soon as it is authorized.
+			payment_capture=1,
 		)
 
 	def record_payment(
@@ -282,7 +284,13 @@ class Checkout:
 		unpaid = frappe.get_all(
 			"LMS Payment", {**order, "payment_received": 0}, pluck="name", order_by="creation desc", limit=1
 		)
+		holds_coupon = bool(summary["coupon"]) and hold_coupon(summary["coupon"], order)
 		# Locked, so a second tab's checkout waits for this one instead of failing on a stale row.
+		# With the coupon held, a row its callback holds is passed over, as that waits for the coupon.
+		if unpaid and not frappe.db.get_value(
+			"LMS Payment", unpaid[0], "name", for_update=True, skip_locked=holds_coupon
+		):
+			unpaid = None
 		payment = frappe.get_doc("LMS Payment", unpaid[0], for_update=True) if unpaid else None
 		# A callback may have paid the row while this checkout waited for its lock.
 		if not payment or payment.get("payment_received"):
@@ -370,15 +378,14 @@ def get_billing_address() -> dict | None:
 	"""The caller's saved billing address."""
 	return frappe.db.get_value(
 		"Address",
-		{"email_id": get_email_address()},
+		own_address(),
 		["name", "address_title as billing_name", *ADDRESS_FIELDS],
 		as_dict=True,
 	)
 
 
 def save_address(address: frappe._dict) -> str:
-	email = get_email_address()
-	filters = {"email_id": email}
+	filters = own_address()
 	if frappe.db.exists("Address", filters):
 		address_doc = frappe.get_last_doc("Address", filters=filters)
 	else:
@@ -390,7 +397,7 @@ def save_address(address: frappe._dict) -> str:
 			"address_title": frappe.db.get_value("User", frappe.session.user, "full_name"),
 			"address_type": "Billing",
 			"is_primary_address": 1,
-			"email_id": email,
+			"email_id": filters["email_id"],
 		}
 	)
 	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own billing address, limited to ADDRESS_FIELDS

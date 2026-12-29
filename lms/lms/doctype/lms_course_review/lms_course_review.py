@@ -41,8 +41,8 @@ class LMSCourseReview(Document):
 		# A review is plain text: the app shows it as text, and the testimonials web
 		# template prints it into a page.
 		self.review = to_plain_text(self.review)
-		self.validate_rating()
 		self.validate_enrollment()
+		self.validate_rating()
 		self.validate_if_already_reviewed()
 
 	def after_insert(self) -> None:
@@ -106,6 +106,9 @@ def get_own_review(course: str) -> OwnReview | None:
 @frappe.whitelist(methods=["POST"])
 def save_review(course: str, rating: float, review: str | None = None) -> str:
 	"""Create or update the caller's review of `course`. validate requires an enrollment."""
+	# As validate refuses a course the caller is not in; the Link check would name a missing one.
+	if not frappe.db.exists("LMS Course", course):
+		frappe.throw(_("You must be enrolled in the course to submit a review"))
 	name = frappe.db.get_value("LMS Course Review", {"course": course, "owner": frappe.session.user})
 	doc = frappe.get_doc("LMS Course Review", name) if name else frappe.new_doc("LMS Course Review")
 	doc.update({"course": course, "rating": rating, "review": review})

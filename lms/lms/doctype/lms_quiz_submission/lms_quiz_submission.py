@@ -12,6 +12,7 @@ from frappe.utils import cint
 
 from lms.lms.access.submission import (
 	assessment_submission_has_permission,
+	get_submission_scope,
 	require_grader,
 	set_submission_scope,
 	submission_query_conditions,
@@ -234,13 +235,20 @@ class LMSQuizSubmission(Document):
 			make_notification_logs(notification, [self.member])
 
 
-def delete_attempts(quizzes: list[str], member: str) -> None:
-	"""Forget `member`'s attempts at `quizzes`: the open one and every submission."""
-	attempts = {"quiz": ("in", quizzes), "member": member}
-	frappe.db.delete("LMS Quiz Attempt", attempts)
+def delete_attempts(quizzes: list[str], member: str, course: str) -> None:
+	"""Forget `member`'s attempts at `quizzes` in `course`: the open one and every submission.
+	What they did in another course that places the same quiz stays."""
+	filed_here = [quiz for quiz in quizzes if get_filing_course(quiz, member) == course]
+	frappe.db.delete("LMS Quiz Attempt", {"quiz": ("in", filed_here), "member": member})
+	attempts = {"quiz": ("in", quizzes), "member": member, "course": course}
 	for submission in frappe.get_all("LMS Quiz Submission", attempts, pluck="name"):
 		# nosemgrep: lms-unjustified-ignore-permissions - the caller checked who may start the learner over
 		frappe.delete_doc("LMS Quiz Submission", submission, ignore_permissions=True)
+
+
+def get_filing_course(quiz: str, member: str) -> str | None:
+	"""The course set_submission_scope would stamp on `member`'s next submission of `quiz`."""
+	return next(iter(get_submission_scope("LMS Quiz Submission", quiz, member)[0]), None)
 
 
 # The attempt count locks the member's own rows through this index.

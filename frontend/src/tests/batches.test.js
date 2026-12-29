@@ -113,6 +113,17 @@ describe('the batch list', () => {
 		expect(JSON.parse(next.data).limit_page_length).toBe(24)
 		expect(page.props('rows')).toHaveLength(48)
 	})
+
+	it('rereads the seats left when opened right after a batch reload', async () => {
+		const list = mountWith(Batches, {})
+		await flushPromises()
+		list.unmount()
+		const batch = withSetup(() => useBatchDetails(() => 'b1'))
+		await batch.reload()
+		mountWith(Batches, {})
+		await flushPromises()
+		expect(calls('lms.lms.catalog.batches.get_batches')).toHaveLength(2)
+	})
 })
 
 describe('batch feedback', () => {

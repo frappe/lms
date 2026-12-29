@@ -2,7 +2,13 @@ from unittest.mock import patch
 
 import frappe
 
-from lms.lms.doctype.lms_program.lms_program import enroll_in_program, get_program_details, get_programs
+from lms.command_palette import get_permitted_names
+from lms.lms.doctype.lms_program.lms_program import (
+	enroll_in_program,
+	get_program_details,
+	get_program_list,
+	get_programs,
+)
 from lms.lms.enrollments.courses import enroll_in_course
 from lms.lms.payments.checkout import Checkout
 from lms.lms.program_progress import recount_program_progress, recount_progress
@@ -119,6 +125,23 @@ class TestProgramGuards(BaseTestUtils):
 		progress = frappe.db.get_value("LMS Program Member", {"parent": program.name}, "progress")
 		self.assertEqual(progress, 100)
 
+	def test_an_instructor_orders_only_their_own_courses(self):
+		other = self._create_user_with_other_email("Program Stranger", ["LMS Instructor"]).name
+		frappe.set_user(other)
+		with self.assertRaises(frappe.PermissionError):
+			self.new_program(enforce_course_order=1)
+		program = self.new_program()
+		program.enforce_course_order = 1
+		with self.assertRaises(frappe.PermissionError):
+			program.save()
+		frappe.set_user("Administrator")
+		frappe.db.set_value("LMS Course", self.first, "published", 0)
+		frappe.set_user(other)
+		with self.assertRaises(frappe.PermissionError):
+			self.new_program()
+		frappe.set_user(self.instructor)
+		self.assertTrue(self.new_program(enforce_course_order=1).name)
+
 	def test_course_order_holds_on_the_server(self):
 		# B-12: the order was only a greyed-out card.
 		self.new_program(enforce_course_order=1, program_members=[{"member": self.learner}])
@@ -193,3 +216,48 @@ class TestProgramGuards(BaseTestUtils):
 					self.assertEqual(
 						frappe.has_permission("LMS Program", ptype, doc=program, user=user), allowed
 					)
+
+	def test_staff_read_the_members_only_of_programs_they_author(self):
+		program = self.new_program(program_members=[{"member": self.learner}]).name
+		self._set_authors("LMS Program", program, [self.instructor])
+		other_author = self._user("Other Author", "LMS Instructor")
+		evaluator = self._user("Evaluator", "LMS Evaluator")
+		for user, allowed in ((self.instructor, True), (other_author, False), (evaluator, False)):
+			frappe.set_user(user)
+			with self.subTest(user=user):
+				self.assertEqual(frappe.has_permission("LMS Program", "read", doc=program), allowed)
+				members = frappe.get_list("LMS Program", {"name": program}, ["program_members.progress"])
+				self.assertEqual(bool(members), allowed)
+				# The page, which names no member, stays open to them.
+				self.assertEqual(get_program_details(program)["name"], program)
+				self.assertIn(program, [row["name"] for row in get_programs()["published"]])
+				found = get_permitted_names([{"doctype": "LMS Program", "name": program}])
+				self.assertEqual(found, {"LMS Program": {program}})
+
+	def test_an_author_lists_every_published_program_and_their_own_drafts(self):
+		title = f"Listed {frappe.generate_hash(length=6)}"
+		theirs, draft, own_draft = (
+			self.new_program(title=f"{title} {i}", published=int(i == 0)).name for i in range(3)
+		)
+		for program, author in (
+			(theirs, "Administrator"),
+			(draft, "Administrator"),
+			(own_draft, self.instructor),
+		):
+			self._set_authors("LMS Program", program, [author])
+		# A colleague it is shared with to read still only joins it.
+		frappe.share.add_docshare("LMS Program", theirs, self.instructor, read=1)
+		moderator = self._user("Moderator", "Moderator")
+		for user, published, listed in (
+			(self.instructor, True, {theirs: False}),
+			(self.instructor, False, {own_draft: True}),
+			(moderator, True, {theirs: True}),
+			(moderator, False, {draft: True, own_draft: True}),
+		):
+			frappe.set_user(user)
+			with self.subTest(user=user, published=published):
+				result = get_program_list(published=published, title=title)
+				self.assertEqual({row["name"]: row["can_edit"] for row in result["programs"]}, listed)
+				self.assertEqual(result["total"], len(listed))
+		frappe.set_user(self.learner)
+		self.assertRaises(frappe.PermissionError, get_program_list)

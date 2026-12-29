@@ -3,7 +3,7 @@
 import frappe
 from frappe import _
 
-from lms.lms.bulk_enrollment.enroll import can_enroll_others, enroll_each, get_paid_kind, require_user
+from lms.lms.bulk_enrollment.enroll import enroll_each, get_paid_kind, require_enroll_target, require_user
 from lms.lms.bulk_enrollment.parsing import parse_members, parse_payment_args
 from lms.lms.bulk_enrollment.payments import resolve_payment
 
@@ -20,10 +20,7 @@ def add_students_to_batch(
 	in `errors`, except emails from a non-Moderator, which all go to `emails`. For a paid batch,
 	`payment_details` records a received payment per member, `linked_payments` attaches existing
 	ones and `member_payment_details` overrides payment values for named members."""
-	if not isinstance(batch, str) or not frappe.db.exists("LMS Batch", batch):
-		frappe.throw(_("Invalid batch."))
-	if not can_enroll_others("LMS Batch", batch):
-		frappe.throw(_("You cannot enroll students in this batch."), frappe.PermissionError)
+	require_enroll_target("LMS Batch", batch)
 	if not isinstance(members, list | str):
 		frappe.throw(_("Members must be a list of users."))
 	if not all(

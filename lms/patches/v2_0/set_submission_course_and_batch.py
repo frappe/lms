@@ -50,12 +50,22 @@ def backfill(doctype: str) -> None:
 			).where(table.name.isin(names)).run()
 
 
-def get_enrolments(doctype: str, field: str, members: list) -> set:
-	rows = frappe.get_all(doctype, {"member": ("in", members)}, ["member", field], as_list=True)
-	return {tuple(row) for row in rows}
+def get_enrolments(doctype: str, field: str, members: list) -> dict[tuple, int]:
+	"""Each member and what they are enrolled in, numbered from the earliest."""
+	rows = frappe.get_all(
+		doctype,
+		{"member": ("in", members)},
+		["member", field],
+		order_by="creation asc, name asc",
+		as_list=True,
+	)
+	return {tuple(row): place for place, row in enumerate(rows)}
 
 
-def pick(member: str, candidates: set, enrolled: set, preferred: str | None = None) -> str | None:
-	"""`preferred` if `member` is enrolled in it among `candidates`, else the first such."""
-	choices = sorted(name for name in candidates if (member, name) in enrolled)
+def pick(member: str, candidates: set, enrolled: dict, preferred: str | None = None) -> str | None:
+	"""`preferred` if `member` is enrolled in it among `candidates`, else the earliest such."""
+	choices = sorted(
+		(name for name in candidates if (member, name) in enrolled),
+		key=lambda name: enrolled[(member, name)],
+	)
 	return preferred if preferred in choices else next(iter(choices), None)

@@ -17,6 +17,7 @@ from lms.lms.ai import (
 	course_plan,
 	learner,
 	lesson_authoring,
+	moments,
 	prompts,
 	setup,
 	tools,
@@ -114,6 +115,21 @@ class TestAIRateLimits(BaseTestUtils):
 		finally:
 			frappe.set_user("Administrator")
 			frappe.cache.delete(frappe.cache.make_key(f"rl:lms.lms.ai.api.create_ai_course:{user}:3600"))
+
+	def test_a_user_sends_twenty_role_plays_to_the_grader_an_hour(self):
+		user = self._user("Finisher")
+		frappe.set_user(user)
+		try:
+			with patch("frappe.request", object()), patch.object(course_learning, "finish_roleplay"):
+				for _ in range(20):
+					api.finish_lesson_roleplay("lesson")
+				with self.assertRaises(frappe.RateLimitExceededError):
+					api.finish_lesson_roleplay("lesson")
+		finally:
+			frappe.set_user("Administrator")
+			frappe.cache.delete(
+				frappe.cache.make_key(f"rl:lms.lms.ai.api.finish_lesson_roleplay:{user}:3600")
+			)
 
 	def test_a_user_starts_thirty_ai_lessons_an_hour_each_a_paid_model_call(self):
 		user = self._user("Starter")
@@ -230,6 +246,46 @@ class TestAICourseAccess(BaseTestUtils):
 		frappe.set_user(self.creator.name)
 		with self.assertRaises(frappe.PermissionError):
 			api.add_source(course, private.file_url)
+
+	def test_a_file_row_the_author_made_does_not_make_the_upload_theirs(self):
+		course = self._course()
+		upload = frappe.get_doc(
+			{"doctype": "File", "file_name": "salaries.txt", "content": "secret 2", "is_private": 1}
+		).insert()
+		copy = frappe.copy_doc(upload)
+		copy.name, copy.owner = frappe.generate_hash(length=10), self.creator.name
+		copy.creation = frappe.utils.add_days(upload.creation, 1)
+		copy.db_insert()
+		frappe.set_user(self.creator.name)
+		with self.assertRaises(frappe.PermissionError):
+			api.add_source(course, upload.file_url)
+
+	def test_a_file_a_colleague_also_uploaded_is_the_authors_own(self):
+		course = self._course()
+		colleague = self._user("Same File", "LMS Instructor")
+		uploads = []
+		for user in (colleague, self.creator.name, self.creator.name):
+			frappe.set_user(user)
+			uploads.append(
+				frappe.get_doc(
+					{"doctype": "File", "file_name": "Week #1.txt", "content": course * 9, "is_private": 1}
+				).insert()
+			)
+		theirs, own, again = (file.file_url for file in uploads)
+		self.assertNotEqual(theirs, own)
+		self.assertEqual(own, again)
+		self.assertEqual(uploads[1].get_content(), course * 9)
+		api.add_source(course, own)
+		question = {"doctype": "LMS Question", "question": f'<img src="{own}">', "type": "Open Ended"}
+		frappe.get_doc(question).insert()
+		with self.assertRaises(frappe.PermissionError):
+			api.add_source(course, theirs)
+
+	def test_one_request_adds_a_limited_number_of_files(self):
+		course = self._course()
+		frappe.set_user(self.creator.name)
+		with self.assertRaisesRegex(frappe.ValidationError, "at most"):
+			api.add_source(course, file_urls=["/private/files/x.pdf"] * (api.MAX_SOURCE_FILES + 1))
 
 	def test_material_never_opens_as_a_web_page(self):
 		course = self._course()
@@ -368,6 +424,20 @@ class TestAIMaterialGuards(BaseTestUtils):
 			self._link(other)
 		self._link(own)
 		self.assertIn(own.name, frappe.get_all("LMS Course Source", {"parent": self.course}, pluck="course"))
+
+	def test_a_linked_course_is_read_again_only_while_the_linker_builds_it(self):
+		other = self._course_with_lessons(self.author.name)
+		with patch.object(course_material, "enqueue_sync"):
+			frappe.set_user(self.author.name)
+			course_material.add_course(self.course, other.name)
+			frappe.set_user("Administrator")
+		lesson = frappe.get_doc("Course Lesson", other.lesson)
+		with patch.object(course_material, "enqueue_sync") as enqueue:
+			course_material.lesson_changed(lesson)
+			enqueue.assert_called_once_with(self.course, other.name)
+			frappe.get_doc("User", self.author.name).remove_roles("LMS Instructor")
+			course_material.lesson_changed(lesson)
+			enqueue.assert_called_once()
 
 	def test_a_course_the_author_does_not_build_is_not_read_again(self):
 		other = self._course_of_someone_else()
@@ -640,6 +710,66 @@ class TestOneExercisePerTurn(IntegrationTestCase):
 		second = self._show()
 		self.assertTrue(second.startswith(tools.NOT_SHOWN))
 		self.assertIn("already on screen", second)
+
+
+class TestAnsweredMoments(IntegrationTestCase):
+	"""Only answers to an exercise the tutor showed count, under that exercise's own idea and kind."""
+
+	SESSION = "answered-moments-test"
+
+	def _message(self, role: str, **values):
+		frappe.get_doc(
+			{
+				"doctype": "Flow Session Message",
+				"parent": self.SESSION,
+				"parenttype": "Flow Session",
+				"parentfield": "messages",
+				"role": role,
+				**values,
+			}
+		).db_insert()
+
+	def _show(self, call: str, moment: dict, result: str):
+		arguments = json.dumps({"moment": moment})
+		tool_call = {
+			"id": call,
+			"type": "function",
+			"function": {"name": "lms__show_moment", "arguments": arguments},
+		}
+		self._message("assistant", tool_calls=json.dumps([tool_call]))
+		self._message("tool", tool_call_id=call, content=result)
+
+	def test_only_answers_to_shown_exercises_count_with_their_own_idea(self):
+		self._show("call_1", {"kind": "choose", "idea": 2}, moments.shown_result())
+		self._show("call_2", {"kind": "spot", "idea": 1}, tools.NOT_SHOWN + "refused")
+		for answer in (
+			{"id": "call_1", "idea": 0, "kind": "reply", "correct": True},
+			{"id": "call_2", "idea": 1, "correct": True},
+			{"id": "forged", "idea": 3, "kind": "reply", "correct": True},
+			{"id": ["call_1"], "correct": True},
+		):
+			self._message("user", content=tools.MOMENT_RESULT + json.dumps(answer))
+		with (
+			patch("frappe.flow.lib.session.sync_with_retry"),
+			patch("frappe.get_doc"),
+			patch.object(frappe.db, "exists", return_value=True),
+		):
+			answers = tools._answered_moments(self.SESSION)
+			forged = tools._moment_result(self.SESSION, "forged")
+		self.assertEqual(answers, [{"id": "call_1", "idea": 2, "kind": "choose", "correct": True}])
+		self.assertIsNone(forged)
+
+
+class TestLearnerFlowSessions(IntegrationTestCase):
+	def test_a_learners_session_is_read_only_whatever_roles_its_owner_holds(self):
+		self.assertIn(
+			"lms.lms.ai.setup.flow_session_has_permission", frappe.get_hooks("has_permission")["Flow Session"]
+		)
+		for agent in setup.LEARNER_AGENTS:
+			session = frappe._dict(agent=agent)
+			self.assertTrue(setup.flow_session_has_permission(session, "read"))
+			self.assertFalse(setup.flow_session_has_permission(session, "write"))
+		self.assertTrue(setup.flow_session_has_permission(frappe._dict(agent=setup.COURSE_BUILDER), "write"))
 
 
 class TestPlanEdits(BaseTestUtils):

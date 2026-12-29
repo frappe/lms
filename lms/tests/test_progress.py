@@ -98,7 +98,7 @@ class TestSaveProgress(ProgressTestCase):
 
 	def test_a_session_user_in_another_case_completes_their_lesson(self):
 		"""#3424: a session user typed as Jane.Doe@... for the stored jane.doe@... got a 403."""
-		frappe.set_user(self.student.capitalize())
+		self._log_in(self.student.capitalize())
 		self.assertAlmostEqual(save_progress(self.course.lesson), 33.3, delta=0.1)
 		self.assertEqual(self.status(self.course.lesson), "Complete")
 

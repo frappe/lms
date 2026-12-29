@@ -31,6 +31,16 @@ class LMSBadge(Document):
 		user_field: DF.Literal[None]
 	# end: auto-generated types
 
+	def validate(self) -> None:
+		# A badge is awarded for records its author can read.
+		if self.reference_doctype and not frappe.has_permission(self.reference_doctype, "read"):
+			frappe.throw(
+				_("You cannot read {0}, so a badge cannot be awarded for it.").format(
+					_(self.reference_doctype)
+				),
+				frappe.PermissionError,
+			)
+
 	def on_update(self) -> None:
 		if self.event == "Manual Assignment" and self.condition:
 			try:
@@ -121,10 +131,10 @@ def assign_badge(badge_name: str) -> str | None:
 	if badge.event != "Manual Assignment":
 		return None
 
-	docs = frappe.get_all(
+	docs = frappe.get_list(
 		badge.reference_doctype, filters=json.loads(badge.condition), fields=["name", badge.user_field]
 	)
-	assignments = [award(badge, doc.get(badge.user_field)) for doc in docs]
+	assignments = [award(badge, member) for doc in docs if (member := doc.get(badge.user_field))]
 	return "success" if any(assignments) else "failed"
 
 

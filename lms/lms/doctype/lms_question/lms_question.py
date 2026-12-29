@@ -18,16 +18,18 @@ from lms.lms.access.course import render_condition
 from lms.lms.access.sharing import SharedWithStaffOnly
 from lms.lms.doctype.course_lesson import course_lesson
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
-from lms.lms.files import has_message
+from lms.lms.files import get_borrowed_files, has_message
 from lms.lms.learner_methods import allow_learners
 from lms.lms.quizzes.question_media import (
 	QUESTION_CORRECTNESS_FIELDS,
+	QUESTION_MEDIA_FIELDS,
 	QUESTION_OPTION_FIELDS,
 	QUESTION_POSSIBILITY_FIELDS,
 	_learner_may_receive_question_media,
 	_questions_vouched_by_owner,
 	_resolve_question_references,
 )
+from lms.lms.roles import Member
 
 
 class LMSQuestion(SharedWithStaffOnly, AuthoredDocument, Document):
@@ -93,8 +95,22 @@ class LMSQuestion(SharedWithStaffOnly, AuthoredDocument, Document):
 		if not has_message(self.question):
 			frappe.throw(_("Add the question text."), frappe.MandatoryError)
 		validate_correct_answers(self)
+		self.validate_private_files()
 		self.validate_type_in_quizzes()
 		update_question_title(self)
+
+	def validate_private_files(self) -> None:
+		"""A citation is served to the quiz's readers once its uploader is an author, and
+		whoever writes a question names its authors."""
+		if Member().is_moderator:
+			return
+		for file_url in get_borrowed_files(self, QUESTION_MEDIA_FIELDS):
+			citing = _questions_vouched_by_owner(_resolve_question_references(file_url))
+			if not readable_questions(set(citing), frappe.session.user):
+				frappe.throw(
+					_("You cannot use the file {0} in this question. Upload it yourself.").format(file_url),
+					frappe.PermissionError,
+				)
 
 	def validate_type_in_quizzes(self) -> None:
 		"""An open-ended question shares a quiz only with others like it, the rule of LMSQuiz."""

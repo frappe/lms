@@ -6,6 +6,7 @@ from typing import Any
 
 import frappe
 from frappe import _
+from frappe.model.document import Document
 from frappe.utils.caching import site_cache
 
 from lms.lms.telemetry import demo_course
@@ -119,6 +120,17 @@ def slugify(title: str, used_slugs: list = None) -> str:
 SLUGS_SHARED_WITH = {"LMS Course": "LMS Batch", "LMS Batch": "LMS Course"}
 
 
+def refuse_shared_name(doc: Document, method: str, old: str, new: str, merge: bool = False) -> None:
+	"""before_rename: a rename keeps the rule generate_slug starts a course or batch with."""
+	other = SLUGS_SHARED_WITH[doc.doctype]
+	# Frappe strips the name only after this.
+	if frappe.db.exists(other, new.strip()):
+		frappe.throw(
+			_("The name {0} is taken by a {1}. Choose another one.").format(new, _(other)),
+			frappe.DuplicateEntryError,
+		)
+
+
 def generate_slug(title: str, doctype: str, reserved: frozenset[str] = frozenset()) -> str:
 	slugs = set(reserved)
 	for source in (doctype, SLUGS_SHARED_WITH.get(doctype)):
@@ -211,19 +223,6 @@ def hides_own_enrollment(course: str, member: str | None = None) -> bool:
 
 def is_demo_course(course: str) -> bool:
 	return bool(course) and course == demo_course()
-
-
-def _latest_exercise_submissions(exercises: list, member: str) -> dict:
-	"""The member's latest submission of each programming exercise, by exercise."""
-	latest = {}
-	for row in frappe.get_all(
-		"LMS Programming Exercise Submission",
-		filters={"exercise": ["in", [name for name in exercises if name] or [""]], "member": member},
-		fields=["name", "status", "exercise", "exercise_title", "creation"],
-		order_by="creation desc",
-	):
-		latest.setdefault(row.exercise, row)
-	return latest
 
 
 @contextmanager

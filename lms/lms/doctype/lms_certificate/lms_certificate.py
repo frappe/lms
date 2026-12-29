@@ -9,18 +9,17 @@ from frappe.model.naming import make_autoname
 from frappe.query_builder import Bracket
 from frappe.utils import get_email_address
 from jinja2 import TemplateError
-from pypika.terms import LiteralValue
+from pypika.terms import Criterion, Field, LiteralValue, Tuple
 
 from lms.lms.access.authored import role_parents
 from lms.lms.access.course import (
 	batch_offers_course,
 	certifies,
-	course_or_batch_author_condition,
 	render_condition,
 )
 from lms.lms.certificates.issuing import has_completed
 from lms.lms.locking import locked_count
-from lms.lms.people import GRADER, can_grade, is_grader
+from lms.lms.people import EDITOR, GRADER, can_grade, is_grader
 from lms.lms.roles import STAFF_ROLES, Member, Role
 
 
@@ -321,15 +320,25 @@ def get_permission_query_conditions(user: str | None = None) -> str:
 
 	certificate = frappe.qb.DocType("LMS Certificate")
 	member = LiteralValue(frappe.db.escape(user))
-	# evaluates_certificate's course Graders; a batch's Graders are its authors.
-	evaluated_courses = role_parents("LMS Course", GRADER, user)
-	no_batch = certificate.batch_name.isnull() | (certificate.batch_name == "")
+	batch_course = frappe.qb.DocType("Batch Course")
+	offered = (
+		frappe.qb.from_(batch_course)
+		.select(batch_course.parent, batch_course.course)
+		.where(batch_course.parenttype == "LMS Batch")
+	)
+	no_course = certificate.course.isnull() | (certificate.course == "")
+	in_batch = no_course | Tuple(certificate.batch_name, certificate.course).isin(offered)
 	condition = Bracket(
 		(certificate.member == member)
-		| course_or_batch_author_condition(certificate, user)
-		| (no_batch & certificate.course.isin(evaluated_courses))
+		| certified_condition("LMS Course", certificate.course, user)
+		| (certified_condition("LMS Batch", certificate.batch_name, user) & in_batch)
 	)
 	return render_condition(condition)
+
+
+def certified_condition(doctype: str, parent: Field, user: str) -> Criterion:
+	"""qb counterpart of `certifies`."""
+	return parent.isin(role_parents(doctype, EDITOR, user)) | parent.isin(role_parents(doctype, GRADER, user))
 
 
 def on_doctype_update() -> None:

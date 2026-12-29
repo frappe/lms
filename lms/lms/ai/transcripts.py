@@ -23,7 +23,9 @@ import frappe
 import requests
 from frappe.utils import add_days, now_datetime
 
+from lms.lms.ai import public_web
 from lms.lms.ai import voice as voice_server
+from lms.lms.files import get_upload
 from lms.lms.lessons.content import get_editorjs_blocks
 
 TRANSCRIPT_DOCTYPE = "LMS Video Transcript"
@@ -274,7 +276,12 @@ def _fetch_vtt(url: str) -> str | None:
 		return None
 	if url.startswith("//"):
 		url = "https:" + url
-	response = requests.get(url, headers=HTTP_HEADERS, timeout=HTTP_TIMEOUT)
+	try:
+		# The video's owner may set redirects on the address, so each step must be public.
+		response = public_web.fetch("GET", public_web.get_final_address(url), timeout=HTTP_TIMEOUT)
+	except frappe.ValidationError:
+		frappe.clear_last_message()
+		return None
 	if not response.ok or "WEBVTT" not in response.text[:200]:
 		return None
 	return vtt_text(response.text)
@@ -316,11 +323,8 @@ def _bunny_host(video: Video) -> str | None:
 def _media_url(video: Video) -> str | None:
 	"""Where ffmpeg can listen to the video, when the platform allows it."""
 	if video.provider == "file":
-		try:
-			path = frappe.get_doc("File", {"file_url": video.id}).get_full_path()
-		except frappe.DoesNotExistError:
-			frappe.clear_last_message()
-			return None
+		file = get_upload(video.id)
+		path = file.get_full_path() if file else ""
 		# A File can name any URL, which ffmpeg would fetch from inside the network.
 		return path if os.path.isfile(path) else None
 	if video.provider == "cloudflare":
@@ -371,6 +375,12 @@ def _speech(media: str, hint: str) -> Reading:
 
 def _audio_chunks(media: str, folder: Path) -> list[Path]:
 	"""The video's sound as small mono MP3 pieces, each one request to the speech service."""
+	# The video's owner decides what a playlist names: never this server's files or plain http.
+	if media.startswith("https://"):
+		limits = ["-protocol_whitelist", "https,httpproxy,tls,tcp,crypto"]
+	else:
+		# The demuxers of VIDEO_FILE_TYPES: an upload may be a playlist that names other files here.
+		limits = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm,ogg"]
 	subprocess.run(
 		[
 			"ffmpeg",
@@ -378,6 +388,7 @@ def _audio_chunks(media: str, folder: Path) -> list[Path]:
 			"-loglevel",
 			"error",
 			"-y",
+			*limits,
 			"-i",
 			media,
 			"-vn",

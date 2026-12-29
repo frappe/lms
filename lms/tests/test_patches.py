@@ -490,6 +490,13 @@ class TestSetSubmissionCourseAndBatchPatch(BaseTestUtils):
 		set_submission_course_and_batch.execute()
 		self.assertEqual(self._scope(ASSIGNMENT, name), (self.course, self.batch.name))
 
+	def test_an_old_row_goes_under_the_course_its_member_joined_first(self):
+		for course in (self.second_course, self.course):
+			self._create_enrollment(self.stranger, course)
+		name = self._submission(ASSIGNMENT, self.stranger, assignment=self.assignment, answer="a")
+		set_submission_course_and_batch.execute()
+		self.assertEqual(self._scope(ASSIGNMENT, name), (self.second_course, None))
+
 
 class TestShareEnrollmentPatch(BaseTestUtils):
 	@classmethod

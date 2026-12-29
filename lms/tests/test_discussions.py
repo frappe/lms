@@ -2,12 +2,13 @@
 # See license.txt
 
 from html import escape
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from urllib.parse import quote
 
 import frappe
 from frappe.email.doctype.email_account.email_account import EmailAccount
 from frappe.realtime import get_website_room
+from frappe.website.doctype.discussion_topic.discussion_topic import submit_discussion
 
 from lms.lms.discussions import images, notify
 from lms.lms.discussions import threads as discussion
@@ -89,7 +90,9 @@ class TestDiscussionParticipants(BaseTestUtils):
 		file_name = f"shared_{frappe.generate_hash(length=6)}.txt"
 		first = self.upload_as(self.outsider, file_name, file_name)
 		second = self.upload_as(self.learner, file_name, file_name)
-		self.assertEqual(second.file_url, first.file_url)
+		self.assertNotEqual(second.file_url, first.file_url)
+		# Files stored before each uploader got their own copy still share an address.
+		second.db_set("file_url", first.file_url)
 		self.as_user(
 			self.learner,
 			discussion.create_topic,
@@ -132,6 +135,24 @@ class TestDiscussionParticipants(BaseTestUtils):
 			"A question",
 			"<p>Why?</p>",
 		)
+
+	def test_the_hourly_limit_holds_whichever_endpoint_posts(self):
+		for name in ("topic", "reply"):
+			key = f"rl:lms.lms.discussions.threads.count_discussion_{name}:{self.learner}:3600"
+			self.addCleanup(frappe.cache.delete, frappe.cache.make_key(key))
+		post = ("Course Lesson", self.lesson, "<p>Spam</p>", "Spam")
+		with patch.object(frappe.local, "request", MagicMock(), create=True):
+			self.as_user(self.learner, discussion.open_thread, "Course Lesson", self.lesson)
+			for _ in range(20):
+				topic = self.as_user(self.learner, submit_discussion, *post)
+			with self.assertRaises(frappe.RateLimitExceededError):
+				self.as_user(self.learner, submit_discussion, *post)
+			with self.assertRaises(frappe.RateLimitExceededError):
+				self.ask(self.learner)
+			for _ in range(100):
+				self.as_user(self.learner, discussion.post_reply, topic, "<p>Spam</p>")
+			with self.assertRaises(frappe.RateLimitExceededError):
+				self.as_user(self.learner, submit_discussion, *post, topic)
 
 	def test_a_learner_holds_no_docperm_but_reads_and_posts(self):
 		for doctype in ("Discussion Topic", "Discussion Reply"):
@@ -306,6 +327,9 @@ class TestDiscussionParticipants(BaseTestUtils):
 		crowd = [self._user(f"Crowd {i}") for i in range(cap + 1)]
 		for user in (peer, muted, *crowd):
 			self._create_enrollment(user, self.course)
+			if not hasattr(frappe, "website_user_methods"):
+				# Frappe v16 notifies by email, which is always the user ID there.
+				frappe.db.set_value("User", user, "email", user)
 		topic = self.ask(self.learner)
 
 		def notified(people):

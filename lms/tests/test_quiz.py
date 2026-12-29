@@ -1,5 +1,6 @@
 import base64
 import json
+import time
 
 import frappe
 import frappe.client
@@ -352,6 +353,11 @@ class TestOpenEndedGrading(QuizTestCase):
 		result = self.answer(self.student, marks=5, marks_out_of=5, is_correct=1)
 		self.assertEqual(frappe.db.get_value("LMS Quiz Submission", result["submission"], "score"), 0)
 		self.assertFalse(result["pass"])
+
+	def test_an_answer_of_open_tags_is_read_once(self):
+		started = time.monotonic()
+		self.assertTrue(self.answer(self.student, answer=["<img" * 60_000])["submission"])
+		self.assertLess(time.monotonic() - started, 3)
 
 	def test_only_an_evaluator_of_the_course_grades_and_never_their_own(self):
 		"""C-2: only System Manager could grade."""

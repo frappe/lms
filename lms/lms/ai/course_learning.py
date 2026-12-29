@@ -66,8 +66,8 @@ def get_enrollment(course: str, member: str | None = None) -> "LMSEnrollment":
 def _lesson(lesson: str) -> tuple[str, str, dict]:
 	"""The course, the AI block kind and its data for a lesson, or an error when it has none."""
 	course = frappe.db.get_value("Course Lesson", lesson, "course")
-	if not course:
-		frappe.throw(_("This lesson no longer exists."), frappe.DoesNotExistError)
+	# First, so a missing lesson answers as one of a course the caller is not in.
+	get_enrollment(course)
 	kind = learner.lesson_kind(lesson)
 	if not kind:
 		frappe.throw(_("This lesson has no AI part."), title=_("Not an AI Lesson"))
@@ -593,7 +593,7 @@ def reset(enrollment_name: str) -> None:
 	enrollment = frappe.get_doc("LMS Enrollment", enrollment_name, for_update=True)
 	frappe.db.delete(EVIDENCE, {"enrollment": enrollment.name})
 	frappe.db.delete("LMS Course Progress", {"course": enrollment.course, "member": enrollment.member})
-	delete_attempts(_course_quizzes(enrollment.course), enrollment.member)
+	delete_attempts(_course_quizzes(enrollment.course), enrollment.member, enrollment.course)
 	openings.forget(enrollment.name)
 	update_enrollment(
 		enrollment.name,
@@ -621,7 +621,7 @@ def reset_lesson(enrollment_name: str, lesson: str) -> None:
 		frappe.throw(_("This lesson is not part of the course."), title=_("Wrong Lesson"))
 	frappe.db.delete(EVIDENCE, {"enrollment": enrollment.name, "lesson": lesson})
 	if quiz := learner.Outline(enrollment.course).quiz(lesson):
-		delete_attempts([quiz], enrollment.member)
+		delete_attempts([quiz], enrollment.member, enrollment.course)
 	openings.forget(enrollment.name)
 	# What they told Lumi goes too: a lesson an instructor starts over must not recall their
 	# earlier answers. A learner who takes a lesson again keeps them.

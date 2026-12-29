@@ -39,7 +39,7 @@
     "highlight.js": "11.11.1",
     "lucide-static": "^1.31.0",
     "lucide-vue-next": "0.383.0",
-    "markdown-it": "14.0.0",
+    "markdown-it": "14.1.1",
     "pdfjs-dist": "4.10.38",
     "pinia": "2.0.33",
     "plyr": "3.7.8",

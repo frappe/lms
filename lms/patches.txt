@@ -33,7 +33,6 @@ lms.patches.v0_0.rename_community_to_users #06-01-2023
 lms.patches.v0_0.video_embed_link
 lms.patches.v0_0.rename_exercise_doctype
 lms.patches.v0_0.add_question_type #09-04-2023
-lms.patches.v0_0.share_certificates
 execute:frappe.delete_doc("Web Form", "class", ignore_missing=True, force=True)
 lms.patches.v0_0.amend_course_and_lesson_editor_fields
 lms.patches.v0_0.convert_course_description_to_html #11-05-2023
@@ -179,3 +178,5 @@ lms.patches.v2_0.delete_portal_web_templates
 lms.patches.v2_0.delete_lms_home_page
 lms.patches.v2_0.delete_zoom_settings_doctype
 lms.patches.v2_0.disable_course_author_agents
+lms.patches.v2_0.remove_course_and_batch_shares
+execute:frappe.db.set_value("Custom Field", "Communication-lms_batch_announcement", "permlevel", 1) # only the server marks an announcement

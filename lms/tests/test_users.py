@@ -1,18 +1,22 @@
+import json
 from unittest.mock import patch
 
 import frappe
 import frappe.client
 from frappe.core.doctype.user.user import change_password
+from frappe.permissions import add_user_permission
 from frappe.utils import getdate, set_request
 
 from lms.install import give_user_list_permission
+from lms.lms.doctype.lms_badge.lms_badge import assign_badge
+from lms.lms.evaluations.availability import search_evaluators
 from lms.lms.learner_access import get_names_for_mentions
 from lms.lms.profile import calculate_current_streak, get_profile_details
 from lms.lms.roles import Member, Role
 from lms.lms.users.members import add_member, get_member, get_members
 from lms.lms.users.people_search import get_people_details, search_people, search_users_by_role
 from lms.lms.users.search import search_user_ids, search_users, user_query
-from lms.lms.users.signup import MIN_USERNAME_LENGTH, on_login, sign_up
+from lms.lms.users.signup import MIN_USERNAME_LENGTH, on_login, sign_up, validate_signup_form
 from lms.patches.v2_0.limit_moderator_user_access import execute as limit_moderator_user_access
 from lms.tests.test_helpers import BaseTestUtils
 
@@ -53,6 +57,7 @@ class TestSignupReplies(BaseTestUtils):
 		return {
 			"new": self._sign_up(f"su-new-{frappe.generate_hash(length=6)}@example.com"),
 			"registered": self._sign_up(self.enabled),
+			"registered, with a space": self._sign_up(f" {self.enabled.upper()}"),
 			"disabled": self._sign_up(self.disabled),
 		}
 
@@ -61,6 +66,24 @@ class TestSignupReplies(BaseTestUtils):
 			replies = self._replies()
 		self.assertEqual(len(set(replies.values())), 1, replies)
 		self.assertEqual(replies["new"][0], 1)
+
+	def test_a_refused_form_is_refused_whatever_the_address(self):
+		for name, category in (("", ""), (" ", ""), ("x" * 131, ""), ("Some One", "No Such Category")):
+			for email in (self.enabled, f"su-new-{frappe.generate_hash(length=6)}@example.com"):
+				with self.subTest(name=name, email=email), self.assertRaises(frappe.ValidationError):
+					sign_up(email, name, True, category)
+
+	def test_two_people_with_the_longest_name_can_sign_up(self):
+		for _ in range(2):
+			email = f"su-long-{frappe.generate_hash(length=6)}@example.com"
+			sign_up(email, "x" * 130, True, "")
+			self.assertTrue(frappe.db.exists("User", {"email": email}))
+
+	def test_a_site_without_a_blank_category_does_not_require_one(self):
+		with patch.object(type(frappe.get_meta("User")), "get_options", return_value="Student\nTeacher"):
+			self.assertEqual(validate_signup_form("Some One", ""), "Some One")
+			with self.assertRaises(frappe.ValidationError):
+				validate_signup_form("Some One", "No Such Category")
 
 	def test_an_existing_address_gets_no_mail_and_no_new_user(self):
 		before = frappe.db.count("User")
@@ -75,6 +98,8 @@ class TestSignupReplies(BaseTestUtils):
 
 	def test_sign_up_is_rate_limited_per_minute(self):
 		"""The limiter counts only inside a request; a sign-up page call is one."""
+		if not frappe.get_meta("Website Settings").has_field("max_signups_per_minute"):
+			self.skipTest("Frappe v16 has no per-minute sign-up setting")
 		frappe.db.set_single_value("Website Settings", "max_signups_per_minute", 2)
 		frappe.clear_document_cache("Website Settings", "Website Settings")
 		set_request(method="POST", path="/api/method/lms.lms.users.signup.sign_up")
@@ -279,6 +304,34 @@ class TestLMSBadge(BaseTestUtils):
 	def _assignments(self, badge):
 		return frappe.db.count("LMS Badge Assignment", {"badge": badge.name, "member": self.student.name})
 
+	def test_a_badge_given_by_hand_goes_out_per_record_unless_granted_only_once(self):
+		description = f"Badge {self.hash}"
+		for _ in range(2):
+			self._save_todo_as_student(description=description)
+		condition = json.dumps({"description": description})
+		for once, awards in ((0, 2), (1, 1)):
+			badge = self._create_badge("By Hand", "Manual Assignment", condition, grant_only_once=once)
+			self.assertEqual(assign_badge(badge.name), "success")
+			self.assertEqual(self._assignments(badge), awards)
+
+	def test_a_badge_needs_a_record_type_its_author_can_read(self):
+		moderator = self._user("Badge Moderator", Role.MODERATOR)
+		frappe.set_user(moderator)
+		badge = frappe.get_doc(
+			{
+				"doctype": "LMS Badge",
+				"title": f"Token {self.hash}",
+				"event": "Manual Assignment",
+				"reference_doctype": "OAuth Bearer Token",
+				"user_field": "user",
+				"condition": "{}",
+				"image": "/assets/lms/images/badge.png",
+				"description": "Reads tokens",
+			}
+		)
+		with self.assertRaisesRegex(frappe.PermissionError, "cannot read"):
+			badge.insert()
+
 	def test_failing_badge_condition_does_not_fail_the_save(self):
 		badge = self._create_badge("Broken", "New", "doc.description.missing_attribute.upper()")
 
@@ -450,6 +503,24 @@ class TestPeopleSearchEmails(BaseTestUtils):
 		found = dict(self.payloads(self.instructor, self.hash))
 		self.assertIn(f"Zed{self.hash}", found["search_people"])
 		self.assertEqual(dict(self.payloads(self.learner, self.hash))["search_users"], "[]")
+
+	def test_a_search_shows_only_the_users_the_site_lets_the_caller_see(self):
+		add_user_permission("User", self.instructor, self.instructor)
+		found = dict(self.payloads(self.instructor, self.hash))
+		found["search_evaluators"] = frappe.as_json(
+			search_evaluators("Evaluator Schedule", self.hash, "name", 0, 20)
+		)
+		for name in (
+			"search_users",
+			"search_user_ids",
+			"user_query",
+			"search_people",
+			"search_people by ID",
+			"search_users_by_role",
+			"search_evaluators",
+		):
+			with self.subTest(search=name):
+				self.assertEqual(found[name], "[]")
 
 	def test_a_moderator_gets_the_email_where_the_members_list_and_people_picker_show_it(self):
 		found = dict(self.payloads(self.moderator, self.hash))

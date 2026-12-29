@@ -119,7 +119,7 @@ def drop_unsafe_embeds(data: dict[str, Any]) -> dict[str, Any]:
 # reading the JSON as markup. Same list as SANITISER_ARTEFACTS in
 # frontend/src/utils/lessonForm.ts, which undoes them on read.
 SANITISER_ARTEFACTS = (
-	(re.compile(r'="\\&quot;(.*?)\\&quot;"'), r'=\\"\1\\"'),
+	(re.compile(r'="\\&quot;(.*?)\\&quot;"', re.DOTALL), r'=\\"\1\\"'),
 	(re.compile(r' rel="noopener noreferrer"'), r' rel=\\"noopener noreferrer\\"'),
 )
 
@@ -156,6 +156,7 @@ def escape_markup(raw: str | None) -> str | None:
 def undo_sanitiser_artefacts(raw: str | None) -> str | None:
 	if not isinstance(raw, str):
 		return raw
-	for pattern, replacement in SANITISER_ARTEFACTS:
-		raw = pattern.sub(replacement, raw)
-	return raw
+	(quoted, requoted), (rel, escaped_rel) = SANITISER_ARTEFACTS
+	# Past the last closing quote, each opening one would read the rest of the text for nothing.
+	text, closing, rest = raw.rpartition(r'\&quot;"')
+	return rel.sub(escaped_rel, quoted.sub(requoted, text + closing) + rest)

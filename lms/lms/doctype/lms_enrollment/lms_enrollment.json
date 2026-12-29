@@ -219,32 +219,36 @@
    "fieldname": "learner_situations",
    "fieldtype": "JSON",
    "hidden": 1,
-   "label": "Learner Situations"
+   "label": "Learner Situations",
+   "permlevel": 2
   },
   {
    "fieldname": "learner_situations_on",
    "fieldtype": "Datetime",
    "hidden": 1,
-   "label": "Learner Situations On"
+   "label": "Learner Situations On",
+   "permlevel": 2
   },
   {
    "description": "The learner's role and work, as they told the tutor, so a later course does not ask again",
    "fieldname": "learner_about",
    "fieldtype": "Small Text",
    "hidden": 1,
-   "label": "About The Learner"
+   "label": "About The Learner",
+   "permlevel": 2
   },
   {
    "fieldname": "learner_about_on",
    "fieldtype": "Datetime",
    "hidden": 1,
-   "label": "About The Learner On"
+   "label": "About The Learner On",
+   "permlevel": 2
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-12 22:50:00.000000",
+ "modified": "2026-12-28 10:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Enrollment",

@@ -3,6 +3,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import frappe
 import frappe.client
+from frappe.email.doctype.notification.notification import get_context
 from frappe.tests import UnitTestCase
 from frappe.utils import add_days, getdate, nowdate, to_timedelta
 
@@ -20,7 +21,12 @@ from lms.lms.evaluations.google_sign_in import (
 )
 from lms.lms.evaluations.jobs import mark_past_evals_awaiting_result
 from lms.lms.evaluations.meetings import add_participants, book_calendar_event
-from lms.lms.evaluations.requests import cancel_evaluation, request_evaluation, schedule_meeting
+from lms.lms.evaluations.requests import (
+	cancel_evaluation,
+	get_evaluation_outcome,
+	request_evaluation,
+	schedule_meeting,
+)
 from lms.lms.evaluations.slots import group_slots_by_display_date
 from lms.tests.test_helpers import BaseTestUtils
 
@@ -207,6 +213,48 @@ class TestBookingGuards(BaseTestUtils):
 		with self.assertRaisesRegex(frappe.ValidationError, "Only an upcoming"):
 			cancel_evaluation(request)
 
+	def test_a_cancelled_booking_comes_back_only_as_a_new_one(self):
+		frappe.set_user(self.learner)
+		first = self.book()
+		cancel_evaluation(first)
+		frappe.set_user(self.other_learner)
+		second = self.book()
+		frappe.set_user(self.evaluator)
+		with self.assertRaisesRegex(frappe.ValidationError, "already booked"):
+			frappe.client.set_value("LMS Certificate Request", first, "status", "Upcoming")
+		frappe.set_user(self.other_learner)
+		cancel_evaluation(second)
+		frappe.set_user(self.evaluator)
+		frappe.client.set_value("LMS Certificate Request", first, "status", "Upcoming")
+		self.assertEqual(frappe.db.get_value("LMS Certificate Request", first, "status"), "Upcoming")
+
+	def test_no_mail_shows_a_learner_the_evaluators_address(self):
+		frappe.set_user(self.learner)
+		with patch.dict(frappe.conf, {"mail_login": "x@example.com"}), patch("frappe.sendmail") as sendmail:
+			request = self.book()
+		frappe.set_user("Administrator")
+		learner, evaluator = (
+			frappe.db.get_value("User", user, "email") for user in (self.learner, self.evaluator)
+		)
+		mail = sendmail.call_args.kwargs
+		self.assertEqual((mail["recipients"], mail.get("cc"), mail["bcc"]), (learner, None, evaluator))
+
+		reminder = frappe.get_doc("Notification", "Certificate Request Reminder")
+		request = frappe.get_doc("LMS Certificate Request", request)
+		context = get_context(request)
+		reminder.load_standard_properties(context)
+		recipients, cc, bcc = reminder.get_list_of_recipients(request, context)
+		self.assertEqual((cc, bcc), ([], [evaluator]))
+		self.assertNotIn(evaluator, recipients)
+
+	def test_a_learner_books_twenty_times_an_hour_at_most(self):
+		key = frappe.cache.make_key(f"rl:lms.lms.evaluations.requests.request_evaluation:{self.learner}:3600")
+		frappe.cache.incrby(key, 20)
+		self.addCleanup(frappe.cache.delete, key)
+		frappe.set_user(self.learner)
+		with patch("frappe.request", object()), self.assertRaises(frappe.RateLimitExceededError):
+			self.book()
+
 	def test_deleting_a_booking_drops_its_event(self):
 		frappe.set_user(self.learner)
 		request = self.book()
@@ -365,9 +413,9 @@ class TestEvaluationScope(BaseTestUtils):
 		cls.grader = cls._user("Grader", "LMS Evaluator")
 		cls.other_grader = cls._user("Other Grader", "LMS Evaluator")
 		cls.member = cls._user("Member")
-		instructor = cls._user("Instructor", "LMS Instructor")
-		cls.course = cls._course_with_lessons(instructor).name
-		cls.other_course = cls._course_with_lessons(instructor).name
+		cls.instructor = cls._user("Instructor", "LMS Instructor")
+		cls.course = cls._course_with_lessons(cls.instructor).name
+		cls.other_course = cls._course_with_lessons(cls.instructor).name
 		cls._set_evaluator(cls.course, cls.grader)
 		cls._set_evaluator(cls.other_course, cls.other_grader)
 
@@ -431,6 +479,14 @@ class TestEvaluationScope(BaseTestUtils):
 		frappe.set_user(self.grader)
 		with self.assertRaisesRegex(frappe.ValidationError, "cancelled"):
 			grade_evaluation(cancelled, "Pass", rating=4)
+
+	def test_a_grade_reaches_only_those_who_may_read_the_evaluation(self):
+		request = self.request()
+		frappe.set_user(self.grader)
+		grade_evaluation(request, "Fail", rating=2, summary="Not yet")
+		self.assertEqual(get_evaluation_outcome(request)["evaluation"].summary, "Not yet")
+		frappe.set_user(self.instructor)
+		self.assertIsNone(get_evaluation_outcome(request)["evaluation"])
 
 	def test_a_learner_picks_neither_the_evaluator_nor_the_status_of_a_request(self):
 		self._create_enrollment(self.member, self.course)

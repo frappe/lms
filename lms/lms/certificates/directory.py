@@ -9,6 +9,7 @@ from frappe.utils import cint, cstr
 from pypika.queries import QueryBuilder
 
 from lms.lms.learner_methods import allow_learners
+from lms.lms.roles import Member
 
 MAX_PARTICIPANTS_PAGE = 100
 MAX_START = 10000
@@ -36,7 +37,7 @@ class CertificationCategory(TypedDict):
 def get_certified_participants(
 	filters: dict | None = None, start: int = 0, limit_page_length: int = 40
 ) -> list[CertifiedParticipant]:
-	"""Holders of published certificates, latest first, at most 100 a page. Any signed-in user may call."""
+	"""Holders of published certificates, latest first, at most 100 a page. For anyone with an LMS role."""
 	page_length = min(max(cint(limit_page_length), 1), MAX_PARTICIPANTS_PAGE)
 	Certificate = frappe.qb.DocType("LMS Certificate")
 	User = frappe.qb.DocType("User")
@@ -80,7 +81,7 @@ def get_certified_participants(
 @frappe.whitelist(methods=["POST"])
 @frappe.read_only()
 def get_count_of_certified_members(filters: dict | None = None) -> int:
-	"""How many people hold a published certificate matching `filters`."""
+	"""How many people hold a published certificate matching `filters`. For anyone with an LMS role."""
 	Certificate = frappe.qb.DocType("LMS Certificate")
 	query = get_certification_query(filters).select(fn.Count(Certificate.member).distinct())
 	return query.run()[0][0]
@@ -90,6 +91,8 @@ def get_certification_query(filters: dict | None = None) -> QueryBuilder:
 	"""Published certificates of enabled users matching `filters`, by the titles of published courses
 	and batches only. A holder stays listed once the course is unpublished: the certificate is
 	theirs and the page shows no title, but `category` no longer finds it."""
+	if not Member().has_lms_role:
+		frappe.throw(_("You do not have permission to access certificates."), frappe.PermissionError)
 	Certificate = frappe.qb.DocType("LMS Certificate")
 	User = frappe.qb.DocType("User")
 	Course = frappe.qb.DocType("LMS Course")

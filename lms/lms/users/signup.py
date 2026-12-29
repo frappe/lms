@@ -60,7 +60,12 @@ def sign_up(email: str, full_name: str, verify_terms: bool, user_category: str) 
 			title=_("Temporarily Disabled"),
 		)
 
+	# These too: only a new account would be refused for them.
+	first_name = validate_signup_form(full_name, user_category)
+
 	reply = signed_up_reply()
+	# As Frappe stores it, or an address typed with a space would miss its account here.
+	email = email.strip().lower()
 	if frappe.db.get("User", {"email": email}):
 		return reply
 
@@ -73,7 +78,7 @@ def sign_up(email: str, full_name: str, verify_terms: bool, user_category: str) 
 				{
 					"doctype": "User",
 					"email": email,
-					"first_name": escape_html(full_name),
+					"first_name": first_name,
 					"verify_terms": verify_terms,
 					"user_category": user_category,
 					"country": "",
@@ -99,6 +104,21 @@ def sign_up(email: str, full_name: str, verify_terms: bool, user_category: str) 
 
 	set_country_from_ip(None, user.name)
 	return reply
+
+
+# The username is made from the name, and may get a number behind it in its 140 characters.
+MAX_NAME_LENGTH = 130
+
+
+def validate_signup_form(full_name: str, user_category: str) -> str:
+	"""Returns the name to store."""
+	first_name = escape_html(full_name.strip())
+	if not first_name or len(first_name) > MAX_NAME_LENGTH:
+		frappe.throw(_("Enter your name, in up to {0} characters.").format(MAX_NAME_LENGTH))
+	categories = (frappe.get_meta("User").get_options("user_category") or "").split("\n")
+	if user_category and user_category not in categories:
+		frappe.throw(_("Choose one of the listed categories."))
+	return first_name
 
 
 def signed_up_reply() -> tuple[int, str]:

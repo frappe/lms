@@ -80,6 +80,7 @@ permission_query_conditions = {
 	"Notification Log": "lms.lms.learner_access.get_hidden_query_conditions",
 	"Tag": "lms.lms.learner_access.get_hidden_query_conditions",
 	"Event": "lms.lms.learner_access.get_hidden_query_conditions",
+	"File": "lms.lms.access.files.get_file_query_conditions",
 	"Discussion Topic": "lms.lms.discussions.access.get_topic_query_conditions",
 	"Discussion Reply": "lms.lms.discussions.access.get_reply_query_conditions",
 	"LMS Course": "lms.lms.doctype.lms_course.lms_course.get_permission_query_conditions",
@@ -113,6 +114,7 @@ has_permission = {
 	"Notification Log": "lms.lms.learner_access.has_hidden_permission",
 	"Tag": "lms.lms.learner_access.has_hidden_permission",
 	"Event": "lms.lms.learner_access.has_hidden_permission",
+	"Flow Session": "lms.lms.ai.setup.flow_session_has_permission",
 	"Discussion Topic": "lms.lms.discussions.access.has_permission",
 	"Discussion Reply": "lms.lms.discussions.access.has_permission",
 	"LMS Course": "lms.lms.doctype.lms_course.lms_course.has_permission",
@@ -152,6 +154,8 @@ override_doctype_class = {
 	"Discussion Topic": "lms.lms.discussions.threads.LMSDiscussionTopic",
 	"Discussion Reply": "lms.lms.discussions.threads.LMSDiscussionReply",
 }
+
+extend_doctype_class = {"File": ["lms.lms.access.files.RestrictedFile"]}
 
 # Document Events
 # ---------------
@@ -208,7 +212,12 @@ doc_events = {
 		]
 	},
 	"ToDo": {"validate": "lms.lms.learner_access.refuse_learner_assignment"},
-	"DocShare": {"validate": "lms.lms.learner_access.refuse_learner_share"},
+	"DocShare": {
+		"validate": [
+			"lms.lms.learner_access.refuse_learner_share",
+			"lms.lms.access.sharing.refuse_share_past_people",
+		]
+	},
 	"Comment": {"validate": "lms.lms.learner_access.refuse_learner_mention"},
 	"User": {
 		"validate": ["lms.lms.users.signup.set_username", "lms.lms.files.publish_profile_images"],
@@ -222,7 +231,11 @@ doc_events = {
 		"on_trash": "lms.lms.doctype.evaluator_schedule.evaluator_schedule.delete_evaluator_schedule",
 	},
 	# Product events for Pulse: one per step a site takes (see lms.lms.telemetry).
-	"LMS Course": {"validate": CHILD_ROW_MOVE_GATE, "on_update": "lms.lms.telemetry.course_saved"},
+	"LMS Course": {
+		"validate": CHILD_ROW_MOVE_GATE,
+		"before_rename": "lms.lms.utils.refuse_shared_name",
+		"on_update": "lms.lms.telemetry.course_saved",
+	},
 	"Course Chapter": {"validate": CHILD_ROW_MOVE_GATE, "after_insert": "lms.lms.telemetry.chapter_created"},
 	# A course built with AI from another course reads each lesson edit, so Lumi never teaches a stale copy.
 	"Course Lesson": {
@@ -231,7 +244,11 @@ doc_events = {
 		"on_trash": "lms.lms.ai.course_material.lesson_changed",
 	},
 	"Google Calendar": {"validate": "lms.lms.evaluations.google_calendar.refuse_calendar_for_staff"},
-	"LMS Batch": {"validate": CHILD_ROW_MOVE_GATE, "on_update": "lms.lms.telemetry.batch_saved"},
+	"LMS Batch": {
+		"validate": CHILD_ROW_MOVE_GATE,
+		"before_rename": "lms.lms.utils.refuse_shared_name",
+		"on_update": "lms.lms.telemetry.batch_saved",
+	},
 	"LMS Live Class": {"after_insert": "lms.lms.telemetry.live_class_created"},
 	# An AI course's score and pass date follow the learner's progress and quiz results.
 	"LMS Enrollment": {

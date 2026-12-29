@@ -12,6 +12,7 @@ from frappe.utils.data import escape_html
 from lms.job.doctype.job_opportunity.job_opportunity import can_see_job
 from lms.lms.access.batch import can_edit_batch
 from lms.lms.access.course import can_access_course, can_edit_course
+from lms.lms.batches.details import can_view_batch
 from lms.lms.learner_access import can_read
 from lms.lms.roles import STAFF_ROLES, Member
 from lms.lms.utils import get_lms_route, guest_access_allowed
@@ -170,7 +171,7 @@ def course_meta(app_path: str) -> dict[str, Any] | frappe._dict:
 
 
 def batch_meta(batch_name: str, route: str) -> dict[str, Any] | frappe._dict:
-	if not frappe.db.exists("LMS Batch", batch_name) or not can_read("LMS Batch", batch_name):
+	if not can_view_batch(batch_name):
 		return frappe._dict()
 	batch = frappe.db.get_value(
 		"LMS Batch",
@@ -241,20 +242,6 @@ def user_meta(app_path: str) -> dict[str, Any] | frappe._dict:
 	}
 
 
-def badge_meta(app_path: str) -> dict[str, Any] | frappe._dict:
-	_page, badge_name, email = app_path.split("/")[:3]
-	badge = frappe.db.get_value("LMS Badge", badge_name, ["title", "image", "description"], as_dict=True)
-	if not badge:
-		return frappe._dict()
-	return {
-		"title": badge.title,
-		"image": badge.image,
-		"description": badge.description,
-		"keywords": f"{badge.title}, {badge.description}",
-		"link": get_lms_route(f"badges/{badge_name}/{email}"),
-	}
-
-
 def assessment_meta(doctype: str, name: str, route: str) -> dict[str, Any] | frappe._dict:
 	if not frappe.db.exists(doctype, name) or not can_read(doctype, name):
 		return frappe._dict()
@@ -305,7 +292,6 @@ DOCUMENT_PAGES = (
 	(r"^batches/.*$", batch_page_meta),
 	(r"^job-openings/.*$", job_opening_meta),
 	(r"^user/.*$", user_meta),
-	(r"^badges/.*/.*$", badge_meta),
 	(r"^quizzes/[^/]+$", quiz_meta),
 	(r"^assignments/edit/[^/]+$", assignment_meta),
 )

@@ -9,7 +9,7 @@
 		:breadcrumbs="breadcrumbs"
 		:title="__('All Programs')"
 		:rows="rows"
-		:total-count="count.data ?? 0"
+		:total-count="total"
 		:loading="loading"
 		:error="programs.error.value"
 		@retry="programs.mutate()"
@@ -72,7 +72,7 @@
 		<template #card="{ row }">
 			<button
 				type="button"
-				@click="openForm(row.name)"
+				@click="openProgram(row)"
 				class="block w-full cursor-pointer space-y-2 rounded-5 border p-3 text-start hover:border-outline-gray-3"
 			>
 				<div class="text-lg-semibold text-ink-gray-9">
@@ -109,10 +109,10 @@
 </template>
 <script setup>
 import { Button, FormControl, TabButtons, usePageMeta } from 'frappe-ui'
-import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useDebounceFn } from '@vueuse/core'
-import { useCount, useFrappeGetDocList } from '@/data'
+import { useFrappeGetCall } from '@/data'
 
 import { sessionStore } from '@/stores/session'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
@@ -145,29 +145,19 @@ const pageLength = ref(24)
 const page = ref(1)
 watch(pageLength, () => (page.value = 1))
 
-const programs = useFrappeGetDocList(
-	() => (canList.value ? 'LMS Program' : null),
-	() => ({
-		fields: [
-			'name',
-			'title',
-			'member_count',
-			'course_count',
-			'published',
-			'enforce_course_order',
-		],
-		filters: { ...filters.value },
-		orderBy: { field: 'creation', order: 'desc' },
-		limit: pageLength.value * page.value,
-	}),
+const programs = useFrappeGetCall(
+	() =>
+		canList.value
+			? 'lms.lms.doctype.lms_program.lms_program.get_program_list'
+			: null,
+	() => ({ ...filters.value, limit: pageLength.value * page.value }),
 	undefined,
 	{ persist: true }
 )
 const { isValidating: loading } = programs
-const rows = computed(() => programs.data.value ?? [])
-const hasNextPage = computed(
-	() => rows.value.length === pageLength.value * page.value
-)
+const rows = computed(() => programs.data.value?.message.programs ?? [])
+const total = computed(() => programs.data.value?.message.total ?? 0)
+const hasNextPage = computed(() => rows.value.length < total.value)
 
 const setFiltersFromQuery = () => {
 	let queries = new URLSearchParams(location.search)
@@ -186,23 +176,15 @@ const updatePrograms = () => {
 	updateFilters()
 }
 
-// A save leaves the filters as they were, so neither refetches by itself.
+// A save leaves the filters as they were, so the list does not refetch by itself.
 const onSaved = () => {
 	updatePrograms()
 	programs.mutate()
-	count.mutate()
 }
 
 // @input fires on every keystroke, so an undebounced search costs one list
-// fetch and one count fetch per character typed.
+// fetch per character typed.
 const debouncedUpdatePrograms = useDebounceFn(updatePrograms, 300)
-
-// Refetches whenever updatePrograms changes the filters; a newer fetch aborts the older.
-const count = reactive(
-	useCount(() => (canList.value ? 'LMS Program' : null), filters, {
-		onError: (error) => console.error(error),
-	})
-)
 
 const updateFilters = () => {
 	updateTitleFilter()
@@ -212,7 +194,7 @@ const updateFilters = () => {
 
 const updateTitleFilter = () => {
 	if (title.value) {
-		filters.value['title'] = ['like', `%${title.value}%`]
+		filters.value['title'] = title.value
 	} else {
 		delete filters.value['title']
 	}
@@ -302,6 +284,15 @@ const openForm = (programName) => {
 	openFormRoute(router, {
 		name: 'ProgramForm',
 		params: { programName: programName || 'new' },
+	})
+}
+
+// Only a program's authors open its form; anyone else gets the page a learner joins it from.
+const openProgram = (program) => {
+	if (program.can_edit) return openForm(program.name)
+	openFormRoute(router, {
+		name: 'ProgramEnrollment',
+		params: { programName: program.name },
 	})
 }
 
