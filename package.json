@@ -27,8 +27,5 @@
 		"@playwright/test": "^1.56.0",
 		"@semantic-release/exec": "^7.1.0",
 		"@semantic-release/git": "^10.0.1"
-	},
-	"dependencies": {
-		"pre-commit": "^1.2.2"
 	}
 }
