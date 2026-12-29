@@ -97,6 +97,31 @@ describe('dialog layering', () => {
 		expect(layerOf(opened)).toBeGreaterThan(layerOf(stranded))
 	})
 
+	// reka sets a menu's z-index once. Wiping it let the floating "Continue your
+	// course" panel cover an open dropdown.
+	it('leaves a menu its own z-index, with and without a dialog', async () => {
+		const menu = document.createElement('div')
+		menu.setAttribute('data-reka-popper-content-wrapper', '')
+		menu.style.zIndex = '100'
+		document.body.appendChild(menu)
+		await settle()
+		expect(menu.style.zIndex).toBe('100')
+
+		menu.remove()
+		const { overlay, panel } = openDialog()
+		await settle()
+		document.body.appendChild(menu)
+		await settle()
+		expect(Number(getComputedStyle(menu).zIndex)).toBeGreaterThan(
+			layerOf(overlay)
+		)
+
+		overlay.remove()
+		panel.remove()
+		await settle()
+		expect(getComputedStyle(menu).zIndex).toBe('100')
+	})
+
 	// A dropdown/nav menu whose selection already fired (e.g. "Create > New
 	// Course") can still be a body child for a beat after the dialog it is
 	// unrelated to opens — its own leave transition hasn't removed the node
