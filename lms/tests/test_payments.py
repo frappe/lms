@@ -127,6 +127,7 @@ class TestCheckout(PaymentTestCase):
 		payment = self.buy()
 		self.assertEqual(len(self.controller.payment_urls), 1)
 		self.assertIsNone(self.controller.payment_urls[0].get("order_id"))
+		self.assertEqual(self.controller.payment_urls[0]["payment_capture"], 1)
 		self.assertEqual(
 			frappe.db.get_value("LMS Payment", payment.name, "payment_for_document"), self.course
 		)
@@ -418,6 +419,20 @@ class TestPaymentCallback(PaymentTestCase):
 				self.assertEqual(self.paid(payment), 0)
 		self.assertFalse(self.enrolled())
 
+	def test_a_request_that_names_a_razorpay_payment_is_only_checked_with_razorpay(self):
+		frappe.set_user(self.buyer)
+		payment = self.payment()
+		request = record_gateway_request(payment, gateway="Razorpay")
+		data = {**frappe.parse_json(request.data), "payment_gateway": "Stripe", "razorpay_payment_id": None}
+		request.db_set("data", frappe.as_json(data))
+		self.callback(payment, payment_gateway="Stripe", razorpay_payment_id=None)
+		for user in (self.buyer, "Guest"):
+			frappe.set_user(user)
+			update_payment_record("LMS Course", self.course)
+		frappe.set_user("Administrator")
+		self.assertEqual(self.paid(payment), 0)
+		self.assertFalse(self.enrolled())
+
 	def test_without_a_gateway_lookup_only_the_payments_own_member_completes_it(self):
 		payment = self.payment(member=self.other)
 		frappe.set_user(self.buyer)
@@ -558,7 +573,9 @@ class TestCoupons(PaymentTestCase):
 		checkout("course", second, **order)
 
 	def test_a_free_order_does_not_take_the_use_an_open_order_holds(self):
-		cheap = self._course_with_lessons(self.instructor, paid_course=1, course_price=100, currency="INR").name
+		cheap = self._course_with_lessons(
+			self.instructor, paid_course=1, course_price=100, currency="INR"
+		).name
 		items = [{"reference_doctype": "LMS Course", "reference_name": name} for name in (self.course, cheap)]
 		coupon = self.coupon(
 			usage_limit=1,

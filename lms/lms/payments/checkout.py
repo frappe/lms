@@ -260,6 +260,8 @@ class Checkout:
 			redirect_to=self.redirect_url,
 			payment=payment.name,
 			receipt=payment.name,
+			# Razorpay captures the order's amount itself, as soon as it is authorized.
+			payment_capture=1,
 		)
 
 	def record_payment(

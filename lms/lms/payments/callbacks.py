@@ -144,7 +144,8 @@ def verify_gateway_request(data: dict, payment: dict) -> bool:
 
 
 def get_completed_request(payment: dict) -> dict | None:
-	"""The newest Completed Integration Request the member raised for this payment."""
+	"""The newest Completed Integration Request the member raised for this payment. One that names
+	a Razorpay payment does not count here: verify_razorpay_payment asks Razorpay about it."""
 	rows = frappe.get_all(
 		"Integration Request",
 		filters={
@@ -162,7 +163,9 @@ def get_completed_request(payment: dict) -> dict | None:
 			request = json.loads(raw or "{}")
 		except ValueError:
 			continue
-		if isinstance(request, dict) and request.get("payment") == payment.name:
+		if not isinstance(request, dict) or "razorpay_payment_id" in request:
+			continue
+		if request.get("payment") == payment.name:
 			return request
 	return None
 
