@@ -278,6 +278,7 @@
 			"insert_after": "reference_name",
 			"label": "LMS Batch Announcement",
 			"no_copy": 1,
+			"permlevel": 1,
 			"read_only": 1
 		}
 	]

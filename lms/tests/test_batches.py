@@ -406,6 +406,19 @@ class TestBatchReads(BatchTestCase):
 		)
 		self.assertIn(frappe.db.get_value("User", self.student, "email"), make.call_args.kwargs["bcc"])
 
+	def test_only_the_server_marks_a_mail_as_an_announcement(self):
+		frappe.set_user(self._user("Mail Sender", "Inbox User"))
+		mail = frappe.get_doc(
+			doctype="Communication",
+			subject="Hi",
+			content="Body",
+			reference_doctype="LMS Batch",
+			reference_name=self.draft,
+			user=self.instructor,
+			lms_batch_announcement=1,
+		).insert()
+		self.assertFalse(frappe.db.get_value("Communication", mail.name, "lms_batch_announcement"))
+
 	def test_an_evaluator_reads_no_batch_feedback(self):
 		"""D1-11."""
 		frappe.set_user(self.evaluator)
