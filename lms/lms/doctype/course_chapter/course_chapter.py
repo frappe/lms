@@ -132,11 +132,8 @@ def get_scorm_playback(chapter: str) -> dict:
 	row = frappe.db.get_value(
 		"Course Chapter", chapter, ["name", "course", "title", "course_title", "scorm"], as_dict=True
 	)
-	# Answered before the permission check so a name that resolves to nothing does not
-	# reach frappe.get_doc.
-	if not row:
-		frappe.throw(_("Chapter {0} not found").format(chapter), frappe.DoesNotExistError)
-	if not can_read("Course Chapter", row.name):
+	# A missing chapter answers as a hidden one, so names cannot be probed.
+	if not row or not can_read("Course Chapter", row.name):
 		raise frappe.PermissionError
 
 	lesson = get_scorm_lesson(row.name)

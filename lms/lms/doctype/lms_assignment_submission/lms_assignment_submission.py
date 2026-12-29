@@ -311,6 +311,9 @@ def save_own_submission(
 ) -> str:
 	"""File or edit the caller's answer to `assignment`. validate checks access, the
 	schedule and the attachment; grading fields stay with reviewers."""
+	# As validate refuses a hidden one; the Link check would name a missing one.
+	if not frappe.db.exists("LMS Assignment", assignment):
+		frappe.throw(_("You do not have access to this assignment."), frappe.PermissionError)
 	name = frappe.db.get_value(
 		"LMS Assignment Submission", {"assignment": assignment, "member": frappe.session.user}
 	)

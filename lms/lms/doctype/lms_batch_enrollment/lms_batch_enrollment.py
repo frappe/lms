@@ -221,7 +221,9 @@ class LMSBatchEnrollment(Document):
 @frappe.whitelist(methods=["POST"])
 def enroll_in_batch(batch: str) -> None:
 	"""Enroll the caller in `batch`, and so in its courses. Enrolling twice is a no-op."""
-	if not frappe.db.exists("LMS Batch", batch):
+	# Hidden and missing read the same, so the answer does not tell which names exist.
+	published = frappe.db.get_value("LMS Batch", batch, "published")
+	if published is None or not (published or is_batch_staff(batch)):
 		frappe.throw(_("The specified batch does not exist."))
 	enrollment = frappe.new_doc("LMS Batch Enrollment", batch=batch, member=frappe.session.user)
 	# nosemgrep: lms-unjustified-ignore-permissions - learners hold no DocPerm here; validate checks publishing, the window, seats and payment

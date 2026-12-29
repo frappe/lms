@@ -67,13 +67,15 @@ def create_certificate(course: str) -> ClaimedCertificate:
 
 def validate_claim(course: str, member: str) -> None:
 	"""An evaluated course's certificate comes from its evaluator; a paid one, once bought."""
-	settings = frappe.db.get_value("LMS Course", course, ["evaluation", "paid_certificate"], as_dict=True)
-	if settings and settings.evaluation:
-		frappe.throw(_("An evaluator issues this certificate after your evaluation."))
 	purchased = frappe.db.get_value(
 		"LMS Enrollment", {"course": course, "member": member}, "purchased_certificate"
 	)
-	if settings and settings.paid_certificate and not cint(purchased):
+	if purchased is None:
+		frappe.throw(_("You are not enrolled in this course."), frappe.PermissionError)
+	settings = frappe.db.get_value("LMS Course", course, ["evaluation", "paid_certificate"], as_dict=True)
+	if settings.evaluation:
+		frappe.throw(_("An evaluator issues this certificate after your evaluation."))
+	if settings.paid_certificate and not cint(purchased):
 		frappe.throw(_("Buy the certificate before you get it."))
 
 
@@ -167,10 +169,9 @@ def get_certification_details(course: str) -> dict:
 
 	# Same gate as get_course_details: an unenrolled, non-staff caller can only
 	# see a published course, or they can enumerate titles that were never
-	# meant to be visible. A course that doesn't exist isn't gated here.
+	# meant to be visible. A missing course answers the same.
 	is_course_published = frappe.db.get_value("LMS Course", course, "published")
-	course_exists = is_course_published is not None
-	if course_exists and not is_course_published and not can_edit_course(course) and not membership:
+	if not is_course_published and not can_edit_course(course) and not membership:
 		frappe.throw(_("You do not have permission to view this course."), frappe.PermissionError)
 
 	details = (

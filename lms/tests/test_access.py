@@ -23,13 +23,26 @@ from lms.lms.access.batch import can_edit_batch, is_batch_staff, taught_by
 from lms.lms.access.course import can_edit_course, courses_authored_by_each
 from lms.lms.access.site import get_site_conditions
 from lms.lms.access.submission import can_review_submission
+from lms.lms.ai.course_learning import lesson_state
+from lms.lms.bulk_enrollment.batch import add_students_to_batch
+from lms.lms.bulk_enrollment.course import enroll_students_in_course
+from lms.lms.bulk_enrollment.preview import get_bulk_enrollment_preview, search_users_to_enroll
 from lms.lms.catalog.batches import get_batches
 from lms.lms.catalog.courses import get_courses
+from lms.lms.certificates.issuing import create_certificate, get_certification_details
 from lms.lms.course_to_continue import last_edited_draft
 from lms.lms.dashboard.results import get_quiz_attempts, quiz_results
 from lms.lms.discussions.threads import can_join_room
+from lms.lms.doctype.course_chapter.course_chapter import get_scorm_playback
 from lms.lms.doctype.course_lesson.course_lesson import (
 	get_permission_query_conditions as lesson_query_conditions,
+)
+from lms.lms.doctype.lms_assignment_submission.lms_assignment_submission import save_own_submission
+from lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment import enroll_in_batch
+from lms.lms.doctype.lms_course_review.lms_course_review import save_review
+from lms.lms.doctype.lms_program.lms_program import enroll_in_program
+from lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission import (
+	get_exercise,
 )
 from lms.lms.doctype.lms_quiz_submission.lms_quiz_submission import delete_attempts, get_filing_course
 from lms.lms.home.admin import admin_home
@@ -41,7 +54,7 @@ from lms.lms.learner_access import (
 	get_recipient_avatars,
 	get_user_info_for_viewers,
 )
-from lms.lms.lessons.editing import add_lesson
+from lms.lms.lessons.editing import add_lesson, create_lesson, delete_chapter
 from lms.lms.page_meta import batch_meta
 from lms.lms.people import EDITOR, GRADER, get_active_graders
 from lms.lms.roles import LMS_ROLES, Member, Role, moderators_among
@@ -763,6 +776,41 @@ class TestStaffScope(BaseTestUtils):
 		# LMS limits no list of someone who works in another app.
 		frappe.set_user(self._user("Room Colleague", "Website Manager"))
 		self.assertTrue(can_join_room("Event", ""))
+
+	def test_a_refusal_does_not_tell_a_hidden_record_from_a_missing_one(self):
+		batch = self._create_batch(self.course.name, self.author, "Hidden Batch", evaluator=None).name
+		frappe.db.set_value("LMS Batch", batch, {"published": 0, "paid_batch": 1})
+		program = frappe.get_doc(doctype="LMS Program", title=f"Hidden {batch}", published=0).insert().name
+		assignment = self._create_assignment(f"Hidden {batch}").name
+		exercise = self._create_programming_exercise(f"Hidden {batch}").name
+		outsider = self._user("Outsider")
+		calls = (
+			(self.course.name, lambda name: change_owner("LMS Course", name, self.other)),
+			(self.course.name, lambda name: enroll_students_in_course(name, ["x"])),
+			(self.course.name, lambda name: search_users_to_enroll("LMS Course", name)),
+			(self.course.name, lambda name: get_bulk_enrollment_preview("LMS Course", name, ["x"])),
+			(self.course.name, lambda name: save_review(name, 0)),
+			(self.course.name, create_certificate),
+			(self.course.name, get_certification_details),
+			(batch, lambda name: add_students_to_batch(name, ["x"])),
+			(batch, enroll_in_batch),
+			(program, enroll_in_program),
+			(self.course.chapter, delete_chapter),
+			(self.course.chapter, create_lesson),
+			(self.course.chapter, get_scorm_playback),
+			(self.course.lesson, lesson_state),
+			(assignment, lambda name: save_own_submission(name, "x")),
+			(exercise, get_exercise),
+		)
+		frappe.set_user(outsider)
+		for index, (hidden, call) in enumerate(calls):
+			with self.subTest(call=index):
+				self.assertEqual(self.refusal(call, hidden), self.refusal(call, "missing-record"))
+
+	def refusal(self, call, name):
+		with self.assertRaises(Exception) as caught:
+			call(name)
+		return type(caught.exception), str(caught.exception).replace(name, "<name>")
 
 	def test_a_shared_quiz_shows_each_course_only_its_own_attempts(self):
 		quiz = self._create_quiz(self._create_quiz_questions(), "Scope Quiz").name

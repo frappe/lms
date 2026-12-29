@@ -3,11 +3,11 @@
 import frappe
 from frappe import _
 
-from lms.lms.bulk_enrollment.enroll import can_enroll_others, enroll_each, get_paid_kind, require_user
+from lms.lms.bulk_enrollment.enroll import enroll_each, get_paid_kind, require_enroll_target, require_user
 from lms.lms.bulk_enrollment.parsing import parse_members, parse_payment_args
 from lms.lms.bulk_enrollment.payments import resolve_payment
 
-# Level-1 fields on LMS Enrollment that a course author sets here: can_enroll_others above authorised them for this course, which no DocPerm role can say.
+# Level-1 fields on LMS Enrollment that a course author sets here: require_enroll_target authorises them for this course, which no DocPerm role can say.
 ENROLLMENT_PURCHASE_FIELDS = ("purchased_certificate", "payment")
 
 
@@ -24,10 +24,7 @@ def enroll_students_in_course(
 	reported in `errors`, except emails from a non-Moderator, which all go to `emails`. With
 	`purchased_certificate`, members already enrolled are upgraded to the certificate instead.
 	`member_payment_details` overrides payment values and address for named members."""
-	if not isinstance(course, str) or not frappe.db.exists("LMS Course", course):
-		frappe.throw(_("Invalid course."))
-	if not can_enroll_others("LMS Course", course):
-		frappe.throw(_("You cannot enroll students in this course."), frappe.PermissionError)
+	require_enroll_target("LMS Course", course)
 	if not isinstance(purchased_certificate, bool | int) or purchased_certificate not in (0, 1):
 		frappe.throw(_("Purchased certificate must be true or false."))
 	if not isinstance(members, list | str):

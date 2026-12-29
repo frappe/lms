@@ -143,7 +143,10 @@ def require_user(member: str) -> frappe._dict:
 
 
 def require_enroll_target(doctype: str, docname: str) -> None:
-	if doctype not in ENROLL_TARGETS or not frappe.db.exists(doctype, docname):
+	if doctype not in ENROLL_TARGETS or not isinstance(docname, str):
 		frappe.throw(_("Invalid course or batch."))
+	# First, so a refusal does not tell a hidden course or batch from a missing one.
 	if not can_enroll_others(doctype, docname):
 		frappe.throw(_("You cannot enroll students in this {0}.").format(_(doctype)), frappe.PermissionError)
+	if not frappe.db.exists(doctype, docname):
+		frappe.throw(_("Invalid course or batch."))

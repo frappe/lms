@@ -22,10 +22,13 @@ from lms.lms.roles import LMS_ROLES, MODERATOR_ROLES, STAFF_ROLES, Member
 @frappe.whitelist(methods=["POST"])
 def change_owner(doctype: str, name: str, owner: str) -> str:
 	"""Hands a course or batch to another LMS Instructor."""
-	if doctype not in ROLES_BY_DOCTYPE or not frappe.db.exists(doctype, name):
+	if doctype not in ROLES_BY_DOCTYPE:
 		frappe.throw(_("Not found."), frappe.DoesNotExistError)
+	# First, so a refusal does not tell a hidden record from a missing one.
 	if not owns(doctype, name):
 		frappe.throw(_("Only the owner or a Moderator can change the owner."), frappe.PermissionError)
+	if not frappe.db.exists(doctype, name):
+		frappe.throw(_("Not found."), frappe.DoesNotExistError)
 	if not frappe.db.exists("User", {"name": owner, "enabled": 1}) or not can_own(doctype, owner):
 		frappe.throw(owner_message(doctype))
 	frappe.db.set_value(doctype, name, "owner", owner)

@@ -93,10 +93,11 @@ class ScoredCase(ExerciseCase):
 
 def get_readable_exercise(exercise: str) -> Document:
 	"""The learner path: enrolled staff open it here too, not only through REST."""
-	doc = frappe.get_doc("LMS Programming Exercise", exercise)
-	if not can_access_assessment(doc.doctype, doc.name):
+	doctype = "LMS Programming Exercise"
+	# A missing name answers as a forbidden one, so names cannot be probed.
+	if not frappe.db.exists(doctype, exercise) or not can_access_assessment(doctype, exercise):
 		raise frappe.PermissionError
-	return doc
+	return frappe.get_doc(doctype, exercise)
 
 
 def is_exercise_staff(exercise: str) -> bool:

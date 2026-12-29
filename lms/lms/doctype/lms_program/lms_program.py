@@ -399,4 +399,7 @@ def get_course_cards(program: str) -> list[dict]:
 @frappe.whitelist(methods=["POST"])
 def enroll_in_program(program: str) -> None:
 	"""Join a published program as the caller. Joining does not enroll in its courses."""
+	# Hidden and missing read the same, so the answer does not tell which names exist.
+	if not frappe.db.get_value("LMS Program", program, "published"):
+		frappe.throw(_("You cannot enroll in an unpublished program."))
 	frappe.get_doc("LMS Program", program).enroll_member(frappe.session.user)
