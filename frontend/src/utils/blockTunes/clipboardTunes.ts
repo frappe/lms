@@ -6,7 +6,7 @@ import type {
 	TunesMenuConfig,
 } from '@editorjs/editorjs'
 // EditorJS popover takes icons as HTML strings, so use lucide-static raw SVGs
-// (the lucide-vue-next components can't render here).
+// (the @lucide/vue components can't render here).
 import scissorsIcon from 'lucide-static/icons/scissors.svg?raw'
 import copyIcon from 'lucide-static/icons/copy.svg?raw'
 import clipboardIcon from 'lucide-static/icons/clipboard-paste.svg?raw'

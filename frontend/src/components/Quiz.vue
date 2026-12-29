@@ -1146,7 +1146,7 @@ import {
 	toast,
 } from 'frappe-ui'
 import type { FrappeResourceError } from 'frappe-ui'
-import { CalendarClock, CircleCheck, Lock, Timer } from 'lucide-vue-next'
+import { CalendarClock, CircleCheck, Lock, Timer } from '@lucide/vue'
 import { quizAnswerStorageKey } from '@/utils/quizStorage'
 import {
 	computed,

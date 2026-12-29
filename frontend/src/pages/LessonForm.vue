@@ -123,7 +123,7 @@ import {
 	nextTick,
 	onBeforeUnmount,
 } from 'vue'
-import { ChevronRight, NotebookPen } from 'lucide-vue-next'
+import { ChevronRight, NotebookPen } from '@lucide/vue'
 import { useDebounceFn, useEventListener } from '@vueuse/core'
 import { enablePlyr, sanitizeEditorJs } from '@/utils'
 import {

@@ -78,7 +78,7 @@ vi.mock('@/components/BlockEditor.vue', async () => {
 	}
 })
 
-vi.mock('lucide-vue-next', () => ({
+vi.mock('@lucide/vue', () => ({
 	ChevronRight: { render: () => null },
 	NotebookPen: { render: () => null },
 }))

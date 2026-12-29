@@ -35,7 +35,7 @@ vi.mock('@/components/Assignment.vue', () => ({
 }))
 vi.mock('@/utils/blockMount', () => ({ mountBlock }))
 vi.mock('../translation', () => ({ default: {} }))
-vi.mock('lucide-vue-next', () => ({ Pencil: {} }))
+vi.mock('@lucide/vue', () => ({ Pencil: {} }))
 
 const { Assignment } = await import('@/utils/assignment')
 

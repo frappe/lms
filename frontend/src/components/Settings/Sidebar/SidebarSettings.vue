@@ -162,7 +162,7 @@ import {
 import Draggable from 'vuedraggable'
 import SettingsLayout from '@/components/Layouts/settings/desktop/SettingsLayout.vue'
 import SidebarPageModal from '@/components/Settings/Sidebar/SidebarPageModal.vue'
-import * as icons from 'lucide-vue-next'
+import * as icons from '@/utils/lucideIcons'
 import {
 	builtInIcon,
 	LOCKED_VISIBLE,

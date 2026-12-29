@@ -111,7 +111,7 @@ import {
 	SetupPreviewLogin,
 	SetupPreviewSwap,
 } from '@framework/ui/components/SetupFlow/index'
-import * as icons from 'lucide-vue-next'
+import * as icons from '@/utils/lucideIcons'
 import { computed } from 'vue'
 import { safeUrl } from '@/utils/safeUrl'
 import LMSLogo from '@/components/Icons/LMSLogo.vue'

@@ -5,7 +5,7 @@ import { createApp, h } from 'vue'
 import type { App } from 'vue'
 import type { BlockAPI } from '@editorjs/editorjs'
 import translationPlugin from '../translation'
-import { CircleHelp } from 'lucide-vue-next'
+import { CircleHelp } from '@lucide/vue'
 import router from '@/router'
 import { mountBlock, mountPreview } from '@/utils/blockMount'
 
