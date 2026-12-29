@@ -53,7 +53,8 @@ def upload_file() -> Document | None:
 			"attached_to_field": form.fieldname,
 			"folder": form.folder or "Home",
 			"file_name": upload.filename,
-			"is_private": cint(form.is_private),
+			# A learner's file is private; lms.lms.files.validate_image publishes a profile picture.
+			"is_private": 1 if Member().is_learner_only else cint(form.is_private),
 			"content": content,
 		}
 	)

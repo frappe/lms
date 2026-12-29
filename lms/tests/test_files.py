@@ -19,6 +19,10 @@ from lms.lms.lessons.files import _resolve_lesson_references
 from lms.lms.quizzes.question_media import _resolve_question_references
 from lms.tests.test_helpers import BaseTestUtils
 
+PNG = base64.b64decode(
+	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+)
+
 # --- what must keep working ----------------------------------------------
 
 
@@ -171,7 +175,7 @@ class TestPrivateFileReattach(BaseTestUtils):
 		self._place_in_lesson(course, "LMS Assignment", self.assignment)
 		self._create_enrollment(self.student, course)
 
-	def _upload(self, owner, file_name):
+	def _upload(self, owner, file_name, content=None):
 		frappe.set_user(owner)
 		# nosemgrep: lms-unjustified-ignore-permissions - stands in for upload_file, which owns the row the same way
 		file = frappe.get_doc(
@@ -179,7 +183,7 @@ class TestPrivateFileReattach(BaseTestUtils):
 				"doctype": "File",
 				"file_name": file_name,
 				"is_private": 1,
-				"content": f"{owner} {file_name} {self.hash}".encode(),
+				"content": content or f"{owner} {file_name} {self.hash}".encode(),
 			}
 		).insert(ignore_permissions=True)
 		self.addCleanup(self._remove_from_disk, file.get_full_path())
@@ -258,12 +262,19 @@ class TestPrivateFileReattach(BaseTestUtils):
 		self.assertEqual(self._stored(secret).is_private, 1)
 
 	def test_a_private_course_image_is_moved_to_the_public_folder(self):
-		file = self._upload(self.student, f"own-{self.hash}.png")
+		# A learner's file becomes public only when its content is a picture too.
+		file = self._upload(self.student, f"own-{self.hash}.png", PNG)
 		frappe.set_user(self.student)
 		public_url = validate_image(file.file_url)
 		frappe.set_user("Administrator")
 		self.assertFalse(public_url.startswith("/private/"))
 		self.assertTrue(os.path.exists(frappe.get_doc("File", file.name).get_full_path()))
+
+	def test_a_file_with_only_the_name_of_an_image_stays_private(self):
+		file = self._upload(self.student, f"fake-{self.hash}.png")
+		frappe.set_user(self.student)
+		self.assertEqual(validate_image(file.file_url), file.file_url)
+		self.assertEqual(self._stored(file).is_private, 1)
 
 	def test_only_an_image_is_made_public(self):
 		file = self._upload(self.student, f"notes-{self.hash}.txt")

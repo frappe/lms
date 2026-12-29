@@ -8,6 +8,8 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import strip_html
 
+from lms.lms.roles import Member
+
 
 def validate_image(path: str) -> str:
 	"""Make the session user's own uploaded image public; leave any other file private."""
@@ -34,9 +36,22 @@ def validate_image(path: str) -> str:
 	# Saved, not set_value: the save is what moves the file to the public folder.
 	file = frappe.get_doc("File", own_file)
 	file.is_private = 0
+	# A learner's file stays private without this: see keep_learner_upload_private.
+	file.flags.shown_to_everyone = True
 	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own upload
 	file.save(ignore_permissions=True)
 	return file.file_url
+
+
+def publish_profile_images(doc: Document, method: str | None = None) -> None:
+	"""User validate: everyone sees the profile and cover image, so the user's own upload is made public."""
+	for fieldname in ("user_image", "cover_image"):
+		if not doc.get(fieldname) or not doc.has_value_changed(fieldname):
+			continue
+		doc.set(fieldname, validate_image(doc.get(fieldname)))
+		if doc.get(fieldname).startswith("/private/") and Member().is_learner_only:
+			# Saved as it is, only the learner would see it.
+			frappe.throw(_("Please use a PNG, JPEG, GIF or WebP image."))
 
 
 def get_attachable_files(file_urls: list[str], doc: Document, user: str) -> dict[str, "frappe._dict"]:
