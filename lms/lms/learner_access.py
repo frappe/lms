@@ -52,6 +52,9 @@ ACTIVE_FILE_TYPES = frozenset(
 	}
 )
 ACTIVE_FILE_STARTS = (b"<svg", b"<html", b"<!doctype", b"<?xml", b"<script")
+# A learner's public picture has one of these extensions and starts with one of these bytes.
+PICTURE_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp"})
+PICTURE_STARTS = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF87a", b"GIF89a")
 
 
 def has_hidden_permission(
@@ -147,6 +150,57 @@ def refuse_learner_active_content(doc: Document, method: str | None = None) -> N
 	start = (content.encode() if isinstance(content, str) else content)[:512].lstrip(b"\xef\xbb\xbf \t\r\n")
 	if start.lower().startswith(ACTIVE_FILE_STARTS):
 		frappe.throw(_("Learners cannot upload files that a browser runs."), frappe.PermissionError)
+
+
+def keep_learner_upload_private(doc: Document, method: str | None = None) -> None:
+	"""File before_validate: a learner's file is private, whatever the request asked for, so only
+	the learner and the people who can read the document it is attached to can open it.
+	Only lms.lms.files.validate_image makes one public: a picture saved in a field that everyone
+	sees, such as a profile image.
+
+	lms.lms.uploads.upload_file stores a learner's file as private from the start. This covers
+	the other ways to a File: Frappe's upload_file, another app's, and a later change of the row."""
+	if doc.is_folder or cint(doc.is_private) or doc.is_remote_file or not Member().is_learner_only:
+		return
+	if doc.flags.shown_to_everyone and is_picture(doc):
+		return
+	if not doc.is_new():
+		if doc.has_value_changed("is_private"):
+			doc.is_private = 1
+		return
+	if not is_only_row_of_uploaded_file(doc):
+		return
+	# Frappe stored the bytes as public in before_insert, before any hook of an app runs.
+	doc.is_private = 1
+	if doc.get("blob"):
+		doc.flip_blob_privacy()
+	else:
+		doc.handle_is_private_changed()
+
+
+def is_only_row_of_uploaded_file(doc: Document) -> bool:
+	"""Whether this request uploaded the file and no other row has it. A row that only names a
+	stored file publishes nothing new, and moving a file that other rows use breaks them."""
+	request = getattr(frappe.local, "request", None)
+	if not doc.file_url or not (request and request.files):
+		return False
+	return not frappe.db.exists("File", {"file_url": doc.file_url, "name": ("!=", doc.name)})
+
+
+def is_picture(doc: Document) -> bool:
+	"""Whether the file is served as a PNG, JPEG, GIF or WebP and starts as one of them."""
+	# The URL is the name the file is served under; a row's owner can change `file_name`.
+	for name in (doc.file_url, doc.file_name):
+		if name and os.path.splitext(name.split("?")[0])[1].lower() not in PICTURE_EXTENSIONS:
+			return False
+	if not doc.file_url:
+		return False
+	# The stored row, not `doc`: its URL and privacy no longer agree while it is being published.
+	content = doc.get("content") or frappe.get_doc("File", doc.name).get_content() or b""
+	start = (content.encode() if isinstance(content, str) else content)[:12]
+	if start.startswith(b"RIFF"):
+		return start[8:12] == b"WEBP"
+	return start.startswith(PICTURE_STARTS)
 
 
 # v16: v17 refuses learners frappe.share.add.

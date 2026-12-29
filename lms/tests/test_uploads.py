@@ -1,8 +1,10 @@
+import base64
 import io
 import zipfile
 from unittest.mock import patch
 
 import frappe
+from frappe.client import set_value
 from frappe.core.doctype.file.exceptions import MaxFileSizeReachedError
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
@@ -11,6 +13,10 @@ from lms.lms.course_transfer.upload import upload_zip
 from lms.lms.roles import Role
 from lms.lms.uploads import upload_file, uploads_through_frappe
 from lms.tests.test_helpers import BaseTestUtils
+
+PNG = base64.b64decode(
+	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+)
 
 
 def _zip_bytes() -> bytes:
@@ -104,6 +110,91 @@ class TestUploadFile(UploadRequests):
 			frappe.set_user(user)
 			with self.subTest(version=version, user=user), patch("frappe.__version__", version):
 				self.assertEqual(uploads_through_frappe(), expected)
+
+	def test_a_learner_upload_is_private_whatever_the_request_asks(self):
+		for filename, content in (("notes.txt", b"plain notes"), ("photo.png", PNG)):
+			with self.subTest(filename=filename):
+				file = self.upload_as(self.student, content, filename, is_private=0)
+				saved = frappe.get_doc("File", file.name)
+				self.assertEqual(saved.is_private, 1)
+				self.assertTrue(saved.file_url.startswith("/private/"))
+
+	def test_a_learner_picture_is_public_once_it_is_their_profile_or_cover_image(self):
+		for fieldname in ("user_image", "cover_image"):
+			with self.subTest(fieldname=fieldname):
+				file = self.upload_as(self.student, PNG, f"{fieldname}.png", is_private=0)
+				frappe.set_user(self.student)
+				set_value("User", self.student, fieldname, file.file_url)
+				public_url = frappe.db.get_value("User", self.student, fieldname)
+				self.assertTrue(public_url.startswith("/files/"))
+				self.assertEqual(frappe.db.get_value("File", file.name, "is_private"), 0)
+
+	def test_a_profile_image_that_is_not_a_picture_is_refused(self):
+		# The name of a picture is not enough.
+		file = self.upload_as(self.student, b"plain text", "fake.png", is_private=0)
+		frappe.set_user(self.student)
+		with self.assertRaises(frappe.ValidationError):
+			set_value("User", self.student, "user_image", file.file_url)
+		self.assertEqual(frappe.db.get_value("File", file.name, "is_private"), 1)
+
+	def test_a_picture_with_the_extension_of_another_picture_is_published(self):
+		file = self.upload_as(self.student, PNG, "saved-as.jpg", is_private=0)
+		frappe.set_user(self.student)
+		set_value("User", self.student, "user_image", file.file_url)
+		self.assertEqual(frappe.db.get_value("File", file.name, "is_private"), 0)
+
+	def test_a_renamed_file_is_not_published(self):
+		"""The file is served under its URL, so a new `file_name` makes no picture of it."""
+		file = self.upload_as(self.student, PNG + b"not a picture", "tool.txt", is_private=0)
+		frappe.db.set_value("File", file.name, "file_name", "tool.png")
+		frappe.set_user(self.student)
+		with self.assertRaises(frappe.ValidationError):
+			set_value("User", self.student, "user_image", file.file_url)
+		self.assertEqual(frappe.db.get_value("File", file.name, "is_private"), 1)
+
+	def test_a_learner_file_from_another_upload_method_is_private(self):
+		"""Frappe's upload_file and other apps make the File themselves."""
+		self.upload_as(self.student, b"sets the request", "request.txt", is_private=1)
+		frappe.set_user(self.student)
+		# nosemgrep: lms-unjustified-ignore-permissions - stands in for another app's upload method
+		file = frappe.get_doc(
+			{"doctype": "File", "file_name": "other-way.txt", "is_private": 0, "content": b"other way"}
+		).insert(ignore_permissions=True)
+		saved = frappe.get_doc("File", file.name)
+		self.assertEqual(saved.is_private, 1)
+		self.assertTrue(saved.file_url.startswith("/private/"))
+		self.assertEqual(saved.get_content(), "other way")
+
+	def test_a_row_that_names_a_public_file_leaves_it_public(self):
+		instructor = self._user("Upload Instructor", Role.INSTRUCTOR)
+		banner = self.upload_as(instructor, b"a public banner", "banner.txt", is_private=0)
+		# The same bytes again: Frappe points the new row at the stored file.
+		self.upload_as(self.student, b"sets the request", "request.txt", is_private=1)
+		frappe.set_user(self.student)
+		# nosemgrep: lms-unjustified-ignore-permissions - stands in for another app's upload method
+		frappe.get_doc(
+			{"doctype": "File", "file_name": "banner.txt", "is_private": 0, "content": b"a public banner"}
+		).insert(ignore_permissions=True)
+		saved = frappe.get_doc("File", banner.name)
+		self.assertEqual(saved.is_private, 0)
+		self.assertEqual(saved.get_content(), "a public banner")
+
+	def test_staff_still_upload_public_files(self):
+		instructor = self._user("Upload Instructor", Role.INSTRUCTOR)
+		file = self.upload_as(instructor, b"a handout", "handout.txt", is_private=0)
+		self.assertEqual(frappe.get_doc("File", file.name).is_private, 0)
+
+	def test_a_learner_cannot_publish_a_private_file_later(self):
+		file = self.upload_as(self.student, b"later notes", "later.txt", is_private=1)
+		frappe.set_user(self.student)
+		saved = frappe.get_doc("File", file.name)
+		# A request sends the value as text.
+		for value in (0, "0"):
+			with self.subTest(value=value):
+				saved = frappe.get_doc("File", file.name)
+				saved.is_private = value
+				saved.save(ignore_permissions=True)
+				self.assertEqual(frappe.get_doc("File", file.name).is_private, 1)
 
 	def test_a_learner_uploads_audio_and_webp(self):
 		"""Frappe's upload_file refuses a Website User both."""

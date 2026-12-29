@@ -201,12 +201,17 @@ doc_events = {
 	},
 	"LMS Question": {"validate": CHILD_ROW_MOVE_GATE},
 	"LMS Program": {"validate": CHILD_ROW_MOVE_GATE},
-	"File": {"before_validate": "lms.lms.learner_access.refuse_learner_active_content"},
+	"File": {
+		"before_validate": [
+			"lms.lms.learner_access.refuse_learner_active_content",
+			"lms.lms.learner_access.keep_learner_upload_private",
+		]
+	},
 	"ToDo": {"validate": "lms.lms.learner_access.refuse_learner_assignment"},
 	"DocShare": {"validate": "lms.lms.learner_access.refuse_learner_share"},
 	"Comment": {"validate": "lms.lms.learner_access.refuse_learner_mention"},
 	"User": {
-		"validate": "lms.lms.users.signup.set_username",
+		"validate": ["lms.lms.users.signup.set_username", "lms.lms.files.publish_profile_images"],
 		"before_insert": "lms.lms.users.signup.add_lms_student_role",
 		"on_update": [
 			"lms.lms.access.sharing.unshare_from_former_staff",
