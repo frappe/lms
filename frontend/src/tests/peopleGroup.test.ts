@@ -42,13 +42,13 @@ describe('PeopleGroup', () => {
 			return message([{ name: 'bo@x.com', full_name: 'Bo' }])
 		return message('bo@x.com')
 	}
-	const mountGroup = () =>
+	const mountGroup = (modelValue: { member: string; role: string }[] = []) =>
 		mount(PeopleGroup, {
 			props: {
 				doctype: 'LMS Course',
 				name: 'c1',
 				owner: 'ada@x.com',
-				modelValue: [],
+				modelValue,
 			},
 			global: {
 				plugins,
@@ -89,6 +89,16 @@ describe('PeopleGroup', () => {
 		})
 		expect(close).toHaveBeenCalled()
 		expect(combobox.props('modelValue')).toBe('bo@x.com')
+	})
+
+	it('names the role picker with the person and the roles they hold', async () => {
+		serve(respond)
+		const wrapper = mountGroup([{ member: 'ada@x.com', role: 'Editor' }])
+		await flushPromises()
+
+		expect(wrapper.find('[aria-label="Roles of Ada: Editor"]').element.tagName).toBe(
+			'BUTTON'
+		)
 	})
 })
 

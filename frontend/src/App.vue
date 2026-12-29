@@ -1,33 +1,28 @@
 <template>
-	<!-- Reka stamps dir="ltr" on tabs, radio groups and menus unless told. -->
-	<ConfigProvider :dir="textDirection()">
-		<FrappeUIProvider>
-			<Layout class="isolate text-p-base">
-				<router-view :route="background" />
-			</Layout>
-			<router-view v-if="background" />
-			<NotificationPanel />
-			<MakeItMinePanel
-				v-if="canHaveDraft"
-				v-model:shown="makeItMineShown"
-				:user="userResource.data.name"
-				:onExample="onExample && !hasOwnCourse"
-				:onBatch="onExampleBatch"
-				:canConnectAi="canConnectAi"
-			/>
-			<ContinueCoursePanel
-				v-if="canHaveDraft && !makeItMineShown"
-				:user="userResource.data.name"
-				:besideHelp="helpPanelOpen"
-			/>
-			<InstallPrompt v-if="isMobile && !settings.data?.disable_pwa" />
-		</FrappeUIProvider>
-	</ConfigProvider>
+	<FrappeUIProvider>
+		<Layout class="isolate text-p-base">
+			<router-view :route="background" />
+		</Layout>
+		<router-view v-if="background" />
+		<NotificationPanel />
+		<MakeItMinePanel
+			v-if="canHaveDraft"
+			v-model:shown="makeItMineShown"
+			:user="userResource.data.name"
+			:onExample="onExample && !hasOwnCourse"
+			:onBatch="onExampleBatch"
+			:canConnectAi="canConnectAi"
+		/>
+		<ContinueCoursePanel
+			v-if="canHaveDraft && !makeItMineShown"
+			:user="userResource.data.name"
+			:besideHelp="helpPanelOpen"
+		/>
+		<InstallPrompt v-if="isMobile && !settings.data?.disable_pwa" />
+	</FrappeUIProvider>
 </template>
 <script setup>
 import { FrappeUIProvider } from 'frappe-ui'
-import { ConfigProvider } from 'reka-ui'
-import { textDirection } from '@/utils/textDirection'
 import { computed, ref } from 'vue'
 import { useScreenSize } from './utils/composables'
 import { useSettings } from '@/stores/settings'
