@@ -226,12 +226,34 @@ doc_events = {
 	# rather than registered on the shared gate -- so the same two doors reach its
 	# child tables.
 	"LMS Program": {"validate": CHILD_ROW_MOVE_GATE},
+<<<<<<< HEAD
 	"LMS Program Course": {"validate": CHILD_ROW_MOVE_GATE},
 	"LMS Program Member": {"validate": CHILD_ROW_MOVE_GATE},
 	"User": {
 		"validate": "lms.lms.user.validate_username_duplicates",
 		"before_insert": "lms.lms.user.add_lms_student_role",
 		"on_update": "lms.lms.user.update_copied_names",
+=======
+	"File": {
+		"before_validate": [
+			"lms.lms.learner_access.refuse_learner_active_content",
+			"lms.lms.learner_access.keep_learner_upload_private",
+		]
+	},
+	"ToDo": {"validate": "lms.lms.learner_access.refuse_learner_assignment"},
+	"DocShare": {"validate": "lms.lms.learner_access.refuse_learner_share"},
+	"Comment": {"validate": "lms.lms.learner_access.refuse_learner_mention"},
+	"User": {
+		"validate": ["lms.lms.users.signup.set_username", "lms.lms.files.publish_profile_images"],
+		"before_insert": "lms.lms.users.signup.add_lms_student_role",
+		"on_update": [
+			"lms.lms.access.sharing.unshare_from_former_staff",
+			"lms.lms.users.signup.update_username_copies",
+			"lms.lms.users.signup.update_copied_names",
+			"lms.lms.doctype.evaluator_schedule.evaluator_schedule.sync_evaluator_schedule",
+		],
+		"on_trash": "lms.lms.doctype.evaluator_schedule.evaluator_schedule.delete_evaluator_schedule",
+>>>>>>> e5554b7 (fix(files): keep a learner's upload private)
 	},
 	# Product events for Pulse: one per step a site takes (see lms.lms.telemetry).
 	"LMS Course": {"on_update": "lms.lms.telemetry.course_saved"},
