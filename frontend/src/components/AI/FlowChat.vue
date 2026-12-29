@@ -359,7 +359,6 @@ import {
 import { Avatar, Button, ErrorMessage, TabButtons, Textarea } from 'frappe-ui'
 import { useFrappe } from '@/data'
 import { useMediaQuery } from '@vueuse/core'
-// @ts-expect-error markdown-it ships no type declarations
 import MarkdownIt from 'markdown-it'
 import {
 	KEEP_GOING,
@@ -451,6 +450,7 @@ const emit = defineEmits<{
 }>()
 
 const markdown = new MarkdownIt({ linkify: true, breaks: true })
+markdown.linkify.set({ fuzzyLink: true })
 // Blank lines split a reply into separate chat messages; a list stays whole with its lead-in.
 const paragraphs = (text: string): string[] =>
 	(text || '')

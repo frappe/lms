@@ -170,6 +170,7 @@ async function load() {
 			cMapUrl: `${base}pdfjs/cmaps/`,
 			cMapPacked: true,
 			standardFontDataUrl: `${base}pdfjs/standard_fonts/`,
+			wasmUrl: `${base}pdfjs/wasm/`,
 		})
 		task = loadingTask
 		pdfDoc = await loadingTask.promise
@@ -382,7 +383,7 @@ onBeforeUnmount(() => {
 	}
 	renderTasks = []
 	try {
-		pdfDoc?.destroy()
+		pdfDoc?.loadingTask.destroy()
 		// A load that never resolved leaves pdfDoc null, so cancel the task too.
 		task?.destroy()
 	} catch (e) {

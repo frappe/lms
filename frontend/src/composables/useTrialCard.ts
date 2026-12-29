@@ -23,8 +23,10 @@ const isFresh = (cached: CachedTrial | null): boolean =>
 	!!cached && Date.now() - cached.fetchedAt < CACHE_MS
 
 async function loadTrial(): Promise<BillingTrial | null> {
-	const { trial } = await getBilling()
-	const cached: CachedTrial = { trial: trial ?? null, fetchedAt: Date.now() }
+	const billing = await getBilling()
+	// A site its partner manages has no trial of its own
+	const trial = 'trial' in billing ? billing.trial ?? null : null
+	const cached: CachedTrial = { trial, fetchedAt: Date.now() }
 	try {
 		localStorage.setItem(CACHE_KEY, JSON.stringify(cached))
 	} catch {
