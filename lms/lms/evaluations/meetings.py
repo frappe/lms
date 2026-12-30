@@ -1,28 +1,56 @@
 """The Google Calendar event of a booked evaluation."""
 
 import frappe
-from frappe.integrations.doctype.google_calendar.google_calendar import delete_event_from_google_calendar
+from frappe.integrations.doctype.google_calendar.google_calendar import (
+	delete_event_from_google_calendar,
+	get_google_calendar_object,
+)
 from frappe.model.document import Document
-from frappe.utils import add_to_date, get_datetime, get_email_address
+from frappe.utils import get_email_address, nowdate
+
+from lms.lms.evaluations.slots import slot_has_started
 
 
 def get_unscheduled_evaluations() -> list[str]:
-	return frappe.get_all(
+	"""Evaluations yet to start whose evaluator has a connected calendar, however long
+	ago they were booked: the calendar may have been connected since."""
+	evaluators = frappe.get_all(
+		"Google Calendar",
+		{"enable": 1, "push_to_google_calendar": 1, "refresh_token": ["is", "set"]},
+		pluck="user",
+	)
+	evaluations = frappe.get_all(
 		"LMS Certificate Request",
 		{
-			"creation": [">=", add_to_date(get_datetime(), hours=-5)],
+			"evaluator": ["in", evaluators],
+			"date": [">=", nowdate()],
 			"event": ["is", "not set"],
 			"google_meet_link": ["is", "not set"],
 			"status": "Upcoming",
 		},
-		pluck="name",
+		["name", "date", "start_time"],
 	)
+	return [row.name for row in evaluations if not slot_has_started(row.date, row.start_time)]
 
 
 def book_calendar_event(eval_name: str) -> None:
 	"""The request records its Event before Google is called and commits right
 	after, so the Event is the marker that stops a second set of invites. Requests
 	scheduled before the Event was recorded have only their Meet link."""
+	# Frappe commits when it creates an account's calendar on Google. Halfway through a
+	# booking that would keep its Event even if Google then refused it.
+	new_calendar = frappe.db.get_value(
+		"Google Calendar",
+		{
+			"user": frappe.db.get_value("LMS Certificate Request", eval_name, "evaluator"),
+			"enable": 1,
+			"push_to_google_calendar": 1,
+			"google_calendar_id": ["is", "not set"],
+		},
+	)
+	if new_calendar:
+		get_google_calendar_object(new_calendar)
+
 	evaluation = get_locked_evaluation(eval_name)
 	if evaluation.status == "Cancelled" or evaluation.event or evaluation.google_meet_link:
 		return
@@ -37,14 +65,18 @@ def book_calendar_event(eval_name: str) -> None:
 	if not calendar:
 		return
 
-	event = create_event(evaluation)
-	frappe.db.set_value("LMS Certificate Request", eval_name, "event", event.name)
-	add_participants(evaluation, event)
+	event = None
+	frappe.db.savepoint("book_calendar_event")
 	try:
+		event = create_event(evaluation)
+		frappe.db.set_value("LMS Certificate Request", eval_name, "event", event.name)
+		add_participants(evaluation, event)
 		update_meeting_details(evaluation, event, calendar)
 		frappe.db.commit()
 	except Exception:
-		cancel_google_event(event)
+		if event:
+			cancel_google_event(event)
+		frappe.db.rollback(save_point="book_calendar_event")
 		raise
 
 

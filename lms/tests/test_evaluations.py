@@ -1,4 +1,4 @@
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 from urllib.parse import parse_qs, urlsplit
 
 import frappe
@@ -19,8 +19,16 @@ from lms.lms.evaluations.google_sign_in import (
 	authorize_google_calendar_access,
 	google_calendar_callback,
 )
-from lms.lms.evaluations.jobs import mark_past_evals_awaiting_result
-from lms.lms.evaluations.meetings import add_participants, book_calendar_event
+from lms.lms.evaluations.jobs import (
+	FAILED_INVITES_CACHE,
+	mark_past_evals_awaiting_result,
+	schedule_evals,
+)
+from lms.lms.evaluations.meetings import (
+	add_participants,
+	book_calendar_event,
+	get_unscheduled_evaluations,
+)
 from lms.lms.evaluations.requests import (
 	cancel_evaluation,
 	get_evaluation_outcome,
@@ -302,6 +310,58 @@ class TestBookingGuards(BaseTestUtils):
 		with patch("lms.lms.evaluations.meetings.create_event") as create_event:
 			book_calendar_event(request)
 		create_event.assert_not_called()
+
+	def test_an_old_booking_is_scheduled_once_its_evaluator_connects_a_calendar(self):
+		request = self.book_as_learner(creation=add_days(nowdate(), -21))
+		self.assertNotIn(request, get_unscheduled_evaluations())
+		self.connect_calendar()
+		self.assertIn(request, get_unscheduled_evaluations())
+
+	def test_an_evaluation_that_has_started_is_not_scheduled(self):
+		request = self.book_as_learner(date=nowdate(), start_time="00:00:00")
+		self.connect_calendar()
+		self.assertNotIn(request, get_unscheduled_evaluations())
+
+	def test_a_failing_booking_is_tried_five_times_a_day(self):
+		request = self.book_as_learner()
+		self.connect_calendar()
+		frappe.db.set_single_value("LMS Settings", "send_calendar_invite_for_evaluations", 1)
+		self.addCleanup(frappe.cache.delete_value, f"{FAILED_INVITES_CACHE}:{request}")
+		with patch(
+			"lms.lms.evaluations.jobs.book_calendar_event", side_effect=ConnectionError
+		) as book_calendar_event:
+			for _ in range(6):
+				schedule_evals()
+		self.assertEqual(book_calendar_event.call_args_list.count(call(request)), 5)
+
+	def test_a_booking_google_refuses_on_a_new_calendar_keeps_no_event(self):
+		request = self.book_as_learner()
+		self.connect_calendar()
+		with (
+			patch("lms.lms.evaluations.meetings.get_google_calendar_object") as create_calendar,
+			patch("lms.lms.evaluations.meetings.update_meeting_details", side_effect=ConnectionError),
+			self.assertRaises(ConnectionError),
+		):
+			book_calendar_event(request)
+		create_calendar.assert_called_once_with("Booking Evaluator")
+		self.assertFalse(frappe.db.get_value("LMS Certificate Request", request, "event"))
+
+	def book_as_learner(self, **stored):
+		frappe.set_user(self.learner)
+		request = self.book()
+		frappe.set_user("Administrator")
+		if stored:
+			frappe.db.set_value("LMS Certificate Request", request, stored, update_modified=False)
+		return request
+
+	def connect_calendar(self):
+		frappe.new_doc(
+			"Google Calendar",
+			calendar_name="Booking Evaluator",
+			user=self.evaluator,
+			push_to_google_calendar=1,
+			refresh_token="token",
+		).db_insert()
 
 	def new_event(self, subject):
 		event = frappe.get_doc({"doctype": "Event", "subject": subject, "starts_on": f"{nowdate()} 10:00"})
@@ -624,8 +684,10 @@ class TestEvaluatorCalendarSignIn(BaseTestUtils):
 				with self.assertRaises(frappe.PermissionError):
 					google_calendar_callback(code="attackers-code", state=state)
 			token_request.assert_not_called()
+		frappe.cache.set_value(f"{FAILED_INVITES_CACHE}:request", 5, expires_in_sec=60)
 		with self.token({"refresh_token": "fresh"}):
 			google_calendar_callback(code="code", state=pending["state"])
+		self.assertIsNone(frappe.cache.get_value(f"{FAILED_INVITES_CACHE}:request"))
 		calendar = frappe.get_doc("Google Calendar", {"user": self.evaluator})
 		self.assertEqual(calendar.get_password("refresh_token"), "fresh")
 		# Desk's Authorize comes back to the same callback.
