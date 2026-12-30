@@ -14,6 +14,9 @@ AGENTS = (
 def execute():
 	"""Switch the old author agents off. Not deleted: deleting an agent deletes its sessions.
 	One still working on a step is left on, so the step finishes; nothing opens a new one."""
+	# Flow came with Frappe 16.60.0. A site on an earlier version-16 has no agents to switch off.
+	if not frappe.db.table_exists("Flow Agent"):
+		return
 	for name in AGENTS:
 		if not frappe.db.get_value("Flow Agent", name, "enabled"):
 			continue
