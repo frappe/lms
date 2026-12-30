@@ -27,7 +27,7 @@ from lms.lms.access.course import (
 	course_or_batch_author_condition,
 	render_condition,
 )
-from lms.lms.evaluations.meetings import book_calendar_event, delete_event
+from lms.lms.evaluations.meetings import book_calendar_event, delete_event, get_invite_calendar
 from lms.lms.evaluations.slots import (
 	get_free_grader,
 	get_schedulable_graders,
@@ -371,6 +371,8 @@ class LMSCertificateRequest(Document):
 				).format(self.event)
 			)
 			return
+		if not get_invite_calendar(self.evaluator):
+			frappe.throw(_("The evaluator needs a connected Google Calendar to generate a Google Meet link."))
 		book_calendar_event(self.name)
 
 	def send_notification(self) -> None:

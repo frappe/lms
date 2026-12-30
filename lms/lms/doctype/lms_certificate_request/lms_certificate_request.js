@@ -8,6 +8,7 @@ frappe.ui.form.on("LMS Certificate Request", {
 				frappe.call({
 					method: "lms.lms.evaluations.requests.schedule_meeting",
 					args: { request: frm.doc.name },
+					callback: () => frm.reload_doc(),
 				});
 			});
 		}
