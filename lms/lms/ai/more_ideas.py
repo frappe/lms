@@ -5,12 +5,7 @@ import frappe
 from frappe import _
 from frappe.utils import cstr
 
-<<<<<<< HEAD
-from lms.lms.ai import learner, material, outcome, owner, setup
-=======
 from lms.lms.ai import course_builder, learner, material, outcome, owner, setup
-from lms.lms.ai.tools import MAX_KEY_IDEAS
->>>>>>> 141695b (refactor(ai): one Course Builder agent with a skill per step)
 
 SUGGESTED = "lms_more_key_ideas:{session}"
 
