@@ -1,6 +1,8 @@
 import functools
 import hashlib
 import json
+import mimetypes
+import os
 import re
 import time
 from datetime import date, datetime
@@ -708,22 +710,54 @@ def get_courses_under_review():
 
 
 def validate_image(path: str) -> str:
-	"""Make the session user's own uploaded image public; leave anyone else's file private."""
+	"""Make the session user's own uploaded image public; leave any other file private."""
+	from lms.lms.uploads import is_learner_only, is_picture, take_name_free_in_both_folders
+
 	if not path or "/private" not in path:
 		return path
 
-	own_files = [
-		row.name
-		for row in frappe.get_all(
-			"File", filters={"file_url": path, "owner": frappe.session.user}, fields=["name", "file_url"]
-		)
-		if row.file_url == path
-	]
-	if not own_files:
+	own_files = frappe.get_all(
+		"File",
+		filters={"file_url": path, "owner": frappe.session.user},
+		fields=["name", "file_url", "file_name"],
+	)
+	own_file = next(
+		(
+			row.name
+			for row in own_files
+			if row.file_url == path
+			and (mimetypes.guess_type(row.file_name or path)[0] or "").startswith("image/")
+		),
+		None,
+	)
+	if not own_file:
 		return path
 
-	frappe.db.set_value("File", {"name": ["in", own_files]}, "is_private", 0)
-	return path.replace("/private", "")
+	file = frappe.get_doc("File", own_file)
+	# A row can name a file on another site; there is no stored file to move then.
+	if file.is_remote_file:
+		return path
+	# A learner's file becomes public only when its content is a picture too.
+	if is_learner_only() and not is_picture(file):
+		return path
+
+	# Saved, not set_value: the save is what moves the file to the public folder.
+	file.is_private = 0
+	# A learner's file stays private without this: see keep_learner_upload_private.
+	file.flags.shown_to_everyone = True
+	renamed = take_name_free_in_both_folders(file)
+	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own upload
+	file.save(ignore_permissions=True)
+	if renamed:
+		# After the save, so it runs after Frappe has moved the file back to the private folder.
+		frappe.db.after_rollback.add(lambda: restore_file_name(*renamed))
+	return file.file_url
+
+
+def restore_file_name(new_path: str, old_path: str) -> None:
+	"""A rollback brings back the row with the file's old name, so the file gets it back too."""
+	if os.path.exists(new_path) and not os.path.exists(old_path):
+		os.rename(new_path, old_path)
 
 
 def get_attachable_files(file_urls: list[str], doc: Document, user: str) -> dict[str, "frappe._dict"]:

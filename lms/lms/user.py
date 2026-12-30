@@ -7,7 +7,8 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, escape_html, random_string
 from frappe.website.utils import cleanup_page_name, is_signup_disabled
 
-from lms.lms.utils import get_country_code, get_lms_route
+from lms.lms.uploads import is_learner_only
+from lms.lms.utils import get_country_code, get_lms_route, validate_image
 
 
 def validate_username_duplicates(doc, method):
@@ -20,6 +21,17 @@ def validate_username_duplicates(doc, method):
 
 	if len(doc.username) < 4:
 		doc.username = doc.email.replace("@", "").replace(".", "")
+
+
+def publish_profile_images(doc, method=None):
+	"""User validate: everyone sees the profile and cover image, so the user's own upload is made public."""
+	for fieldname in ("user_image", "cover_image"):
+		if not doc.get(fieldname) or not doc.has_value_changed(fieldname):
+			continue
+		doc.set(fieldname, validate_image(doc.get(fieldname)))
+		if doc.get(fieldname).startswith("/private/") and is_learner_only():
+			# Saved as it is, only the learner would see it.
+			frappe.throw(_("Please use a PNG, JPEG, GIF or WebP image."))
 
 
 def add_lms_student_role(doc, method):

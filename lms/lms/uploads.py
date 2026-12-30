@@ -1,18 +1,27 @@
 import hashlib
+import os
 from mimetypes import guess_type
 from pathlib import Path
 
 import frappe
 from frappe import _
 from frappe.core.doctype.file.exceptions import MaxFileSizeReachedError
+from frappe.core.doctype.file.utils import get_file_name
 from frappe.handler import ALLOWED_MIMETYPES, check_write_permission
+from frappe.model.document import Document
 from frappe.rate_limiter import rate_limit
-from frappe.utils import cint
+from frappe.utils import cint, get_files_path
 from frappe.utils.file_manager import get_max_file_size
+from frappe.utils.user import is_website_user
+
+from lms.lms.people import STAFF_SITE_ROLES
 
 # The last chunk reads the whole file into the worker's memory, so it is capped
 # below max_file_size.
 UPLOAD_MAX_SIZE = 1024 * 1024 * 1024
+# A learner's public picture has one of these extensions and starts with one of these bytes.
+PICTURE_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp"})
+PICTURE_STARTS = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF87a", b"GIF89a")
 
 
 def frappe_takes_upload_chunks() -> bool:
@@ -53,8 +62,8 @@ def upload_file():
 			"attached_to_field": form.fieldname,
 			"folder": form.folder or "Home",
 			"file_name": upload.filename,
-			# A learner's file is private; lms.lms.files.validate_image publishes a profile picture.
-			"is_private": 1 if Member().is_learner_only else cint(form.is_private),
+			# A learner's file is private; lms.lms.utils.validate_image publishes a profile picture.
+			"is_private": 1 if is_learner_only() else cint(form.is_private),
 			"content": content,
 		}
 	).insert()
@@ -112,3 +121,79 @@ def check_upload_size(size: int):
 			_("File size exceeded the maximum allowed size of {0} MB").format(limit // 1048576),
 			MaxFileSizeReachedError,
 		)
+
+
+def is_learner_only(user: str | None = None) -> bool:
+	"""A Website User with no staff role. The staff roles open no Desk on this version, so the
+	user type alone does not tell a learner from a course creator."""
+	user = user or frappe.session.user
+	return bool(is_website_user(user)) and not set(STAFF_SITE_ROLES) & set(frappe.get_roles(user))
+
+
+def keep_learner_upload_private(doc: Document, method: str | None = None) -> None:
+	"""File before_validate: a learner's file is private, whatever the request asked for, so only
+	the learner and the people who can read the document it is attached to can open it.
+	Only lms.lms.utils.validate_image makes one public: a picture saved in a field that everyone
+	sees, such as a profile image.
+
+	upload_file stores a learner's file as private from the start. This covers the other ways
+	to a File: Frappe's upload_file, another app's, and a later change of the row."""
+	if doc.is_folder or cint(doc.is_private) or doc.is_remote_file or doc.flags.shown_to_everyone:
+		return
+	if not is_learner_only():
+		return
+	if not doc.is_new():
+		if doc.has_value_changed("is_private"):
+			doc.is_private = 1
+		return
+	if not is_only_row_of_uploaded_file(doc):
+		return
+	# Frappe stored the bytes as public in before_insert, before any hook of an app runs.
+	doc.is_private = 1
+	take_name_free_in_both_folders(doc)
+	doc.handle_is_private_changed()
+
+
+def is_only_row_of_uploaded_file(doc: Document) -> bool:
+	"""Whether this request uploaded the file and no other row has it. A row that only names a
+	stored file publishes nothing new, and moving a file that other rows use breaks them."""
+	request = getattr(frappe.local, "request", None)
+	if not doc.file_url or not (request and request.files):
+		return False
+	return not frappe.db.exists("File", {"file_url": doc.file_url, "name": ("!=", doc.name)})
+
+
+def is_picture(file: Document) -> bool:
+	"""Whether the stored file is served as a PNG, JPEG, GIF or WebP and starts as one of them."""
+	# The URL is the name the file is served under; a row's owner can change `file_name`.
+	for name in (file.file_url, file.file_name):
+		if name and os.path.splitext(name.split("?")[0])[1].lower() not in PICTURE_EXTENSIONS:
+			return False
+	if not file.file_url or not os.path.exists(file.get_full_path()):
+		return False
+	content = file.get_content() or b""
+	start = (content.encode() if isinstance(content, str) else content)[:12]
+	if start.startswith(b"RIFF"):
+		return start[8:12] == b"WEBP"
+	return start.startswith(PICTURE_STARTS)
+
+
+def take_name_free_in_both_folders(doc: Document) -> tuple[str, str] | None:
+	"""Rename the stored file when the folder it moves to has its name already. Frappe keeps a
+	name free in the file's own folder only, and refuses the move when the other one has it.
+
+	`doc.is_private` is the new value. Returns the new and the old path of a renamed file."""
+	name = doc.file_url.split("/")[-1]
+	if not os.path.exists(get_files_path(name, is_private=cint(doc.is_private))):
+		return None
+	free_name = get_file_name(name)
+	while any(os.path.exists(get_files_path(free_name, is_private=private)) for private in (0, 1)):
+		free_name = get_file_name(name)
+	old_path = get_files_path(name, is_private=not cint(doc.is_private))
+	new_path = get_files_path(free_name, is_private=not cint(doc.is_private))
+	if not os.path.exists(old_path):
+		# Nothing to rename; Frappe reports the missing file when it moves it.
+		return None
+	os.rename(old_path, new_path)
+	doc.file_url = doc.file_url[: -len(name)] + free_name
+	return new_path, old_path
