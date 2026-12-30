@@ -137,6 +137,24 @@ class LMSCertificateRequest(Document):
 		if self.status == "Completed" or starts_on <= now_datetime():
 			frappe.throw(_("You cannot cancel an evaluation that has already started."))
 
+	def cancel_booking(self):
+		"""Cancel the evaluation, then its meeting. The request lets go of its Event
+		first, so nothing links to it when it is deleted."""
+		self.validate_cancellation()
+		event = self.event or self.get_unrecorded_event()
+		self.db_set({"status": "Cancelled", "event": None})
+		if event:
+			delete_calendar_event(event)
+
+	def get_unrecorded_event(self) -> str | None:
+		"""Requests scheduled before the Event was recorded have only their Meet link."""
+		if not self.google_meet_link:
+			return
+		return frappe.db.get_value(
+			"Event",
+			{"google_meet_link": self.google_meet_link, "subject": f"Evaluation of {self.member_name}"},
+		)
+
 	def after_insert(self):
 		self.validate_evaluation_limit()
 		self.validate_slot_against_committed_rows()
@@ -145,10 +163,11 @@ class LMSCertificateRequest(Document):
 	def guard_server_fields(self):
 		"""The evaluator, meeting link, event and status are the server's to set. The
 		form's read-only flag binds no API caller, and the scheduler skips a request
-		that already carries a link."""
+		that already carries a link. Staff may set all but the event."""
+		stored = self.get_doc_before_save()
+		self.event = stored.event if stored else None
 		if PRIVILEGED_ROLES & set(frappe.get_roles()):
 			return
-		stored = self.get_doc_before_save()
 		# A saved request keeps the evaluator it was given, by staff or by the
 		# course at the time; the course's current default is for new requests.
 		assigned = stored.evaluator if stored else self.get_free_grader()
@@ -156,7 +175,6 @@ class LMSCertificateRequest(Document):
 			frappe.throw(_("The evaluator is assigned by the course or batch."), frappe.PermissionError)
 		self.evaluator = assigned
 		self.google_meet_link = stored.google_meet_link if stored else None
-		self.event = stored.event if stored else None
 		self.status = stored.status if stored else "Upcoming"
 
 	def get_free_grader(self):
@@ -422,6 +440,21 @@ def cancel_google_event(event: Document):
 	except Exception:
 		# Reported on its own so it cannot mask the error that triggered the cleanup.
 		frappe.log_error(title=f"Could not cancel Google Calendar event {event.name}")
+
+
+def delete_calendar_event(name: str):
+	"""Cancel the evaluation's meeting on Google, then delete its Event."""
+	if not frappe.db.exists("Event", name):
+		return
+	cancel_google_event(frappe.get_doc("Event", name))
+	for communication in frappe.get_all(
+		"Communication", {"reference_doctype": "Event", "reference_name": name}, pluck="name"
+	):
+		# nosemgrep: lms-unjustified-ignore-permissions - the Event's own; learners hold no Communication delete
+		frappe.delete_doc("Communication", communication, force=True, ignore_permissions=True)
+	# Google was told above, with its failure logged, so Event.on_trash must not tell it again.
+	# nosemgrep: lms-unjustified-ignore-permissions - an Event LMS made; whoever cancels its evaluation deletes it too
+	frappe.delete_doc("Event", name, force=True, ignore_permissions=True, ignore_on_trash=True)
 
 
 def create_event(evaluation: dict):
