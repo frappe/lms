@@ -37,6 +37,8 @@ function assertFrameworkUiLinked(frontend) {
 export default defineConfig(async ({ mode }) => {
 	assertFrameworkUiLinked(import.meta.dirname)
 	const frappeui = await importFrappeUIPlugin()
+	// Imported after the link check, so a broken link gets that error instead.
+	const { default: frameworkUI } = await import('@framework/ui/vite')
 
 	const config = {
 		define: {
@@ -52,6 +54,7 @@ export default defineConfig(async ({ mode }) => {
 				},
 			}),
 			vue(),
+			frameworkUI(),
 			flowLauncherInDev(),
 			VitePWA({
 				registerType: 'autoUpdate',
@@ -131,40 +134,12 @@ export default defineConfig(async ({ mode }) => {
 			},
 		},
 		resolve: {
-			// Resolve the linked `@framework/ui` through its symlink rather than its real
-			// path. It is `link:../../frappe/ui`, and its own source imports bare deps of
-			// its own: `vuedraggable` in ConditionGroup.vue, plus reka-ui, dompurify and
-			// frappe-ui. Resolution walks up from the *importer*, so following the link to
-			// `apps/frappe/ui/src/...` looks for them under `apps/frappe` — which on a bench
-			// has its own node_modules and in CI is a sparse checkout of `ui` alone. Keeping
-			// the symlinked path walks up through `apps/lms/frontend/node_modules` instead,
-			// where LMS already declares every one of them.
-			//
-			// So it fails only in CI, which is why it was invisible here: locally
-			// `apps/frappe/node_modules/vuedraggable` satisfies the lookup. Both the vitest
-			// run and the SPA build hit it, as "Failed to resolve import vuedraggable from
-			// ...ConditionGroup.vue". Reproduce it by pointing the link at a copy of
-			// apps/frappe/ui that has no node_modules beside it.
-			preserveSymlinks: true,
 			alias: {
 				'@': path.resolve(import.meta.dirname, 'src'),
-				// Its Phone component imports two files of the frappe app by relative
-				// path, which preserveSymlinks would look for in node_modules/@framework.
-				'../../../../frappe': path.join(
-					fs.realpathSync(
-						path.join(
-							import.meta.dirname,
-							'node_modules/@framework/ui'
-						)
-					),
-					'../frappe'
-				),
 			},
 			// Force one copy of prosemirror; duplicate copies break tiptap's
 			// instanceof checks and crash the list buttons.
 			dedupe: [
-				// @framework/ui imports from vue and frappe-ui; a second copy of
-				// either would give its Combobox a different frappe-ui than ours.
 				'prosemirror-model',
 				'prosemirror-state',
 				'prosemirror-view',
@@ -177,8 +152,6 @@ export default defineConfig(async ({ mode }) => {
 				'@lezer/common',
 				'@lezer/lr',
 				'@lezer/highlight',
-				'vue',
-				'frappe-ui',
 			],
 		},
 		optimizeDeps: {
