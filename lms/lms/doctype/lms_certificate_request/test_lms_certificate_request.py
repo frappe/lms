@@ -223,6 +223,65 @@ class TestEvaluationCalendarEvents(BaseTestUtils):
 		self.assertFalse(frappe.db.get_value(request.doctype, request.name, "event"))
 		self.assertIn(request.name, get_unscheduled_evaluations())
 
+	def _cancel_as_member(self, request):
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user(request.member)
+		cancel_evaluation(
+			frappe._dict(
+				name=request.name,
+				member=request.member,
+				member_name=request.member_name,
+				date=str(request.date),
+			)
+		)
+
+	def test_cancelling_an_evaluation_deletes_its_calendar_event(self):
+		request = self._request(self.student_a.name, 1)
+		schedule_evals()
+		event = frappe.db.get_value(request.doctype, request.name, "event")
+
+		self._cancel_as_member(request)
+
+		self.assertEqual(
+			frappe.db.get_value(request.doctype, request.name, ["status", "event"]), ("Cancelled", None)
+		)
+		self.assertFalse(frappe.db.exists("Event", event))
+		update = self.google.events.return_value.update
+		self.assertEqual(update.call_args.kwargs["body"]["status"], "cancelled")
+
+	def test_cancelling_a_request_with_only_a_meet_link_deletes_its_event(self):
+		request = self._request(self.student_a.name, 1)
+		schedule_evals()
+		event = frappe.db.get_value(request.doctype, request.name, "event")
+		link = "https://meet.google.com/old-link"
+		frappe.db.set_value("Event", event, "google_meet_link", link)
+		request.db_set({"event": None, "google_meet_link": link})
+
+		self._cancel_as_member(request)
+
+		self.assertFalse(frappe.db.exists("Event", event))
+
+	def test_cancelling_an_evaluation_keeps_other_events_of_that_day(self):
+		request = self._request(self.student_a.name, 1)
+		event = frappe.get_doc(
+			{
+				"doctype": "Event",
+				"subject": f"Mentoring for {request.member_name}",
+				"starts_on": f"{request.date} 15:00:00",
+				"event_participants": [
+					{
+						"reference_doctype": "User",
+						"reference_docname": request.member,
+						"email": request.member,
+					}
+				],
+			}
+		).insert()
+
+		self._cancel_as_member(request)
+
+		self.assertTrue(frappe.db.exists("Event", event.name))
+
 
 class TestEvaluationLimit(BaseTestUtils):
 	"""A course, or the batch it is booked through, caps how many evaluations a learner books."""

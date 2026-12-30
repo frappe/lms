@@ -146,3 +146,13 @@ class TestCertificateRequestFields(BaseTestUtils):
 		self.assertEqual(doc.evaluator_name, "Oona Eval")
 		self.assertEqual(doc.google_meet_link, "https://meet.example.com/staff")
 		self.assertEqual(doc.status, "Completed")
+
+	def test_only_the_server_records_the_calendar_event(self):
+		event = frappe.get_doc(
+			{"doctype": "Event", "subject": "Evaluation", "starts_on": add_days(getdate(), 4)}
+		).insert()
+		frappe.set_user(self.moderator)
+		doc = self._request(
+			4, start_time="13:00:00", end_time="13:30:00", member=self.student, event=event.name
+		).insert()
+		self.assertFalse(frappe.db.get_value(doc.doctype, doc.name, "event"))
