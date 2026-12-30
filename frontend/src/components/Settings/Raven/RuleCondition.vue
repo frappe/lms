@@ -128,7 +128,8 @@
 // that cost a wrapper: Combobox's button trigger binds only `inputAriaAttrs` and
 // sends everything else to the popover's own search field, so the row's name had
 // to go on a `role="group"` around it. Select takes `aria-labelledby` itself.
-// The MultiLink cells still need that wrapper, for the same reason Combobox did.
+// The MultiLink cells keep that wrapper: on their trigger, `aria-labelledby`
+// would replace the picked values a screen reader hears.
 //
 // A row that cannot be saved is therefore not narrated here at all: the wording
 // lives in the section message, under the builder. This row carries no visual

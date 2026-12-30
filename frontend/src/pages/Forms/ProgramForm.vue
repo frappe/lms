@@ -89,7 +89,7 @@
 								</template>
 							</Draggable>
 						</ListRows>
-						<ListSelectBanner class="lms-select-banner">
+						<ListSelectBanner>
 							<template #actions="{ unselectAll, selections }">
 								<div class="flex gap-2">
 									<Button

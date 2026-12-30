@@ -8,7 +8,7 @@
 		:transform="toPersonOptions"
 		:extraOptions="knownSelected"
 		:placeholder="__('Add instructors')"
-		:aria-label="__('Instructors')"
+		:aria-label="triggerName"
 		variant="ghost"
 		v-bind="$attrs"
 		class="rounded-4"
@@ -120,6 +120,12 @@ const summary = computed(() =>
 	instructors.value.length
 		? summarisePeople(instructors.value.map((id) => describe(id).label))
 		: __('Add instructors')
+)
+// An aria-label replaces the visible text, so it has to carry who is picked
+const triggerName = computed(() =>
+	instructors.value.length
+		? `${__('Instructors')}: ${summary.value}`
+		: summary.value
 )
 
 function openMemberModal(close: () => void): void {
