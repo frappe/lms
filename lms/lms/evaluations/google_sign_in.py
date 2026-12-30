@@ -14,6 +14,7 @@ from lms.lms.evaluations.google_calendar import (
 	get_pending_sign_in,
 	set_pending_sign_in,
 )
+from lms.lms.evaluations.jobs import FAILED_INVITES_CACHE
 from lms.lms.utils import get_lms_route
 
 
@@ -160,6 +161,8 @@ def save_calendar_tokens(calendar: Document, code: str, redirect_uri: str, conne
 		calendar.enable = 1
 		calendar.push_to_google_calendar = 1
 	frappe.cache.delete_value(f"{GOOGLE_TOKEN_CHECK_CACHE}:{calendar.name}")
+	# Bookings that failed on the old sign-in are tried again at the next run, not a day later.
+	frappe.cache.delete_keys(FAILED_INVITES_CACHE)
 	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own calendar, checked in google_calendar_callback
 	calendar.save(ignore_permissions=True)
 	return True
