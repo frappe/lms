@@ -103,7 +103,7 @@ import {
 	InputLabel,
 	useInputLabeling,
 } from 'frappe-ui/experimental'
-import { Image, Video } from 'lucide-vue-next'
+import { Image, Video } from '@lucide/vue'
 import { computed } from 'vue'
 import { safeUrl } from '@/utils/safeUrl'
 import { uploadErrorMessage } from '@/utils/uploadErrorMessage'

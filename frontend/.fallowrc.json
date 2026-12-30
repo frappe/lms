@@ -6,7 +6,6 @@
 		"@codemirror/lang-python",
 		"@codemirror/language",
 		"echarts",
-		"unplugin-auto-import",
 		"unplugin-icons",
 		"unplugin-vue-components",
 		"~icons"

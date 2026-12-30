@@ -126,7 +126,7 @@
 import { computed, inject } from 'vue'
 import { HoverCard, Button } from 'frappe-ui'
 import { useFrappeGetCall } from '@/data'
-import { LinkedinIcon, Twitter } from 'lucide-vue-next'
+import { LinkedinIcon, Twitter } from '@/utils/lucideIcons'
 import { sessionStore } from '@/stores/session'
 import { decodeEntities } from '@/utils'
 import { getLmsRoute } from '@/utils/basePath'

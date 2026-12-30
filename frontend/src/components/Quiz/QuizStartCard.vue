@@ -282,7 +282,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Alert, Button } from 'frappe-ui'
-import { CalendarClock, Lock, Timer } from 'lucide-vue-next'
+import { CalendarClock, Lock, Timer } from '@lucide/vue'
 import FeedbackBanner from '@/components/Assessment/FeedbackBanner.vue'
 import QuizStats from '@/components/Assessment/QuizStats.vue'
 import ProctoringMonitor from '@/components/ProctoringMonitor.vue'

@@ -76,7 +76,7 @@ import {
 	InputLabel,
 	useInputLabeling,
 } from 'frappe-ui/experimental'
-import * as icons from 'lucide-vue-next'
+import * as icons from '@/utils/lucideIcons'
 import { ref, computed, onMounted } from 'vue'
 
 const iconQuery = ref('')
@@ -84,8 +84,13 @@ const selectedIcon = ref('')
 const search = ref(null)
 const emit = defineEmits(['update:modelValue'])
 
+// The package also exports helpers, which are not icons
+const iconNames = Object.keys(icons).filter(
+	(name) => /^[A-Z]/.test(name) && !['Icon', 'LUCIDE_CONTEXT'].includes(name)
+)
+
 const iconArray = ref(
-	Object.keys(icons)
+	[...iconNames]
 		.sort(() => 0.5 - Math.random())
 		.slice(0, 100)
 		.reduce((result, key) => {
@@ -143,7 +148,7 @@ const filteredIcons = computed(() => {
 		return iconArray.value
 	}
 
-	return Object.keys(icons)
+	return iconNames
 		.filter((icon) =>
 			icon.toLowerCase().includes(iconQuery.value.toLowerCase())
 		)

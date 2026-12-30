@@ -1,4 +1,4 @@
-import { CodeXml } from 'lucide-vue-next'
+import { CodeXml } from '@lucide/vue'
 import { registerDirectives } from '@/directives'
 import { createApp, h } from 'vue'
 import { escapeHTML } from '@/utils/format'

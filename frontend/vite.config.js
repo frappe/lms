@@ -77,10 +77,11 @@ export default defineConfig(async ({ mode }) => {
 				},
 				manifest: false,
 			}),
-			// pdf.js needs cMaps (JPEG2000/JBIG2 + CJK) and standard_fonts (non-embedded
-			// fonts) as sibling assets, or those PDFs render blank and look like a pdf.js
-			// bug. Copy them under pdfjs/; PdfBlock.vue points cMapUrl/standardFontDataUrl
-			// at `${BASE_URL}pdfjs/...`. Served in dev too (static-copy dev middleware).
+			// pdf.js needs cMaps (CJK), standard_fonts (non-embedded fonts) and wasm
+			// (JPEG2000/JBIG2 scans) as sibling assets, or those PDFs render blank and
+			// look like a pdf.js bug. Copy them under pdfjs/; PdfBlock.vue points
+			// cMapUrl/standardFontDataUrl/wasmUrl at `${BASE_URL}pdfjs/...`. Served in
+			// dev too (static-copy dev middleware).
 			viteStaticCopy({
 				targets: [
 					// stripBase: the plugin keeps the source path under dest
@@ -93,6 +94,11 @@ export default defineConfig(async ({ mode }) => {
 					{
 						src: 'node_modules/pdfjs-dist/standard_fonts/*',
 						dest: 'pdfjs/standard_fonts',
+						rename: { stripBase: true },
+					},
+					{
+						src: 'node_modules/pdfjs-dist/wasm/{jbig2,openjpeg,qcms}*',
+						dest: 'pdfjs/wasm',
 						rename: { stripBase: true },
 					},
 				],

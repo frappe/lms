@@ -35,7 +35,7 @@
 
 <script setup>
 import { computed, markRaw } from 'vue'
-import { CircleDashed, Ellipsis } from 'lucide-vue-next'
+import { CircleDashed, Ellipsis } from '@lucide/vue'
 import toolLogos from '@/assets/images/persona-icons'
 
 const props = defineProps({

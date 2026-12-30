@@ -158,7 +158,7 @@ import {
 	toast,
 } from 'frappe-ui'
 import { useEventListener } from '@vueuse/core'
-import { CircleCheck } from 'lucide-vue-next'
+import { CircleCheck } from '@lucide/vue'
 import { computed, reactive, ref } from 'vue'
 import { useTelemetry } from '@framework/ui/telemetry/index'
 import { useFrappe, useFrappeGetCall } from '@/data'
