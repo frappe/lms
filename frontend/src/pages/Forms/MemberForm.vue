@@ -36,28 +36,15 @@
 					<div class="text-p-sm-medium text-ink-gray-7">
 						{{ __('Roles') }}
 					</div>
-					<div class="grid md:grid-cols-2 gap-x-6 gap-y-3">
-						<BooleanSwitch
-							size="sm"
-							:label="__('Student')"
-							v-model="roles.lms_student"
+					<SkeletonOverlay :active="memberFetch.loading && !memberFetch.data">
+						<template #skeleton>
+							<FormSkeleton :fields="0" :switches="4" :columns="2" />
+						</template>
+						<RoleSwitches
+							:model-value="roles"
+							@toggle="(key, value) => (roles[key] = value)"
 						/>
-						<BooleanSwitch
-							size="sm"
-							:label="__('Course Creator')"
-							v-model="roles.course_creator"
-						/>
-						<BooleanSwitch
-							size="sm"
-							:label="__('Evaluator')"
-							v-model="roles.batch_evaluator"
-						/>
-						<BooleanSwitch
-							size="sm"
-							:label="__('Moderator')"
-							v-model="roles.moderator"
-						/>
-					</div>
+					</SkeletonOverlay>
 				</div>
 			</div>
 		</template>
@@ -77,24 +64,28 @@
 import { call, createResource, FormControl, toast } from 'frappe-ui'
 import type { FrappeResourceError } from 'frappe-ui'
 import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
-import { useOnboarding } from '@framework/ui/components/Onboarding/index'
-import { seesOnboarding } from '@/utils/onboarding'
 import { useTelemetry } from '@framework/ui/telemetry/index'
-import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
+import RoleSwitches from '@/components/Controls/RoleSwitches.vue'
+import FormSkeleton from '@/components/Skeletons/FormSkeleton.vue'
+import SkeletonOverlay from '@/components/Skeletons/SkeletonOverlay.vue'
 import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import { useFormRoute } from '@/composables/useFormRoute'
 import { notifyMembersChanged } from '@/stores/members'
+import {
+	ROLE_ROWS,
+	noRoles,
+	type MemberRoleKey,
+} from '@/components/Settings/Members/members'
 import { cleanError } from '@/utils'
 import type { Resource, SessionUser } from '@/types'
 
-type MemberRow = { name: string; roles?: string[] }
+type MemberRow = { name: string; email: string; roles?: string[] }
 
 const props = defineProps<{ memberID: string }>()
 
 const user = inject<SessionUser>('$user')!
 const { capture } = useTelemetry()
-const { updateOnboardingStep } = useOnboarding('learning')
 
 // House style for a route that serves both create and edit
 // (`/job-opening/:jobName/edit`, JobForm.vue:147-149).
@@ -126,25 +117,20 @@ const refusal = computed(() => {
 	return ''
 })
 
-const ROLE_MAP: Record<string, string> = {
-	moderator: 'Moderator',
-	course_creator: 'Course Creator',
-	batch_evaluator: 'Batch Evaluator',
-	lms_student: 'LMS Student',
-}
+// The server's name for each role, keyed the same way `roles` is. Derived
+// from ROLE_ROWS rather than hand-duplicated, so this can't silently drift
+// from the desktop settings form's own mapping.
+const ROLE_MAP = Object.fromEntries(
+	ROLE_ROWS.map((row) => [row.key, row.role])
+) as Record<MemberRoleKey, string>
 
 const member = reactive({
-	email: isEdit.value ? props.memberID : '',
+	email: '',
 	first_name: '',
 	last_name: '',
 })
 
-const roles = reactive({
-	moderator: false,
-	course_creator: false,
-	batch_evaluator: false,
-	lms_student: false,
-})
+const roles = reactive(noRoles())
 
 const initialRoles = reactive({ ...roles })
 const submitting = ref(false)
@@ -178,6 +164,7 @@ const memberRow = computed<MemberRow | null>(() =>
 watch(
 	memberRow,
 	(found) => {
+		if (found) member.email = found.email
 		const current = found?.roles ?? []
 		for (const key of Object.keys(ROLE_MAP) as (keyof typeof roles)[]) {
 			roles[key] = current.includes(ROLE_MAP[key])
@@ -200,7 +187,10 @@ const errorMessage = (err: FrappeResourceError, fallback: string): string =>
 	cleanError(err.messages?.[0]) || fallback
 
 const assignRoles = async (userEmail: string) => {
-	for (const [key, checked] of Object.entries(roles)) {
+	for (const [key, checked] of Object.entries(roles) as [
+		MemberRoleKey,
+		boolean
+	][]) {
 		if (checked)
 			await call('lms.lms.api.save_role', {
 				user: userEmail,
@@ -226,7 +216,6 @@ const addMember = async () => {
 
 		await assignRoles(created.name)
 
-		if (seesOnboarding(user.data)) updateOnboardingStep('invite_students')
 		capture('user_added')
 		toast.success(__('Member added successfully'))
 		reloadMembers()

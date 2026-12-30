@@ -32,7 +32,7 @@ class LMSBadgeAssignment(Document):
 			{"badge": self.badge, "member": self.member, "name": ["!=", self.name]},
 		):
 			frappe.throw(
-				_("Badge {0} has already been assigned to this {1}.").format(self.badge, self.member)
+				_("Badge {0} has already been assigned to this {1}.").format(self.badge, self.member_name)
 			)
 
 	def validate_badge_criteria(self):

@@ -120,7 +120,7 @@ createDocumentResourceMock.mockImplementation((options: any) => {
 		doc: null as Doc | null,
 		originalDoc: null as Doc | null,
 		isDirty: false,
-		loading: false,
+		get: { loading: false },
 		reload: vi.fn(() => {
 			reloadSpy()
 			resource.doc = clone(server.doc)
@@ -236,7 +236,7 @@ vi.mock('frappe-ui', () => ({
 	},
 }))
 
-vi.mock('@/components/Layouts/PageHeader.vue', () => ({
+vi.mock('@/components/Layouts/pages/PageHeader.vue', () => ({
 	default: {
 		props: ['breadcrumbs', 'loading'],
 		template: `<header><slot name="actions" /></header>`,

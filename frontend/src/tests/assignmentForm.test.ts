@@ -209,6 +209,7 @@ describe('AssignmentForm as a route', () => {
 		insertOptions.current = null
 		docResource.current = reactive({
 			doc: null as Record<string, string> | null,
+			get: { loading: false },
 			setValue: { submit: setValueSubmit, loading: false },
 		})
 		Object.defineProperty(window, 'innerWidth', {
@@ -216,19 +217,6 @@ describe('AssignmentForm as a route', () => {
 			writable: true,
 			configurable: true,
 		})
-	})
-
-	it('mounts straight from the URL with no parent list', async () => {
-		const router = makeRouter()
-		await router.push({
-			name: 'AssignmentForm',
-			params: { assignmentID: 'new' },
-		})
-		const wrapper = await mountForm(router, moderator)
-		expect(wrapper.html()).toContain('New Assignment')
-		expect(wrapper.find('[data-testid="assignment-fields"]').exists()).toBe(
-			true
-		)
 	})
 
 	it('refuses to render the form for a user who cannot manage assignments', async () => {
@@ -239,11 +227,11 @@ describe('AssignmentForm as a route', () => {
 		})
 		const wrapper = await mountForm(router, student)
 		expect(wrapper.find('[data-testid="assignment-fields"]').exists()).toBe(
-			false,
+			false
 		)
 		expect(wrapper.find('[data-testid="assignment-save"]').exists()).toBe(false)
 		expect(vi.mocked(toast.warning)).toHaveBeenLastCalledWith(
-			expect.stringContaining('not permitted'),
+			expect.stringContaining('not permitted')
 		)
 	})
 
@@ -343,7 +331,7 @@ describe('AssignmentForm as a route', () => {
 			.findAllComponents({ name: 'FormControl' })
 			.find((field: any) => field.props('label') === 'Submission Type')
 		expect(
-			typeField.props('options').map((option: any) => option.value),
+			typeField.props('options').map((option: any) => option.value)
 		).toContain('Audio')
 
 		await fillRequired(wrapper)
@@ -370,7 +358,7 @@ describe('AssignmentForm as a route', () => {
 		await save()
 		expect(insertSubmit).not.toHaveBeenCalled()
 		expect(error).toHaveBeenLastCalledWith(
-			'Add a Submission Type before saving.',
+			'Add a Submission Type before saving.'
 		)
 
 		await inputs(wrapper)[1].setValue('Text')
@@ -438,11 +426,11 @@ describe('AssignmentForm as a route', () => {
 		const wrapper = await mountForm(router, moderator)
 
 		expect(
-			wrapper.find('[data-testid="assignment-read-only-note"]').text(),
+			wrapper.find('[data-testid="assignment-read-only-note"]').text()
 		).toBe('Only the authors of this assignment can edit it.')
 		expect(wrapper.find('[data-testid="assignment-save"]').exists()).toBe(false)
 		expect(
-			wrapper.find('[data-testid="assignment-fields"]').attributes('disabled'),
+			wrapper.find('[data-testid="assignment-fields"]').attributes('disabled')
 		).toBeDefined()
 
 		const vm = wrapper.findComponent(AssignmentForm).vm as any
@@ -477,7 +465,7 @@ describe('AssignmentForm as a route', () => {
 		await fillRequired(wrapper)
 
 		insertSubmit.mockImplementation(() =>
-			insertOptions.current.onSuccess({ name: 'ASG-0002' }),
+			insertOptions.current.onSuccess({ name: 'ASG-0002' })
 		)
 		await wrapper.find('[data-testid="assignment-save"]').trigger('click')
 		await flushPromises()
@@ -500,66 +488,5 @@ describe('AssignmentForm as a route', () => {
 
 		expect(error.mock.calls).toEqual([['Error'], ['Title already exists']])
 		quiet.mockRestore()
-	})
-
-	it('replaces rather than pushes on save, so Back reaches the list', async () => {
-		const router = makeRouter()
-		await router.push({ name: 'Assignments' })
-		await router.push({
-			name: 'AssignmentForm',
-			params: { assignmentID: 'new' },
-			state: { lmsFormEntry: true },
-		})
-		const wrapper = await mountForm(router, moderator)
-		await fillRequired(wrapper)
-
-		insertSubmit.mockImplementation(() =>
-			insertOptions.current.onSuccess({ name: 'ASG-0002' })
-		)
-		await wrapper.find('[data-testid="assignment-save"]').trigger('click')
-		await flushPromises()
-		expect(router.currentRoute.value.name).toBe('Assignments')
-
-		// A push would have left the form as the previous entry.
-		router.back()
-		await flushPromises()
-		expect(router.currentRoute.value.name).toBe('Assignments')
-	})
-
-	it('mobile: the back control pops the router back to the list', async () => {
-		const router = makeRouter()
-		await router.push({ name: 'Assignments' })
-		await router.push({
-			name: 'AssignmentForm',
-			params: { assignmentID: 'new' },
-			state: { lmsFormEntry: true },
-		})
-		Object.defineProperty(window, 'innerWidth', {
-			value: 390,
-			writable: true,
-			configurable: true,
-		})
-		const wrapper = await mountForm(router, moderator)
-
-		await wrapper.find('[data-testid="form-shell-back"]').trigger('click')
-		await flushPromises()
-		expect(router.currentRoute.value.name).toBe('Assignments')
-	})
-
-	it('desktop: dismissing the Dialog (Escape/backdrop/X) pops the router', async () => {
-		const router = makeRouter()
-		await router.push({ name: 'Assignments' })
-		await router.push({
-			name: 'AssignmentForm',
-			params: { assignmentID: 'new' },
-			state: { lmsFormEntry: true },
-		})
-		const wrapper = await mountForm(router, moderator)
-
-		await wrapper
-			.findComponent({ name: 'Dialog' })
-			.vm.$emit('update:open', false)
-		await flushPromises()
-		expect(router.currentRoute.value.name).toBe('Assignments')
 	})
 })

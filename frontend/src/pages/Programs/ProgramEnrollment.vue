@@ -6,6 +6,14 @@
 		:message="refusal"
 		@close="close"
 	>
+		<template #loading>
+			<span class="sr-only" role="status">{{ loadingAnnouncement }}</span>
+			<CardGridSkeleton
+				heading
+				:count="2"
+				columns="@2xl:grid-cols-2 @4xl:grid-cols-3"
+			/>
+		</template>
 		<template #default>
 			<div
 				v-if="program.data"
@@ -43,7 +51,9 @@
 					<div class="text-sm-semibold text-ink-gray-6">
 						{{ __('Courses in this Program') }}
 					</div>
-					<div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
+					<div
+						class="grid grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-3 gap-4 mt-2"
+					>
 						<div
 							v-for="course in program.data.courses"
 							:key="course.name"
@@ -101,6 +111,8 @@ import type { FrappeResourceError } from 'frappe-ui'
 import { computed, inject, onBeforeUnmount, onMounted } from 'vue'
 import FormShell from '@/components/FormShell.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
+import CardGridSkeleton from '@/components/Skeletons/CardGridSkeleton.vue'
+import { useLoadingAnnouncement } from '@/utils/a11y'
 import HeaderButton from '@/components/HeaderButton.vue'
 import { useFormRoute } from '@/composables/useFormRoute'
 import { sessionStore } from '@/stores/session'
@@ -150,6 +162,12 @@ onMounted(() => {
 })
 
 const loadingProgram = computed(() => !program.data && !program.error)
+
+// The region lives in the loading slot, so only the start is worth saying.
+const loadingAnnouncement = useLoadingAnnouncement(
+	() => loadingProgram.value,
+	() => ''
+)
 
 // There was no v-if on the card that opened this — StudentPrograms only ever
 // showed it under the "Published" tab, and that split is made server-side. So

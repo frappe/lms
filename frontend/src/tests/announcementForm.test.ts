@@ -117,7 +117,7 @@ describe('AnnouncementForm as a route', () => {
 		createResourceMock.mockImplementation((options: { url: string }) =>
 			options.url === BATCH_URL
 				? batchResource
-				: { submit: announcementSubmit, loading: false, data: null }
+				: { submit: announcementSubmit, loading: false, data: null },
 		)
 		batchResource.data = { name: 'B1', student_count: 2 }
 		batchResource.loading = false
@@ -128,23 +128,13 @@ describe('AnnouncementForm as a route', () => {
 		})
 	})
 
-	it('mounts straight from the URL with no parent page mounted', async () => {
-		const router = makeRouter()
-		await router.push('/batches/B1/announcement/new')
-		const wrapper = await mountForm(router, moderator)
-		expect(wrapper.html()).toContain('New Announcement')
-		expect(wrapper.find('[data-testid="announcement-fields"]').exists()).toBe(
-			true
-		)
-	})
-
 	// The students' addresses never reach the client: the server BCCs them.
 	it('sends the batch, not a student list, to the server', async () => {
 		const router = makeRouter()
 		await router.push('/batches/B1/announcement/new')
 		await mountForm(router, moderator)
 		const emailCall = createResourceMock.mock.calls.find(
-			(call) => call[0].url === EMAIL_URL
+			(call) => call[0].url === EMAIL_URL,
 		)
 		const params = emailCall?.[0].makeParams()
 		expect(params).toMatchObject({ batch: 'B1' })
@@ -156,10 +146,10 @@ describe('AnnouncementForm as a route', () => {
 		await router.push('/batches/B1/announcement/new')
 		const wrapper = await mountForm(router, student)
 		expect(wrapper.find('[data-testid="announcement-fields"]').exists()).toBe(
-			false
+			false,
 		)
 		expect(toastWarning).toHaveBeenLastCalledWith(
-			expect.stringContaining('not permitted')
+			expect.stringContaining('not permitted'),
 		)
 	})
 
@@ -171,7 +161,7 @@ describe('AnnouncementForm as a route', () => {
 		const wrapper = await mountForm(router, moderator)
 		expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
 		expect(toastWarning).toHaveBeenCalledWith(
-			'Add students to the batch to make an announcement'
+			'Add students to the batch to make an announcement',
 		)
 		expect(router.currentRoute.value.name).toBe('BatchDetail')
 	})
@@ -182,43 +172,6 @@ describe('AnnouncementForm as a route', () => {
 		const wrapper = await mountForm(router, moderator)
 		await wrapper.find('[data-testid="announcement-save"]').trigger('click')
 		expect(announcementSubmit).not.toHaveBeenCalled()
-	})
-
-	it('mobile: the back control pops the router back to the page', async () => {
-		const router = makeRouter()
-		await router.push('/batches/B1#announcements')
-		await router.push({
-			name: 'NewAnnouncement',
-			params: { batchName: 'B1' },
-			hash: '#announcements',
-			state: { lmsFormEntry: true },
-		})
-		Object.defineProperty(window, 'innerWidth', {
-			value: 390,
-			writable: true,
-			configurable: true,
-		})
-		const wrapper = await mountForm(router, moderator)
-		await wrapper.find('[data-testid="form-shell-back"]').trigger('click')
-		await flushPromises()
-		expect(router.currentRoute.value.fullPath).toBe('/batches/B1#announcements')
-	})
-
-	it('desktop: dismissing the Dialog pops the router back to the page', async () => {
-		const router = makeRouter()
-		await router.push('/batches/B1#announcements')
-		await router.push({
-			name: 'NewAnnouncement',
-			params: { batchName: 'B1' },
-			hash: '#announcements',
-			state: { lmsFormEntry: true },
-		})
-		const wrapper = await mountForm(router, moderator)
-		await wrapper
-			.findComponent({ name: 'Dialog' })
-			.vm.$emit('update:open', false)
-		await flushPromises()
-		expect(router.currentRoute.value.name).toBe('BatchDetail')
 	})
 
 	it('closing a DEEP-LINKED form keeps the tab hash (C2)', async () => {

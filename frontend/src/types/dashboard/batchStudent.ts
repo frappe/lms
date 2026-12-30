@@ -32,7 +32,6 @@ export type BatchStudentRow = {
 	total_assessments: number
 	evaluation: { status: EvaluationStatus; date: string | null }
 	certificate: string | null
-	certificate_course: string | null
 	on_track: boolean
 	at_risk: boolean
 	track: StudentTrack

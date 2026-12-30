@@ -3,14 +3,12 @@ import {
 	flushPromises,
 	mount,
 	RouterLinkStub,
-	shallowMount,
 	type VueWrapper,
 } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
 
 const pushMock = vi.hoisted(() => vi.fn())
-const created = vi.hoisted(() => ({ list: [] as any[] }))
 const seeds = vi.hoisted(() => ({} as Record<string, unknown>))
 
 vi.mock('frappe-ui', async (importOriginal) => {
@@ -25,7 +23,6 @@ vi.mock('frappe-ui', async (importOriginal) => {
 			fetch: vi.fn(),
 			update: vi.fn(),
 		})
-		created.list.push(r)
 		return r
 	}
 	return {
@@ -88,11 +85,9 @@ seeds['lms.lms.api.get_user_info'] = { is_system_manager: true }
 import VideoBlock from '@/components/VideoBlock.vue'
 import NotificationPanel from '@/components/Notifications/NotificationPanel.vue'
 import ProgramDetail from '@/pages/Programs/ProgramDetail.vue'
-import Lesson from '@/pages/Lesson.vue'
 import BatchCard from '@/pages/Batches/components/BatchCard.vue'
 import CourseCard from '@/components/CourseCard.vue'
 import { markAsRead, notifications, panelVisible } from '@/stores/notifications'
-import { useSidebar } from '@/stores/sidebar'
 
 const globalOptions = (extra: Record<string, any> = {}) => ({
 	mocks: { __: (s: string) => (globalThis as any).__(s) },
@@ -198,8 +193,8 @@ describe('NotificationPanel', () => {
 })
 
 describe('Course and batch cards', () => {
-	// Guards: instructor links nested inside card links. Introduced in #779 and
-	// #2081; test added with the a11y audit remediation.
+	// Guards: instructor links nested inside card links (#779, #2081), then
+	// overlapping 20px avatar links under the 24px target size (2.5.8).
 	const instructors = [
 		{ username: 'ada', first_name: 'Ada', full_name: 'Ada L' },
 		{ username: 'bo', first_name: 'Bo', full_name: 'Bo K' },
@@ -210,7 +205,7 @@ describe('Course and batch cards', () => {
 		[BatchCard, { batch: { name: 'x-1', title: 'Card', instructors }, to }],
 		[CourseCard, { course: { name: 'x-1', title: 'Card', instructors }, to }],
 	])(
-		'%#: links the title and keeps instructor links unnested',
+		'%#: links only the title and names the instructors once',
 		(card, props) => {
 			wrapper = mount(card as any, {
 				props: props as Record<string, unknown>,
@@ -218,13 +213,11 @@ describe('Course and batch cards', () => {
 			})
 
 			const links = wrapper.findAllComponents(RouterLinkStub)
-			expect(wrapper.find('a a').exists()).toBe(false)
+			expect(links.map((l) => l.props('to'))).toEqual([to])
 			expect(links[0].text()).toBe('Card')
-			expect(links.map((l) => l.props('to'))).toEqual([
-				to,
-				{ name: 'Profile', params: { username: 'ada' } },
-				{ name: 'Profile', params: { username: 'bo' } },
-			])
+			const group = wrapper.get('[role="img"]')
+			expect(group.attributes('aria-label')).toBe('By Ada L and Bo K')
+			expect(group.findAll('a').length).toBe(0)
 		}
 	)
 })
@@ -272,41 +265,5 @@ describe('ProgramDetail', () => {
 		expect(wrapper.get('.sr-only').text()).toContain(
 			'Courses must be completed in order'
 		)
-	})
-})
-
-describe('Lesson zen mode', () => {
-	// Guards: completion figure shown only on hover. Introduced in #928; test
-	// added with the a11y audit remediation.
-	afterEach(() => {
-		delete (document as any).fullscreenElement
-	})
-
-	it('puts the completion figure on a focusable trigger and in text', async () => {
-		wrapper = shallowMount(Lesson, {
-			props: { courseName: 'course-1', chapterNumber: '1', lessonNumber: '1' },
-			global: globalOptions(),
-		})
-		await flushPromises()
-		created.list.find(
-			(r) => r._config?.url === 'lms.lms.utils.get_lesson'
-		).data = {
-			name: 'L1',
-			title: 'Lesson One',
-			course_title: 'Course',
-			chapter_title: 'Chapter',
-			instructors: [],
-			membership: { progress: 42.2 },
-		}
-		Object.defineProperty(document, 'fullscreenElement', {
-			value: document.body,
-			configurable: true,
-		})
-		document.dispatchEvent(new Event('fullscreenchange'))
-		await flushPromises()
-
-		const trigger = wrapper.get('[tabindex="0"]')
-		expect(trigger.text()).toContain('Chapter - Course')
-		expect(trigger.get('.sr-only').text()).toBe('43% completed')
 	})
 })

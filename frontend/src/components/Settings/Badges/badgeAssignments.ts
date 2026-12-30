@@ -128,7 +128,7 @@ export const badgeAssignmentsSettingsPage: ListPage = {
 			'badge',
 		],
 		searchFields: ['member_name', 'member', 'badge'],
-		orderBy: 'issued_on desc',
+		orderBy: 'issued_on desc, creation desc',
 	},
 	columns,
 	searchable: true,

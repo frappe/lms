@@ -30,8 +30,6 @@ const {
 }))
 
 vi.mock('frappe-ui', () => ({
-	// version-16's PageHeader renders these.
-	Breadcrumbs: defineComponent({ setup: () => () => h('nav') }),
 	Badge: defineComponent({
 		setup:
 			(_p, { slots }) =>
@@ -139,6 +137,8 @@ vi.mock(
 	async (importOriginal) => ({
 		...(await importOriginal<object>()),
 		collectOutputs,
+		// These tests are about a run, so they run with the pause off.
+		RUNS_PAUSED: false,
 	})
 )
 

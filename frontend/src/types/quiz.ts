@@ -23,6 +23,10 @@ export interface QuizQuestionRow {
 
 export interface QuizDetails {
 	name: string
+	/** An AI course's check: the server picks this learner's questions afresh each attempt. */
+	personal_pick?: 0 | 1
+	/** Graded by an instructor; sent even when a schedule withholds the questions. */
+	is_open_ended?: boolean
 	title: string
 	duration: number
 	questions?: QuizQuestionRow[]
@@ -58,7 +62,6 @@ export type QuizAttempt = {
 	score_out_of: number
 	percentage: number
 	passing_percentage: number
-	idx?: number
 }
 
 /** What `lms_quiz.submit_quiz` returns. */
@@ -72,6 +75,13 @@ export interface QuizSubmissionResult {
 	correct?: number
 	wrong?: number
 	unanswered?: number
+	/** Each question of the attempt, in order; `correct` is null when not answered. */
+	answers?: QuizAnswerResult[]
+}
+
+export interface QuizAnswerResult {
+	question: string
+	correct: boolean | null
 }
 
 /** 1 correct, 2 partially correct, 0 wrong; undefined for an untouched option. */

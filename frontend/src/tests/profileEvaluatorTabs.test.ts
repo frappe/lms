@@ -40,7 +40,7 @@ vi.mock('frappe-ui', () => ({
 const { stub } = vi.hoisted(() => ({
 	stub: () => ({ default: { render: () => null } }),
 }))
-vi.mock('@/components/Layouts/PageHeader.vue', stub)
+vi.mock('@/components/Layouts/pages/PageHeader.vue', stub)
 vi.mock('@/components/HeaderButton.vue', stub)
 vi.mock('@/components/UserAvatar.vue', stub)
 vi.mock('@/components/NoPermission.vue', stub)

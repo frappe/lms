@@ -11,6 +11,8 @@ import EditorJS from '@editorjs/editorjs'
 import DragDrop from 'editorjs-drag-drop'
 import { enablePlyr, getEditorTools, getEditorTunes } from '@/utils'
 import { textDirection } from '@/utils/textDirection'
+import { loadEmbedConfig } from '@/utils/embeds/config'
+import { listenForIframePaste } from '@/utils/embeds/paste'
 
 const props = defineProps({
 	uploadContext: {
@@ -23,6 +25,10 @@ const emit = defineEmits(['change'])
 
 const holderRef = ref(null)
 let editor = null
+let isUnmounted = false
+// Settings decide which embeds render, so the editor is created once they load.
+let editorCreated = Promise.resolve()
+let stopIframePaste = () => {}
 
 // Clicking the empty area below the last block (the redactor's bottom padding)
 // drops the caret into a fresh block (or focuses the last one if it's already
@@ -75,6 +81,13 @@ function ensureTrailingBlock() {
 }
 
 onMounted(() => {
+	editorCreated = loadEmbedConfig().then(() => {
+		if (!isUnmounted) createEditor()
+	})
+})
+
+function createEditor() {
+	stopIframePaste = listenForIframePaste(holderRef.value, () => editor)
 	editor = new EditorJS({
 		holder: holderRef.value,
 		tools: getEditorTools(false, props.uploadContext),
@@ -103,9 +116,11 @@ onMounted(() => {
 			ensureTrailingBlock()
 		},
 	})
-})
+}
 
 onBeforeUnmount(() => {
+	isUnmounted = true
+	stopIframePaste()
 	holderRef.value?.removeEventListener('click', handleBelowLastBlockClick)
 	const instance = editor
 	editor = null
@@ -115,7 +130,7 @@ onBeforeUnmount(() => {
 defineExpose({
 	// All editor-instance access below is null-guarded: a debounced parent
 	// autosave can call these after onBeforeUnmount has nulled `editor`.
-	isReady: () => editor?.isReady ?? Promise.resolve(),
+	isReady: () => editorCreated.then(() => editor?.isReady),
 	render: async (data) => {
 		if (!editor) return
 		await editor.render(data)

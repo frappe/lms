@@ -4,21 +4,11 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils import today
 
 ONBOARDING_ROLES = ("System Manager", "Moderator")
+# What the admin who answers setup is given, so they can create courses and batches.
+SETUP_ROLES = ("Moderator", "Course Creator")
 
 
-@frappe.whitelist()
-def get_first_course() -> str | None:
-	frappe.only_for(ONBOARDING_ROLES)
-	course = frappe.get_all(
-		"LMS Course",
-		fields=["name"],
-		order_by="creation",
-		limit=1,
-	)
-	return course[0].name if course else None
-
-
-# The goal an admin picks in setup orders their getting-started checklist.
+# The goal an admin picks in setup.
 FIRST_GOAL = "lms_first_goal"
 # The choices the setup page offers, as `setupQuestions.js` names them.
 FIRST_GOALS = (
@@ -34,7 +24,7 @@ FIRST_GOALS = (
 def get_setup_state() -> dict:
 	"""Whether to send this admin to setup, and the goal they picked there."""
 	frappe.only_for(ONBOARDING_ROLES)
-	from lms.lms.telemetry import DEMO_COURSE_TITLE
+	from lms.lms.telemetry import own_courses
 
 	if not frappe.is_setup_complete():
 		from frappe.desk.page.setup_wizard.setup_wizard import get_setup_wizard_url
@@ -42,7 +32,7 @@ def get_setup_state() -> dict:
 		return {"needs_setup": True, "setup_url": get_setup_wizard_url()}
 
 	asked = frappe.db.get_single_value("LMS Settings", "persona_captured")
-	has_courses = frappe.db.count("LMS Course", {"title": ["!=", DEMO_COURSE_TITLE]})
+	has_courses = frappe.db.count("LMS Course", own_courses())
 	needs_password = needs_password_setup()
 	needs_questions = not asked and not has_courses
 	return {
@@ -136,10 +126,13 @@ def save_brand(name: str, logo: str | None = None) -> None:
 
 @frappe.whitelist(methods=["POST"])
 def save_setup(first_goal: str | None = None) -> None:
-	"""Mark setup as answered, and keep the goal for the checklist."""
+	"""Mark setup as answered, keep the goal for the checklist, and give the admin the LMS
+	roles that build courses, which a site owner otherwise lacks. Skipping setup ends here too."""
 	frappe.only_for("System Manager")
 	if first_goal and first_goal not in FIRST_GOALS:
 		frappe.throw(_("Pick one of the goals shown in setup."))
+	if missing := set(SETUP_ROLES) - set(frappe.get_roles()):
+		frappe.get_doc("User", frappe.session.user).add_roles(*missing)
 	if first_goal:
 		frappe.db.set_default(FIRST_GOAL, first_goal)
 	frappe.db.set_single_value("LMS Settings", "persona_captured", 1)

@@ -1,7 +1,7 @@
 <template>
 	<div
 		class="grid grid-cols-1 content-start gap-4 motion-safe:animate-pulse"
-		:class="{ 'md:grid-cols-2': columns === 2 }"
+		:class="{ '@2xl:grid-cols-2': columns === 2 }"
 		aria-hidden="true"
 	>
 		<div v-for="i in fields" :key="`field-${i}`" class="space-y-1.5">

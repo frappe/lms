@@ -75,6 +75,23 @@ describe('SwitchRow', () => {
 		expect(control(w).attributes('aria-checked')).toBe('false')
 	})
 
+	// Regression on this branch only, no upstream PR: settings switches kept their
+	// own row to get these. Added on fix/course-progress-enforcement (no PR yet).
+	it('flips the switch when the description is clicked', async () => {
+		const w = mount(SwitchRow, {
+			props: {
+				label: 'Enabled',
+				description: 'Shown to learners.',
+				modelValue: false,
+				'onUpdate:modelValue': (value: boolean) =>
+					w.setProps({ modelValue: value }),
+			},
+			attachTo: document.body,
+		})
+		await w.get('[data-testid="switch-description"]').trigger('click')
+		expect(control(w).attributes('aria-checked')).toBe('true')
+	})
+
 	it('keeps the caution out of the label so it does not toggle', async () => {
 		const onToggle = vi.fn()
 		const w = mount(SwitchRow, {

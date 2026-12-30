@@ -1043,12 +1043,14 @@ describe('Enroll Students dialog, end to end', () => {
 		await closePanel(wrapper)
 		submitAnswer = () => ({
 			added: ['a@x.com'],
-			errors: [{ member: 'b@x.com', error: 'Already paid' }],
+			errors: [
+				{ member: 'b@x.com', member_name: 'B', error: 'Already paid' },
+			],
 		})
 		await enroll(wrapper)
 		expect(toastMock.warning).toHaveBeenCalledWith(
 			'1 student enrolled, 1 student could not be enrolled',
-			{ description: 'b@x.com: Already paid' }
+			{ description: 'B: Already paid' }
 		)
 		expect(wrapper.emitted('close')).toBeUndefined()
 		expect(
@@ -1071,12 +1073,12 @@ describe('Enroll Students dialog, end to end', () => {
 		})
 		submitAnswer = () => ({
 			added: [],
-			errors: [{ member: 'a@x.com', error: 'Disabled' }],
+			errors: [{ member: 'a@x.com', member_name: 'A', error: 'Disabled' }],
 		})
 		await enroll(wrapper)
 		expect(toastMock.error).toHaveBeenCalledWith(
 			'1 student could not be enrolled',
-			{ description: 'a@x.com: Disabled' }
+			{ description: 'A: Disabled' }
 		)
 		expect(wrapper.findAll('[data-testid="student-row"]')).toHaveLength(1)
 	})

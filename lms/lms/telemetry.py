@@ -18,20 +18,27 @@ import frappe
 from frappe.utils.telemetry import capture
 from frappe.utils.telemetry.pulse.client import is_enabled as pulse_enabled
 
-DEMO_COURSE_TITLE = "A guide to Frappe Learning"
-DEMO_QUIZ_TITLE = "Do you know Frappe Learning?"
-DEMO_BATCH_TITLE = "Course Builders Cohort"
+# Sites set up before the example became an AI course have this one, found by its title.
+LEGACY_DEMO_COURSE_TITLE = "A guide to Frappe Learning"
+LEGACY_DEMO_QUIZ_TITLE = "Do you know Frappe Learning?"
+DEMO_COURSE_KEY = "lms_demo_course"
 DEMO_BATCH_KEY = "lms_demo_batch"
 
 
 def demo_batch() -> str | None:
 	"""The batch the demo created, kept by name: a real batch may have the same title."""
-	return frappe.db.get_default(DEMO_BATCH_KEY) or None
+	return _existing("LMS Batch", frappe.db.get_default(DEMO_BATCH_KEY))
+
+
+def _existing(doctype: str, name: str | None) -> str | None:
+	"""A saved name, unless its record is gone: defaults are cached past a rolled back setup."""
+	return name if name and frappe.db.exists(doctype, name) else None
 
 
 def forget_demo_batch(batch: str) -> None:
 	"""A deleted sample batch frees its name, and a real batch that takes it is not the sample."""
-	if batch == demo_batch():
+	# Read as saved: this runs after the delete, when `demo_batch` already finds no record.
+	if batch == frappe.db.get_default(DEMO_BATCH_KEY):
 		frappe.db.set_default(DEMO_BATCH_KEY, None)
 
 
@@ -92,7 +99,10 @@ def turned_off(doc, fieldname: str) -> bool:
 
 
 def demo_course() -> str | None:
-	return frappe.db.get_value("LMS Course", {"title": DEMO_COURSE_TITLE}, "name")
+	"""The example course setup made, kept by name: a real course may have the same title."""
+	return _existing("LMS Course", frappe.db.get_default(DEMO_COURSE_KEY)) or frappe.db.get_value(
+		"LMS Course", {"title": LEGACY_DEMO_COURSE_TITLE}, "name"
+	)
 
 
 def outside_demo(demo: str | None) -> dict:
@@ -100,28 +110,40 @@ def outside_demo(demo: str | None) -> dict:
 	return {"course": ["!=", demo]} if demo else {}
 
 
+def own_courses() -> dict:
+	"""Every course but the demo."""
+	demo = demo_course()
+	return {"name": ["!=", demo]} if demo else {}
+
+
 # Building a course
 
 
 @tracked
 def course_saved(doc, method=None):
-	if doc.title == DEMO_COURSE_TITLE:
+	if doc.name == demo_course():
 		return
-	own_courses = {"title": ["!=", DEMO_COURSE_TITLE]}
+	own = own_courses()
 	if doc.get_doc_before_save() is None:
-		send("course_created", doc, own_courses)
+		send("course_created", doc, own, built_with_ai=bool(doc.get("built_with_ai")))
 	if turned_on(doc, "published"):
 		# published_on stays set after an unpublish, so publishing any course
 		# again, this one included, is not a second first.
 		previous = doc.get_doc_before_save()
 		published_before = bool(previous and previous.published_on) or has_earlier(
-			doc, {**own_courses, "published_on": ["is", "set"]}
+			doc, {**own, "published_on": ["is", "set"]}
 		)
-		send("course_published", doc, milestone=True, is_first=not published_before)
+		send(
+			"course_published",
+			doc,
+			milestone=True,
+			is_first=not published_before,
+			built_with_ai=bool(doc.get("built_with_ai")),
+		)
 	elif turned_off(doc, "published"):
 		send("course_unpublished")
 	if turned_on(doc, "paid_course"):
-		send("paid_course_created", doc, {**own_courses, "paid_course": 1})
+		send("paid_course_created", doc, {**own, "paid_course": 1})
 
 
 @tracked
@@ -142,9 +164,10 @@ def lesson_created(doc, method=None):
 
 @tracked
 def quiz_created(doc, method=None):
-	if doc.title == DEMO_QUIZ_TITLE:
+	demo = demo_course()
+	if doc.title == LEGACY_DEMO_QUIZ_TITLE or (demo and doc.course == demo):
 		return
-	send("quiz_created", doc, {"title": ["!=", DEMO_QUIZ_TITLE]})
+	send("quiz_created", doc, {"title": ["!=", LEGACY_DEMO_QUIZ_TITLE], **outside_demo(demo)})
 
 
 @tracked
@@ -217,3 +240,192 @@ def payment_received(payment: str):
 		return
 	doc.doctype = "LMS Payment"
 	send("payment_received", doc, {"payment_received": 1}, payment_for=doc.payment_for_document_type)
+
+
+# Courses built with AI. Counts and flags only: no titles, goals or learners' words.
+
+
+@tracked
+def ai_connected(provider: str, source: str | None) -> None:
+	"""An admin connected an AI provider, and from where: home, Make it mine or settings."""
+	send(
+		"ai_connected",
+		milestone=True,
+		provider=provider,
+		source=source if source in AI_CONNECT_SOURCES else "other",
+	)
+
+
+AI_CONNECT_SOURCES = ("home", "make_it_mine", "settings")
+
+
+@tracked
+def ai_course_drafted(course, activities: list[dict]) -> None:
+	"""Lumi saved a plan into a course: what kinds of lessons, and whether material fed it."""
+	kinds = [activity.get("activity_type") for activity in activities]
+	send(
+		"ai_course_drafted",
+		course,
+		{"built_with_ai": 1, "ai_status": "Ready", **own_courses()},
+		with_material=bool(course.knowledge_base),
+		lessons=len(kinds),
+		roleplays=kinds.count("Role-play"),
+		scenarios=kinds.count("Scenario"),
+	)
+
+
+@tracked
+def ai_course_draft_failed() -> None:
+	send("ai_course_draft_failed")
+
+
+@tracked
+def example_made_mine(kind: str, with_document: bool) -> None:
+	"""The admin turned the example course, or batch, into their own draft."""
+	send("example_made_mine", kind=kind, with_document=with_document)
+
+
+def _learner_events(enrollment) -> bool:
+	"""A real learner in a real course: not the example's pretend learners, not an author's
+	own Student view."""
+	from lms.lms.student_view import STAFF_MEMBER_TYPE
+
+	return enrollment.member_type != STAFF_MEMBER_TYPE and enrollment.course != demo_course()
+
+
+VOICE_MODES = ("speak", "type", "unavailable")
+
+
+@tracked
+def ai_lesson_started(enrollment, kind: str, mode: str | None = None, again: bool = False) -> None:
+	"""A learner began a lesson with Lumi or a role-play, and how they chose to answer: speaking,
+	typing, or typing because their browser cannot record."""
+	if _learner_events(enrollment):
+		send("ai_lesson_started", kind=kind, mode=mode if mode in VOICE_MODES else "unknown", again=again)
+
+
+@tracked
+def ai_reply_failed(kind: str, error: Exception) -> None:
+	"""A learner's reply did not reach Lumi or the role-play character: the kind of error only."""
+	send("ai_reply_failed", kind=kind, error=type(error).__name__)
+
+
+@tracked
+def ai_lesson_finished(enrollment, evidence, **properties) -> None:
+	"""A lesson with Lumi, a role-play or a scenario done: how it went, as numbers."""
+	if _learner_events(enrollment):
+		send("ai_lesson_finished", kind=evidence.kind, passed=bool(evidence.passed), **properties)
+
+
+@tracked
+def ai_course_passed(enrollment, score: int) -> None:
+	if _learner_events(enrollment):
+		send("ai_course_passed", score=score)
+
+
+# Building a course with AI, step by step, to find where authors get stuck.
+
+MATERIAL_KINDS = ("file", "pdf", "web_page", "course")
+
+
+@tracked
+def ai_material_added(kind: str) -> None:
+	send("ai_material_added", kind=kind if kind in MATERIAL_KINDS else "other")
+
+
+@tracked
+def ai_material_read(kind: str, read: bool, pages: int = 0) -> None:
+	"""Reading one piece of material ended, read in full or stopped on an error."""
+	send("ai_material_read", kind=kind if kind in MATERIAL_KINDS else "other", read=read, pages=pages)
+
+
+@tracked
+def ai_course_draft_started(
+	rebuild: bool, reset_progress: bool, with_material: bool, with_goal: bool
+) -> None:
+	send(
+		"ai_course_draft_started",
+		rebuild=rebuild,
+		reset_progress=reset_progress,
+		with_material=with_material,
+		with_goal=with_goal,
+	)
+
+
+# What a background helper is asked for, by the event its end sends.
+AI_HELPER_EVENTS = {
+	"material_search": "ai_material_found",
+	"goal": "ai_goal_suggested",
+	"key_ideas": "ai_key_ideas_suggested",
+	"check_questions": "ai_check_questions_rewritten",
+}
+
+
+def ai_helper_ended(helper: str, session: str, state: dict, **properties) -> None:
+	"""A goal, key ideas or check questions Lumi was asked for came, or did not. Polls see the end
+	more than once; only the first sends."""
+	if state.get("running") or not tracking():
+		return
+	if not _first(f"lms_ai_helper_ended:{session}", 24 * 60 * 60):
+		return
+	send(AI_HELPER_EVENTS[helper], came=not state.get("error"), **properties)
+
+
+PLAN_LESSON_KINDS = ("lumi", "roleplay", "scenario", "quiz", "lesson")
+
+
+@tracked
+def ai_plan_lesson_edited(kind: str) -> None:
+	"""An author changed a lesson the plan made. Edits save as they are typed, so an author's
+	edits to one kind count once an hour."""
+	kind = kind if kind in PLAN_LESSON_KINDS else "other"
+	capture_once_in(f"ai_plan_lesson_edited_{kind}", "1h", event="ai_plan_lesson_edited", kind=kind)
+
+
+@tracked
+def ai_plan_lesson_removed(kind: str) -> None:
+	send("ai_plan_lesson_removed", kind=kind if kind in PLAN_LESSON_KINDS else "other")
+
+
+def capture_once_in(key: str, interval: str, event: str, **properties) -> None:
+	"""Sent at most once per `interval` for the user: Pulse keeps the last time per event name, so
+	`key` names the count apart from others of the same event."""
+	if not tracking():
+		return
+	from frappe.utils.telemetry.pulse.utils import parse_interval
+
+	if _first(f"lms_telemetry_once:{key}:{frappe.session.user}", parse_interval(interval)):
+		send(event, **properties)
+
+
+def _first(key: str, seconds: int) -> bool:
+	"""True for the first caller in `seconds`, across workers."""
+	# nosemgrep: frappe-cache-breaks-multitenancy - the key is made with make_key, which adds the site
+	return bool(frappe.cache.set(frappe.cache.make_key(key), 1, ex=seconds, nx=True))
+
+
+# Running a course built with AI.
+
+
+@tracked
+def ai_learner_signed_off() -> None:
+	send("ai_learner_signed_off")
+
+
+@tracked
+def ai_learner_reset(scope: str) -> None:
+	"""An admin started a learner over: the whole course, or one lesson."""
+	send("ai_learner_reset", scope=scope)
+
+
+@tracked
+def ai_course_report_viewed() -> None:
+	"""An admin opened how a course built with AI is going: once a day each."""
+	capture_once_in("ai_course_report_viewed", "1d", event="ai_course_report_viewed")
+
+
+@tracked
+def ai_course_acknowledged(enrollment) -> None:
+	"""A learner confirmed they read and understood a course they passed."""
+	if _learner_events(enrollment):
+		send("ai_course_acknowledged")

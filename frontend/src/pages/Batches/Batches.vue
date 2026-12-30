@@ -1,7 +1,6 @@
 <template>
 	<ListPage
 		:breadcrumbs="breadcrumbs"
-		:title="pageTitle"
 		:rows="batches.data || []"
 		:loading="batches.list.loading"
 		:total-count="batchCount"
@@ -12,56 +11,75 @@
 		:empty-title="emptyState?.title"
 		:empty-description="emptyState?.description"
 		:search-query="title"
-		:filtered="Boolean(currentCategory || certification)"
+		:filtered="Boolean(currentCategory || activeFilterCount)"
 		@load-more="batches.next()"
 		@clear-filters="clearFilters"
 	>
 		<template #actions>
 			<div v-if="canCreateBatch()" class="flex items-center gap-2">
-				<Button variant="subtle" @click="openBatchImport">
+				<Button
+					v-if="canImportData(user)"
+					variant="outline"
+					@click="openBatchImport"
+				>
+					<template #prefix>
+						<span class="lucide-upload size-4" />
+					</template>
 					{{ __('Import') }}
 				</Button>
 				<Button variant="solid" @click="openNewBatch">
 					<template #prefix>
 						<span class="lucide-plus size-4" />
 					</template>
-					{{ __('New Batch') }}
+					{{ __('New batch') }}
 				</Button>
 			</div>
 		</template>
 
-		<template #filters>
-			<TabButtons
-				v-if="user.data"
-				:options="batchTabs"
-				v-model="currentTab"
-				class="!w-fit shrink-0"
-			/>
-			<FormControl
-				v-model="title"
-				:placeholder="__('Search')"
-				:aria-label="__('Search')"
-				type="text"
+		<template #toolbar>
+			<ListToolbar
+				v-model:search="title"
+				v-model:tab="currentTab"
+				v-model:showFilters="showFilters"
+				:searchLabel="__('Search batches')"
+				:tabs="user.data ? batchTabs : []"
+				:activeFilterCount="activeFilterCount"
+				@clear="clearFilters"
 			>
-				<template #prefix>
-					<span class="lucide-search size-4 text-ink-gray-5" />
+				<template #filters>
+					<FilterSelect
+						v-model="price"
+						:label="__('Price')"
+						icon="lucide-tag"
+						:options="priceOptions"
+					/>
+					<FilterSelect
+						v-model="medium"
+						:label="__('Mode')"
+						icon="lucide-map-pin"
+						:options="mediumOptions"
+					/>
+					<FilterSelect
+						v-model="certification"
+						data-testid="certification-chip"
+						:label="__('Certification')"
+						icon="lucide-circle-check"
+						:empty-value="false"
+					/>
 				</template>
-			</FormControl>
-			<ClearableCombobox
-				v-if="categories.length"
-				v-model="currentCategory"
-				:options="categories.filter((c) => c.value)"
-				:placeholder="__('Category')"
-				:ariaLabel="__('Category')"
-				@update:modelValue="updateBatches()"
-			/>
-			<ToggleFilter
-				:modelValue="certification"
-				:label="__('Certification')"
-				:mobileLabel="__('Certification available')"
-				:tooltip="__('Only show batches that offer a certificate')"
-				@update:modelValue="setCertification"
-			/>
+				<SkeletonText
+					v-if="categories.loading && !categories.data"
+					text="text-p-sm py-1.5"
+					width="w-2/3"
+					class="motion-safe:animate-pulse"
+					aria-hidden="true"
+				/>
+				<CategoryChips
+					v-else-if="categoryOptions.length"
+					v-model="currentCategory"
+					:options="categoryOptions"
+				/>
+			</ListToolbar>
 		</template>
 
 		<template v-if="emptyState" #empty-actions>
@@ -72,6 +90,10 @@
 				docs="https://docs.frappe.io/learning/create-a-batch"
 				@create="newBatchFromEmptyState"
 			/>
+		</template>
+
+		<template #card-skeleton>
+			<CardSkeleton :lines="7" footer />
 		</template>
 
 		<template #card="{ row }">
@@ -85,35 +107,49 @@
 	<router-view />
 </template>
 <script setup>
+import CategoryChips from '@/components/CategoryChips.vue'
+import { useTabCategories } from '@/composables/useTabCategories'
 import {
 	Button,
 	createListResource,
 	createResource,
-	FormControl,
-	TabButtons,
 	usePageMeta,
 } from 'frappe-ui'
-import ClearableCombobox from '@/components/Controls/ClearableCombobox.vue'
-import ToggleFilter from '@/components/Controls/ToggleFilter.vue'
+import FilterSelect from '@/components/Controls/FilterSelect.vue'
+import ListToolbar from '@/components/Controls/ListToolbar.vue'
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { sessionStore } from '@/stores/session'
 import BatchCard from '@/pages/Batches/components/BatchCard.vue'
-import ListPage from '@/components/Layouts/ListPage.vue'
-import { openFormRoute } from '@/composables/useFormRoute'
+import CardSkeleton from '@/components/Skeletons/CardSkeleton.vue'
+import SkeletonText from '@/components/Skeletons/SkeletonText.vue'
+import ListPage from '@/components/Layouts/pages/ListPage.vue'
 import { setFormSource } from '@/composables/formTracking'
+import { canImportData } from '@/utils/dataImport'
+import { useFlowChanges } from '@/composables/useFlowChanges'
 import EmptyStateActions from '@/components/EmptyStateActions.vue'
 
 const user = inject('$user')
 const dayjs = inject('$dayjs')
 const { brand } = sessionStore()
 const start = ref(0)
-const categories = ref([])
 const currentCategory = ref(null)
 const title = ref('')
 const certification = ref(false)
+const price = ref('')
+const medium = ref('')
+const showFilters = ref(false)
 const filters = ref({})
-const is_student = computed(() => user.data?.is_student)
+const priceOptions = [
+	{ label: __('Any price'), value: '' },
+	{ label: __('Free'), value: 'free' },
+	{ label: __('Paid'), value: 'paid' },
+]
+const mediumOptions = [
+	{ label: __('Any mode'), value: '' },
+	{ label: __('Online'), value: 'Online' },
+	{ label: __('In person'), value: 'Offline' },
+]
 const isAdmin = computed(() =>
 	['is_moderator', 'is_instructor', 'is_evaluator'].some(
 		(role) => user.data?.[role]
@@ -122,7 +158,7 @@ const isAdmin = computed(() =>
 // A signed-in learner most often comes back for a batch they are in, and a
 // batch that has started is no longer under Upcoming.
 const currentTab = ref(
-	!isAdmin.value && is_student.value ? 'enrolled' : 'upcoming'
+	isAdmin.value ? 'upcoming' : user.data ? 'enrolled' : 'upcoming'
 )
 const orderBy = ref('start_date')
 const readOnlyMode = window.read_only_mode
@@ -130,15 +166,12 @@ const router = useRouter()
 
 onMounted(() => {
 	setFiltersFromQuery()
+	showFilters.value = Boolean(activeFilterCount.value)
 	updateBatches()
 	// TextInput emits on input and change; watched after query hydration to avoid a refetch.
-	watch(title, () => updateBatches())
-	categories.value = [
-		{
-			label: '',
-			value: null,
-		},
-	]
+	watch([title, currentCategory, certification, price, medium], () =>
+		updateBatches()
+	)
 })
 
 const setFiltersFromQuery = () => {
@@ -147,7 +180,25 @@ const setFiltersFromQuery = () => {
 	currentCategory.value = queries.get('category') || null
 	// `|| false` would keep the raw string, so ?certification=false read as on.
 	certification.value = queries.get('certification') === 'true'
+	price.value = ['free', 'paid'].includes(queries.get('price'))
+		? queries.get('price')
+		: ''
+	medium.value = ['Online', 'Offline'].includes(queries.get('mode'))
+		? queries.get('mode')
+		: ''
+	const tab = queries.get('tab')
+	if (tab && batchTabs.value.some((option) => option.value === tab))
+		currentTab.value = tab
 }
+
+const activeFilterCount = computed(
+	() => [price.value, medium.value, certification.value].filter(Boolean).length
+)
+
+const { categories, categoryOptions, loadCategories } = useTabCategories(
+	'lms.lms.utils.get_batch_categories',
+	currentCategory
+)
 
 const batches = createListResource({
 	doctype: 'LMS Batch',
@@ -167,24 +218,9 @@ const pageLength = computed({
 	},
 })
 
-const setCertification = (value) => {
-	certification.value = value
-	updateBatches()
-}
-
-const setCategories = (data) => {
-	let allCategories = data.map((batch) => batch.category)
-	allCategories = allCategories.filter(
-		(category, index) => allCategories.indexOf(category) === index && category
-	)
-	if (categories.value.length <= allCategories.length) {
-		updateCategories(data)
-	}
-}
-
-// Upcoming and Archived are settled against the current time in Python rather
-// than in the query, and `enrolled` is not a field, so only the endpoint that
-// resolves both can say how many batches a tab really holds.
+// Active, Upcoming and Archived are settled against the current time in Python
+// rather than in the query, and `enrolled` is not a field, so only the
+// endpoint that resolves both can say how many batches a tab really holds.
 const batchCountResource = createResource({
 	url: 'lms.lms.utils.get_batch_count',
 	makeParams: () => ({ filters: filters.value }),
@@ -195,23 +231,32 @@ const batchCountResource = createResource({
 
 const batchCount = computed(() => batchCountResource.data ?? null)
 
+useFlowChanges({
+	doctypes: ['LMS Batch'],
+	reload: () => {
+		batches.reload()
+		batchCountResource.reload()
+	},
+})
+
+// The watcher refetches once for however many of these change together.
 const clearFilters = () => {
 	currentCategory.value = null
 	certification.value = false
-	// The title watcher reloads on its own; reloading here as well fetches twice.
-	if (title.value) title.value = ''
-	else updateBatches()
+	price.value = ''
+	medium.value = ''
+	title.value = ''
 }
 
 const updateBatches = () => {
 	updateFilters()
+	loadCategories(filters.value)
 	batches.update({
 		filters: filters.value,
+		start: 0,
 		orderBy: orderBy.value,
 	})
-	batches.reload().then((data) => {
-		setCategories(data)
-	})
+	batches.reload()
 	// Nothing orders the responses, so a slow count for a tab the user has
 	// left would overwrite the current one.
 	batchCountResource.abort()
@@ -222,6 +267,7 @@ const updateFilters = () => {
 	updateCategoryFilter()
 	updateTitleFilter()
 	updateCertificationFilter()
+	updatePriceAndModeFilters()
 	updateTabFilter()
 	updateStudentFilter()
 	setQueryParams()
@@ -251,32 +297,58 @@ const updateCertificationFilter = () => {
 	}
 }
 
+const updatePriceAndModeFilters = () => {
+	if (price.value) filters.value['paid_batch'] = Number(price.value === 'paid')
+	else delete filters.value['paid_batch']
+	if (medium.value) filters.value['medium'] = medium.value
+	else delete filters.value['medium']
+}
+
+// Upcoming, In progress and Completed are settled to the day here; the server
+// settles the time of day from these same filter shapes.
+const staffTabFilters = () => {
+	const today = dayjs().format('YYYY-MM-DD')
+	return {
+		upcoming: {
+			filters: { start_date: ['>=', today], published: 1 },
+			orderBy: 'start_date',
+		},
+		active: {
+			filters: {
+				start_date: ['<=', today],
+				end_date: ['>=', today],
+				published: 1,
+			},
+			orderBy: 'start_date',
+		},
+		completed: { filters: { end_date: ['<', today] } },
+		unpublished: { filters: { published: 0 } },
+		created: { filters: { created: 1 } },
+	}
+}
+
 const updateTabFilter = () => {
 	orderBy.value = 'start_date'
 	if (!user.data) {
 		return
 	}
-	if (currentTab.value == 'enrolled' && is_student.value) {
+	if (currentTab.value == 'enrolled') {
 		filters.value['enrolled'] = 1
 		delete filters.value['start_date']
 		delete filters.value['end_date']
 		delete filters.value['published']
 		orderBy.value = 'start_date desc'
-	} else if (is_student.value) {
+	} else if (isAdmin.value) {
 		delete filters.value['enrolled']
-	} else {
+		delete filters.value['created']
 		delete filters.value['start_date']
+		delete filters.value['end_date']
 		delete filters.value['published']
-		orderBy.value = 'start_date desc'
-		if (currentTab.value == 'upcoming') {
-			filters.value['start_date'] = ['>=', dayjs().format('YYYY-MM-DD')]
-			filters.value['published'] = 1
-			orderBy.value = 'start_date'
-		} else if (currentTab.value == 'archived') {
-			filters.value['start_date'] = ['<=', dayjs().format('YYYY-MM-DD')]
-		} else if (currentTab.value == 'unpublished') {
-			filters.value['published'] = 0
-		}
+		const tab = staffTabFilters()[currentTab.value]
+		Object.assign(filters.value, tab?.filters)
+		orderBy.value = tab?.orderBy || 'start_date desc'
+	} else {
+		delete filters.value['enrolled']
 	}
 }
 
@@ -297,6 +369,8 @@ const setQueryParams = () => {
 		title: title.value,
 		category: currentCategory.value,
 		certification: certification.value,
+		price: price.value,
+		mode: medium.value,
 	}
 
 	Object.keys(filterKeys).forEach((key) => {
@@ -314,19 +388,6 @@ const setQueryParams = () => {
 	)
 }
 
-const updateCategories = (data) => {
-	data.forEach((batch) => {
-		if (
-			batch.category &&
-			!categories.value.find((category) => category.value === batch.category)
-		)
-			categories.value.push({
-				label: batch.category,
-				value: batch.category,
-			})
-	})
-}
-
 watch(currentTab, () => {
 	updateBatches()
 })
@@ -334,10 +395,11 @@ watch(currentTab, () => {
 const batchTabs = computed(() => {
 	if (isAdmin.value) {
 		return [
-			{ label: __('All'), value: 'all' },
 			{ label: __('Upcoming'), value: 'upcoming' },
-			{ label: __('Archived'), value: 'archived' },
-			{ label: __('Unpublished'), value: 'unpublished' },
+			{ label: __('In progress'), value: 'active' },
+			{ label: __('Completed'), value: 'completed' },
+			{ label: __('Drafts'), value: 'unpublished' },
+			{ label: __('Created'), value: 'created' },
 		]
 	}
 	const tabs = [
@@ -353,9 +415,11 @@ const batchTabs = computed(() => {
 	return tabs
 })
 
-const pageTitle = computed(() => {
-	const tab = batchTabs.value.find((t) => t.value === currentTab.value)
-	return tab?.title
+// Roles can land after setup, leaving staff on `enrolled`, which they have no tab for.
+watch(batchTabs, (tabs) => {
+	if (!tabs.some((tab) => tab.value === currentTab.value)) {
+		currentTab.value = tabs[0].value
+	}
 })
 
 const canCreateBatch = () => {
@@ -363,11 +427,9 @@ const canCreateBatch = () => {
 	return Boolean(user.data?.is_moderator || user.data?.is_evaluator)
 }
 
-// openFormRoute, not a bare router.push: it stamps the history entry so the
-// form's own close() pops it instead of replacing.
 const openNewBatch = () => {
 	setFormSource('header_button')
-	openFormRoute(router, { name: 'NewBatch' })
+	router.push({ name: 'NewBatch' })
 }
 // A new site's batch tabs are all empty, and the learner wording ("fresh
 // learning experiences are on the way") tells the person who would create
@@ -389,11 +451,11 @@ const emptyState = computed(() => {
 					'Published batches that start later show up here, so you can open sign-ups early.'
 				),
 			}
-		case 'archived':
+		case 'completed':
 			return {
-				title: __('No archived batches'),
+				title: __('No completed batches'),
 				description: __(
-					'Batches move here once they start, so you can look back at each group.'
+					'Batches move here once they end, so you can look back at each group.'
 				),
 			}
 		case 'unpublished':
@@ -410,7 +472,7 @@ const emptyState = computed(() => {
 
 function newBatchFromEmptyState() {
 	setFormSource('empty_state')
-	openFormRoute(router, { name: 'NewBatch' })
+	router.push({ name: 'NewBatch' })
 }
 
 const openBatchImport = () =>

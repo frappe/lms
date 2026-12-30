@@ -12,12 +12,14 @@
 		v-else-if="
 			certification.data &&
 			certification.data.membership &&
-			certification.data.paid_certificate &&
 			user.data?.is_student
 		"
 	>
 		<Button
-			v-if="!certification.data.membership.purchased_certificate"
+			v-if="
+				certification.data.paid_certificate &&
+				!certification.data.membership.purchased_certificate
+			"
 			:route="{
 				name: 'Billing',
 				params: {
@@ -28,12 +30,12 @@
 			class="w-full"
 		>
 			<template #prefix>
-				<span class="lucide-graduation-cap size-4" />
+				<span class="lucide-credit-card size-4" />
 			</template>
-			{{ __('Get Certified') }}
+			{{ __('Buy certificate') }}
 		</Button>
 		<Button
-			v-else-if="!certification.data.membership.certificate"
+			v-else-if="certification.data.can_book_evaluation"
 			:route="{
 				name: 'CourseCertification',
 				params: {
@@ -43,9 +45,9 @@
 			class="w-full"
 		>
 			<template #prefix>
-				<span class="lucide-graduation-cap size-4" />
+				<span class="lucide-calendar-check size-4" />
 			</template>
-			{{ __('Get Certified') }}
+			{{ __('Book evaluation') }}
 		</Button>
 	</div>
 </template>

@@ -8,7 +8,10 @@ import { defineComponent, h, reactive } from 'vue'
 const state = vi.hoisted(() => ({
 	assignment: null as Record<string, unknown> | null,
 	loading: false,
-	submission: null as { doc: Record<string, unknown> | null } | null,
+	submission: null as {
+		doc: Record<string, unknown> | null
+		setValue: { submit: (...args: unknown[]) => void }
+	} | null,
 }))
 
 vi.mock('frappe-ui', () => {
@@ -253,5 +256,44 @@ describe('the assignment card', () => {
 			'The schedule for this assignment has ended.'
 		)
 		expect(wrapper.find('[data-testid="url-input"]').exists()).toBe(false)
+	})
+})
+
+describe('grading a submission', () => {
+	const gradeWithSavedComments = async () => {
+		state.assignment = { title: 'Report', type: 'PDF', question: '<p>Q</p>' }
+		const wrapper = await mountAssignment(
+			evaluator,
+			learnerSubmission({ comments: '<p>Saved</p>' })
+		)
+		const comments = wrapper.findComponent('[data-testid="text-answer"]')
+		comments.vm.$emit('change', '<p>Draft</p>')
+		await flushPromises()
+		return { wrapper, comments }
+	}
+
+	it('keeps unsaved comments when the grade changes, and saves both', async () => {
+		const { wrapper, comments } = await gradeWithSavedComments()
+
+		// What the grade select's v-model does.
+		state.submission!.doc!.status = 'Pass'
+		await flushPromises()
+
+		expect(comments.text()).toBe('Draft')
+		const save = wrapper.findAll('button').find((b) => b.text() == 'Save')!
+		await save.trigger('click')
+		expect(state.submission!.setValue.submit).toHaveBeenCalledWith(
+			expect.objectContaining({ status: 'Pass', comments: '<p>Draft</p>' }),
+			expect.anything()
+		)
+	})
+
+	it('still shows the comments of a doc freshly loaded from the server', async () => {
+		const { comments } = await gradeWithSavedComments()
+
+		state.submission!.doc = learnerSubmission({ comments: '<p>Reloaded</p>' })
+		await flushPromises()
+
+		expect(comments.text()).toBe('Reloaded')
 	})
 })

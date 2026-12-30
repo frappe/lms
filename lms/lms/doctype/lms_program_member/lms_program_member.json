@@ -18,7 +18,8 @@
    "label": "Member",
    "options": "User",
    "permlevel": 1,
-   "reqd": 1
+   "reqd": 1,
+   "search_index": 1
   },
   {
    "fetch_from": "member.full_name",
@@ -41,7 +42,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-10-22 15:23:42.430380",
+ "modified": "2026-12-18 10:28:24.141834",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Program Member",

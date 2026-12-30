@@ -1,6 +1,6 @@
-import { config, flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Quiz from '@/components/Quiz.vue'
 
@@ -14,6 +14,9 @@ const resourceState = vi.hoisted(() => ({
 	quizError: null as any,
 	// Per-option verdict check_answer returns: 1 correct, 2 partial, 0 wrong.
 	checkAnswer: [] as unknown[],
+	// What frappe.client.get_list answers for the learner's attempts.
+	attempts: null as unknown[] | null,
+	resources: new Set<any>(),
 }))
 
 vi.mock('frappe-ui', async () => {
@@ -35,6 +38,14 @@ vi.mock('frappe-ui', async () => {
 			resourceState.request(options.url, params)
 
 			if (options.url === 'lms.lms.utils.get_quiz_with_questions') {
+				// A reload loop would never settle; stop answering so its test fails instead of hanging.
+				const quizReads = resourceState.request.mock.calls.filter(
+					([url]) => url === options.url
+				).length
+				if (quizReads > 10) {
+					resource.loading = false
+					return null
+				}
 				// Match a real network response: let the remounted component finish setup before the cached resource's original callbacks run.
 				await Promise.resolve()
 
@@ -48,6 +59,12 @@ vi.mock('frappe-ui', async () => {
 				const transformed = options.transform?.(raw)
 				resource.data = transformed == null ? raw : transformed
 				options.onSuccess?.(raw)
+			}
+
+			if (options.url === 'frappe.client.get_list' && resourceState.attempts) {
+				const raw = structuredClone(resourceState.attempts)
+				const transformed = options.transform?.(raw)
+				resource.data = transformed == null ? raw : transformed
 			}
 
 			resource.loading = false
@@ -70,7 +87,10 @@ vi.mock('frappe-ui', async () => {
 			reset: vi.fn(() => {
 				resource.data = null
 			}),
+			abort: vi.fn(),
+			url: options.url,
 		})
+		resourceState.resources.add(resource)
 
 		if (key) resourceState.cache.set(key, resource)
 		if (options.auto) void reload()
@@ -117,7 +137,13 @@ vi.mock('frappe-ui', async () => {
 			props: ['open'],
 			template: '<div v-if="open"><slot /></div>',
 		},
-		FormControl: empty,
+		// A real textarea, so a text answer can be typed and read back.
+		FormControl: {
+			inheritAttrs: false,
+			props: ['modelValue'],
+			emits: ['update:modelValue'],
+			template: `<div><textarea v-bind="$attrs" :value="modelValue ?? ''" @input="$emit('update:modelValue', $event.target.value)" /><slot /></div>`,
+		},
 		LoadingIndicator: empty,
 		Progress: empty,
 		Skeleton: empty,
@@ -126,6 +152,14 @@ vi.mock('frappe-ui', async () => {
 
 vi.mock('frappe-ui/experimental', () => ({
 	ListView: { template: '<div><slot /></div>' },
+}))
+
+vi.mock('@/components/QuizAttempts.vue', () => ({
+	default: {
+		name: 'QuizAttempts',
+		props: ['attempts', 'passMark', 'gradedLater'],
+		template: '<div />',
+	},
 }))
 
 vi.mock('@/components/ProgressBar.vue', () => ({
@@ -145,7 +179,7 @@ vi.stubGlobal('__', (value: string) => value)
 // `String.format` is supplied by Frappe in the browser runtime.
 String.prototype.format = function (...args: unknown[]) {
 	return this.replace(/\{(\d+)\}/g, (_match: string, index: number) =>
-		String(args[index])
+		String(args[index]),
 	)
 }
 
@@ -175,19 +209,6 @@ const quizResponse = () => ({
 	},
 })
 
-// Unmounts whatever a test left mounted: a live quiz keeps its pagehide listener
-// and would send a beacon during a later test.
-const roots: VueWrapper[] = []
-config.plugins.VueWrapper.install((wrapper) => {
-	if ((wrapper as unknown as { __app: unknown }).__app) roots.push(wrapper)
-	return {}
-})
-afterEach(() => {
-	for (const wrapper of roots.splice(0)) {
-		if (!wrapper.vm?.$.isUnmounted) wrapper.unmount()
-	}
-})
-
 let mountedQuizzes = 0
 
 // A distinct idPrefix per mount, as mountBlock gives each lesson block.
@@ -208,6 +229,8 @@ beforeEach(() => {
 	resourceState.response = quizResponse()
 	resourceState.checkAnswer = []
 	resourceState.quizError = null
+	resourceState.attempts = null
+	resourceState.resources.clear()
 	localStorage.clear()
 })
 
@@ -223,10 +246,10 @@ describe('Quiz with no questions', () => {
 		await flushPromises()
 
 		expect(wrapper.text()).toContain(
-			'This quiz has no questions available yet.'
+			'This quiz has no questions available yet.',
 		)
 		expect(
-			wrapper.findAll('button').some((b) => b.text() === 'Start Quiz')
+			wrapper.findAll('button').some((b) => b.text() === 'Start Quiz'),
 		).toBe(false)
 		;(wrapper.vm as any).startQuiz()
 		expect((wrapper.vm as any).activeQuestion).toBe(0)
@@ -245,7 +268,7 @@ describe('Quiz that fails to load', () => {
 		expect(wrapper.text()).toContain("You don't have access to this quiz")
 		expect(wrapper.text()).toContain('Ask your instructor to add you.')
 		expect(
-			wrapper.findAll('button').some((b) => b.text() === 'Try again')
+			wrapper.findAll('button').some((b) => b.text() === 'Try again'),
 		).toBe(false)
 	})
 
@@ -272,10 +295,10 @@ describe('Quiz remount', () => {
 		const first = mountQuiz()
 		await flushPromises()
 
-		expect(first.text()).toContain('Questions1')
+		expect(first.text()).toContain('1 question')
 		expect(first.text()).toContain('Start')
 		expect(first.text()).not.toContain(
-			'This quiz has no questions available yet.'
+			'This quiz has no questions available yet.',
 		)
 		expect(resourceState.request).toHaveBeenCalledTimes(1)
 		first.unmount()
@@ -285,13 +308,19 @@ describe('Quiz remount', () => {
 
 		expect(resourceState.request).toHaveBeenCalledTimes(2)
 		expect(resourceState.request.mock.calls).toEqual([
-			['lms.lms.utils.get_quiz_with_questions', { quiz: 'QUIZ-1' }],
-			['lms.lms.utils.get_quiz_with_questions', { quiz: 'QUIZ-1' }],
+			[
+				'lms.lms.utils.get_quiz_with_questions',
+				{ quiz: 'QUIZ-1', student_view: null },
+			],
+			[
+				'lms.lms.utils.get_quiz_with_questions',
+				{ quiz: 'QUIZ-1', student_view: null },
+			],
 		])
-		expect(second.text()).toContain('Questions1')
+		expect(second.text()).toContain('1 question')
 		expect(second.text()).toContain('Start')
 		expect(second.text()).not.toContain(
-			'This quiz has no questions available yet.'
+			'This quiz has no questions available yet.',
 		)
 
 		const start = second
@@ -333,7 +362,7 @@ const choicesQuizResponse = (count: number) => ({
 				is_correct_1: 1,
 				option_2: `Second option ${index + 1}`,
 			},
-		])
+		]),
 	),
 })
 
@@ -357,9 +386,9 @@ describe('Quiz in an author preview', () => {
 		const wrapper = mountQuiz({ preview: true })
 		await flushPromises()
 
-		const header = wrapper.findComponent({ name: 'AssessmentCardHeader' })
-		expect(header.exists()).toBe(true)
-		expect(header.props('preview')).toBe(false)
+		// The start screen is one card with its own head; the header strip
+		// comes back once the quiz is under way.
+		expect(wrapper.text()).not.toContain('Preview only')
 		wrapper.unmount()
 	})
 
@@ -378,7 +407,7 @@ describe('Quiz in an author preview', () => {
 			await flushPromises()
 
 			expect(resourceState.submits).not.toContain(
-				'lms.lms.doctype.lms_quiz.lms_quiz.submit_quiz'
+				'lms.lms.doctype.lms_quiz.lms_quiz.submit_quiz',
 			)
 			wrapper.unmount()
 		} finally {
@@ -415,7 +444,7 @@ describe('Quiz choices', () => {
 		expect(wrapper.text()).toContain('First option 1')
 		expect(wrapper.text()).toContain('Second option 1')
 		const firstOption = wrapper.findAll('label')[0]
-		expect(firstOption.find('.lucide-check-circle').exists()).toBe(true)
+		expect(firstOption.classes()).toContain('bg-surface-green-1')
 		wrapper.unmount()
 	})
 
@@ -434,6 +463,81 @@ describe('Quiz choices', () => {
 		expect(nameOf(first)).not.toBe(nameOf(second))
 		first.unmount()
 		second.unmount()
+	})
+})
+
+// Guards the last question's answer showing on the question the learner moves
+// to: leaving the last question skipped clearing it.
+describe('Quiz navigation from the last question', () => {
+	const goTo = async (wrapper: VueWrapper<any>, label: string) => {
+		await wrapper
+			.findAll('button')
+			.find((button) => button.text() === label)!
+			.trigger('click')
+		await flushPromises()
+	}
+	const checked = (wrapper: VueWrapper<any>) =>
+		wrapper
+			.findAll('input[type="radio"]')
+			.map((input) => (input.element as HTMLInputElement).checked)
+
+	it('leaves the target question blank and restores the last answer on return', async () => {
+		resourceState.response = choicesQuizResponse(2)
+		const wrapper = mountQuiz()
+		await flushPromises()
+		await startQuiz(wrapper)
+
+		await goTo(wrapper, '2')
+		await wrapper.findAll('input[type="radio"]')[1].trigger('change')
+		await goTo(wrapper, 'Previous')
+
+		expect(wrapper.text()).toContain('Question body 1')
+		expect(checked(wrapper)).toEqual([false, false])
+
+		await goTo(wrapper, '2')
+		expect(checked(wrapper)).toEqual([false, true])
+		wrapper.unmount()
+	})
+
+	// Question 2 is never opened: a blank text answer is saved on leaving a
+	// question, and reloading that would hide the leak.
+	it('does the same for a text answer on a question not opened yet', async () => {
+		const response = choicesQuizResponse(3)
+		Object.values(response.questions_by_name).forEach(
+			(question) => (question.type = 'User Input'),
+		)
+		resourceState.response = response
+		const wrapper = mountQuiz()
+		await flushPromises()
+		await startQuiz(wrapper)
+		const answer = () =>
+			(wrapper.get('textarea').element as HTMLTextAreaElement).value
+
+		await goTo(wrapper, '3')
+		await wrapper.get('textarea').setValue('Last answer')
+		await goTo(wrapper, 'Previous')
+
+		expect(wrapper.text()).toContain('Question body 2')
+		expect(answer()).toBe('')
+
+		await goTo(wrapper, '3')
+		expect(answer()).toBe('Last answer')
+		wrapper.unmount()
+	})
+
+	it('keeps the answer and marks it answered when its own step is clicked', async () => {
+		resourceState.response = choicesQuizResponse(2)
+		const wrapper = mountQuiz()
+		await flushPromises()
+		await startQuiz(wrapper)
+
+		await wrapper.findAll('input[type="radio"]')[1].trigger('change')
+		await goTo(wrapper, '1')
+
+		expect(checked(wrapper)).toEqual([false, true])
+		const step = wrapper.find('nav').findAll('button')[0]
+		expect(step.attributes('aria-label')).toBe('Question 1, answered')
+		wrapper.unmount()
 	})
 })
 
@@ -490,7 +594,7 @@ describe('Quiz card', () => {
 		expect(feedback.exists()).toBe(true)
 		expect(feedback.text()).toBe('Correct')
 		const firstOption = wrapper.findAll('label')[0]
-		expect(firstOption.find('.lucide-check-circle').exists()).toBe(true)
+		expect(firstOption.classes()).toContain('bg-surface-green-1')
 	})
 })
 
@@ -549,9 +653,9 @@ describe('Quiz for screen readers', () => {
 				.find((div) => div.element.innerHTML.trim() === 'Question body 1')!
 			expect(text.attributes('id')).toBeTruthy()
 			expect(wrapper.get(selector).attributes('aria-labelledby')).toBe(
-				text.attributes('id')
+				text.attributes('id'),
 			)
-		}
+		},
 	)
 
 	it.each([
@@ -579,14 +683,11 @@ describe('Quiz for screen readers', () => {
 					[i].findAll('.sr-only')
 					.map((s) => s.text())
 			expect([srText(0), srText(1)]).toEqual([first, second])
-			const icons = wrapper.findAll(
-				'label [class*="lucide-"][class*="-circle"]'
-			)
-			expect(icons.map((i) => i.attributes('aria-hidden'))).toContain('true')
-			expect(icons.every((i) => i.attributes('aria-hidden') === 'true')).toBe(
-				true
-			)
-		}
+			const tag = wrapper
+				.findAll('label')[0]
+				.find('[aria-hidden="true"].text-sm.font-medium')
+			expect(tag.text()).toBe('Your answer')
+		},
 	)
 
 	it('names each step with its answered state and exposes named progress', async () => {
@@ -635,7 +736,7 @@ describe('Quiz closed while submitting', () => {
 	const beaconReason = () => {
 		const [, body] = sendBeacon.mock.calls[0] as unknown as [
 			string,
-			URLSearchParams
+			URLSearchParams,
 		]
 		return body.get('submission_reason')
 	}
@@ -702,5 +803,69 @@ describe('Quiz closed while submitting', () => {
 
 		expect(submitButton().attributes('disabled')).toBeDefined()
 		wrapper.unmount()
+	})
+})
+
+describe('Quiz submission history', () => {
+	const attemptReads = () =>
+		resourceState.request.mock.calls.filter(
+			([url, params]) =>
+				url === 'frappe.client.get_list' &&
+				params?.doctype === 'LMS Quiz Submission',
+		)
+
+	it('loads past attempts for a quiz with unlimited attempts that shows its history', async () => {
+		resourceState.response.quiz.show_submission_history = 1
+		mountQuiz()
+		await flushPromises()
+		expect(attemptReads()).toHaveLength(1)
+	})
+
+	it('reads no attempts when nothing needs them', async () => {
+		mountQuiz()
+		await flushPromises()
+		expect(attemptReads()).toHaveLength(0)
+	})
+	it('asks for every attempt, not only the first page', async () => {
+		resourceState.response.quiz.show_submission_history = 1
+		mountQuiz()
+		await flushPromises()
+		expect(attemptReads()[0][1].limit_page_length).toBe(0)
+	})
+	it("aborts the old quiz's attempts request when the lesson switches quizzes", async () => {
+		resourceState.response.quiz.show_submission_history = 1
+		const wrapper = mountQuiz()
+		await flushPromises()
+		const attemptsResource = [...resourceState.resources].find(
+			(resource) => resource.url === 'frappe.client.get_list',
+		)
+		await wrapper.setProps({ quizName: 'QUIZ-2' })
+		expect(attemptsResource.abort).toHaveBeenCalled()
+	})
+	it('passes an open-ended quiz to the history as graded later', async () => {
+		resourceState.response.quiz.show_submission_history = 1
+		resourceState.response.quiz.is_open_ended = true
+		resourceState.attempts = [{ name: 'A1', percentage: 0 }]
+		const wrapper = mountQuiz()
+		await flushPromises()
+		expect(
+			wrapper.findComponent({ name: 'QuizAttempts' }).props('gradedLater'),
+		).toBe(true)
+	})
+})
+
+describe('Quiz with a personal pick and an attempt limit', () => {
+	const quizReads = () =>
+		resourceState.request.mock.calls.filter(
+			([url]) => url === 'lms.lms.utils.get_quiz_with_questions'
+		)
+
+	it('loads the quiz once instead of reloading it forever', async () => {
+		resourceState.response.quiz.personal_pick = 1
+		resourceState.response.quiz.max_attempts = 2
+		mountQuiz()
+		await flushPromises()
+		await flushPromises()
+		expect(quizReads()).toHaveLength(1)
 	})
 })

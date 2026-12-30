@@ -291,22 +291,22 @@ const MANIFEST: Record<string, Privacy[]> = {
 	'components/Controls/Uploader.vue': ['public'],
 	// The brand logo and the favicon, rendered on /login for Guest.
 	'components/Settings/BrandSettings.vue': ['public', 'public'],
-	'components/Controls/VideoPreviewField.vue': ['public', 'public'],
+	'components/Controls/VideoPreviewField.vue': ['public'],
 	'components/Modals/EditCoverImage.vue': ['public'],
-	'components/UnsplashImageBrowser.vue': ['public'],
-	'components/Courses/CourseThumbnailField.vue': ['public', 'public'],
-	// A course description and a batch's details are shown wherever the course
-	// or batch is, Guest included; a private image in them was a 403 for
-	// everyone but its uploader (#3213).
-	'components/Courses/CourseOverviewSection.vue': ['public'],
-	'pages/Forms/NewCourseForm.vue': ['public'],
-	'pages/Batches/BatchForm.vue': ['public'],
-	'pages/Forms/NewBatchForm.vue': ['public'],
+	// SettingImage.vue (a batch's share image) uploads through useImageUpload,
+	// which has no tag here; settingFields.test.ts asserts it uploads public.
+	// The course and batch "About" bodies are shown wherever the course or
+	// batch is, Guest included; a private image in them was a 403 for everyone
+	// but its uploader (#3213).
+	'components/InlineEdit/RichTextField.vue': ['public'],
 	// Deliberately not readable by other users.
 	'components/Assignment.vue': ['private', 'private', 'private'],
 	'components/Modals/JobApplicationModal.vue': ['private'],
 	// A trial admin's screenshot for Frappe support travels inside the email.
 	'components/Modals/TrialFeedbackModal.vue': ['private'],
+	// An AI course's material, which only its builders and the AI read.
+	// The document a new course is drafted from when the example becomes the admin's own.
+	'components/MakeItMinePanel.vue': ['private'],
 	'pages/Forms/ChapterForm.vue': ['private'],
 	'components/Notes/Notes.vue': ['private'],
 	// A gateway's attachment keeps the privacy SettingsFields gave it before the
@@ -373,6 +373,14 @@ describe('every uploader has the privacy the manifest states', () => {
 		for (const tag of withArrow) {
 			expect(tag.trimEnd().slice(-1)).toBe('>')
 		}
+	})
+
+	// The material menu uploads several files at once through FileUploadHandler, with no uploader
+	// tag to scan: material is what a course's own people read, so it stays private.
+	it('uploads course material as private files', () => {
+		const menu = readFileSync(resolve(SRC, 'components/Courses/AddMaterialMenu.vue'), 'utf8')
+		expect(menu).toContain('new FileUploadHandler()')
+		expect(menu).toMatch(/\.upload\(file, \{ private: true \}\)/)
 	})
 
 	it('matches the manifest exactly — no new, moved or flipped uploader', () => {

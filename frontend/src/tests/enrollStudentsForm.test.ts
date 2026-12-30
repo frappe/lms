@@ -1074,12 +1074,14 @@ describe('EnrollStudentsForm', () => {
 	it('on partial failure warns, stays open and keeps only the failed students', async () => {
 		const wrapper = mountForm()
 		await select(wrapper, AB)
-		const errors = [{ member: 'b@x.com', error: 'Already enrolled' }]
+		const errors = [
+			{ member: 'b@x.com', member_name: 'B', error: 'Already enrolled' },
+		]
 		respond(COURSE, { added: ['a@x.com'], errors })
 		await click(wrapper, 'enroll-submit')
 		expect(toastMock.warning).toHaveBeenCalledWith(
 			'1 student enrolled, 1 student could not be enrolled',
-			{ description: 'b@x.com: Already enrolled' },
+			{ description: 'B: Already enrolled' },
 		)
 		expect(wrapper.emitted('close')).toBeUndefined()
 		expect(byId(wrapper, 'enroll-submit').text()).toBe('Enroll 1 student')

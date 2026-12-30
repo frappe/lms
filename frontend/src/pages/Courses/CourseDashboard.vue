@@ -10,7 +10,8 @@
 		/>
 		<div
 			v-else
-			class="grid grid-cols-1 gap-5 lg:min-h-[30rem] lg:flex-1 lg:grid-cols-[minmax(0,1fr)_22rem] min-[1400px]:grid-cols-[minmax(0,1fr)_26rem] 2xl:grid-cols-[minmax(0,1fr)_30rem]"
+			class="grid shrink-0 grid-cols-1 gap-5 lg:min-h-[30rem]"
+			:class="gridClass"
 		>
 			<div class="flex min-w-0 flex-col gap-5 lg:min-h-0">
 				<DashboardKpiCards :kpis="kpis" :loading="!stats.data" />
@@ -20,6 +21,7 @@
 						:paid="isPaid"
 						:course-name="courseName"
 						:total-lessons="totalLessons"
+						:scored="builtWithAI"
 						@view-progress="openProgress"
 						@unenrolled="reloadAfterUnenroll"
 					/>
@@ -46,8 +48,14 @@
 			</div>
 		</div>
 	</div>
+	<LearnerProgressDialog
+		v-if="builtWithAI && showProgressModal && currentStudent"
+		v-model:open="showProgressModal"
+		:enrollment="currentStudent.enrollment"
+		@changed="stats.reload()"
+	/>
 	<CourseStudentSheet
-		v-if="showProgressModal && currentStudent"
+		v-else-if="showProgressModal && currentStudent"
 		v-model="showProgressModal"
 		:course-name="courseName"
 		:enrollment="currentStudent.enrollment"
@@ -63,13 +71,16 @@ import DashboardKpiCards from '@/components/Dashboard/DashboardKpiCards.vue'
 import DashboardEmptyState from '@/components/Dashboard/DashboardEmptyState.vue'
 import LoadError from '@/components/LoadError.vue'
 import { openFormRoute } from '@/composables/useFormRoute'
+import { useCourseFlowChanges } from '@/composables/useFlowChanges'
 import { syncDashboardState } from '@/composables/dashboard/useDashboard'
+import { useDashboardColumns } from '@/composables/dashboard/useDashboardColumns'
 import router from '@/router'
 import CourseActivityPanel from '@/pages/Courses/components/CourseActivityPanel.vue'
 import CourseFeedbackPanel from '@/pages/Courses/components/CourseFeedbackPanel.vue'
 import CourseStudentSheet from '@/pages/Courses/components/CourseStudentSheet.vue'
 import CourseFunnelPanel from '@/pages/Courses/components/CourseFunnelPanel.vue'
 import CourseStudentsPanel from '@/pages/Courses/components/CourseStudentsPanel.vue'
+import LearnerProgressDialog from '@/components/Courses/LearnerProgressDialog.vue'
 import {
 	percentChange,
 	pointChange,
@@ -96,6 +107,10 @@ const props = defineProps<{
 }>()
 
 const courseName = props.course.data?.name ?? ''
+// A course built with AI scores its learners: the dashboard shows the score, not certificates.
+const builtWithAI = Boolean(props.course.data?.built_with_ai)
+useCourseFlowChanges(props.course)
+const { gridClass } = useDashboardColumns()
 const stage = ref<StudentFilter | null>(null)
 const showProgressModal = ref<boolean>(false)
 const currentStudent = ref<CourseStudentRow | null>(null)
@@ -173,7 +188,7 @@ const KPI_TITLES = () => ({
 	enrolled: __('Enrolled'),
 	active: __('Active (7 days)'),
 	completion: __('Completion rate'),
-	certified: __('Certified'),
+	certified: builtWithAI ? __('Average score') : __('Certified'),
 })
 
 const countKpis = (data: CourseDashboardStats): Kpi[] => [
@@ -211,18 +226,30 @@ const countKpis = (data: CourseDashboardStats): Kpi[] => [
 		sparkline: sparkline('completion_rate', 'line'),
 		select: filterBy('finished', __('Show students who finished')),
 	},
-	{
-		key: 'certified',
-		title: KPI_TITLES().certified,
-		value: data.certified,
-		delta: percentChange(data.deltas.certificates),
-		deltaSuffix: '%',
-		fallbackCaption: __('{0}% of finishers').format(
-			String(percentOf(data.certified, data.completed))
-		),
-		sparkline: sparkline('certificates', 'bar'),
-		select: filterBy('certified', __('Show certified students')),
-	},
+	builtWithAI
+		? {
+				key: 'certified',
+				title: KPI_TITLES().certified,
+				value: data.average_score ?? null,
+				suffix: data.average_score === null ? '' : '%',
+				delta: null,
+				fallbackCaption: __('{0} of {1} passed').format(
+					String(data.passed ?? 0),
+					String(data.enrolled)
+				),
+		  }
+		: {
+				key: 'certified',
+				title: KPI_TITLES().certified,
+				value: data.certified,
+				delta: percentChange(data.deltas.certificates),
+				deltaSuffix: '%',
+				fallbackCaption: __('{0}% of finishers').format(
+					String(percentOf(data.certified, data.completed))
+				),
+				sparkline: sparkline('certificates', 'bar'),
+				select: filterBy('certified', __('Show certified students')),
+		  },
 ]
 
 const kpis = computed<Kpi[]>(() => {

@@ -101,6 +101,12 @@ class LMSQuizSubmission(Document):
 		if limit and len(self.result) > limit:
 			frappe.throw(_("This quiz takes answers to at most {0} questions.").format(limit))
 
+		from lms.lms.ai.quiz_pick import picked_for
+
+		picked = picked_for(self.quiz, self.member)
+		if picked and not answered <= set(picked):
+			frappe.throw(_("Answer the questions this attempt showed you."))
+
 	def validate_marks(self):
 		self.score = 0
 		for row in self.result:

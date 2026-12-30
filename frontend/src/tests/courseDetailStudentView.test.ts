@@ -20,14 +20,18 @@ const { passthrough, selection } = vi.hoisted(() => {
 vi.mock('@/stores/settings', () => ({ useSettings: () => ({}) }))
 vi.mock('@/stores/user', () => ({ usersStore: () => ({ userResource: {} }) }))
 vi.mock('@/stores/session', () => ({ sessionStore: () => ({ brand: {} }) }))
+vi.mock('@/composables/useDirtyGuard', () => ({
+	useUnsavedChangesGuard: vi.fn(),
+}))
 
 // frappe-ui's Button renders a RouterLink for `route`, which resolves it during
 // render. Doing the same here is what makes an unresolvable route throw.
 vi.mock('frappe-ui', async () => {
 	const { RouterLink } = await import('vue-router')
-	const { defineComponent, h } = await import('vue')
+	const { defineComponent, h, reactive } = await import('vue')
 	return {
-		createResource: () => ({ data: null, loading: false, reload: vi.fn() }),
+		createResource: () =>
+			reactive({ data: null, loading: false, reload: vi.fn() }),
 		usePageMeta: vi.fn(),
 		toast: { success: vi.fn(), error: vi.fn() },
 		Badge: passthrough,
@@ -54,8 +58,9 @@ vi.mock('@framework/ui/components/Onboarding/index', () => ({
 const { stub } = vi.hoisted(() => ({
 	stub: () => ({ default: { render: () => null } }),
 }))
-vi.mock('@/components/Layouts/TabbedDetailPage.vue', () => ({
+vi.mock('@/components/Layouts/pages/TabbedDetailPage.vue', () => ({
 	default: {
+		inheritAttrs: false,
 		setup(_: unknown, { slots }: { slots: Record<string, Function> }) {
 			return () => [
 				slots.actions?.({ tab: { key: 'editor' } }),
@@ -81,6 +86,14 @@ vi.mock('@/pages/Courses/CourseDashboard.vue', stub)
 vi.mock('@/pages/Courses/CourseForm.vue', stub)
 vi.mock('@/components/SkeletonLoader.vue', stub)
 vi.mock('@/components/LessonHelp.vue', stub)
+
+// The form owns a document resource; these tests are about the page shell.
+vi.mock('@/composables/useCourseForm', () => ({
+	useCourseForm: () => ({ isDirty: { value: false }, submit: vi.fn() }),
+}))
+vi.mock('@/components/Courses/CourseHeaderActions.vue', stub)
+vi.mock('@/components/InlineEdit/FormSaveButton.vue', stub)
+vi.mock('@/components/Courses/CourseStudentView.vue', stub)
 vi.mock('@/components/ShortcutTooltip.vue', stub)
 vi.mock('@/components/HeaderButton.vue', stub)
 
@@ -95,6 +108,7 @@ const mountWith = async (selected: Record<string, unknown>) => {
 				path: '/courses/:courseName',
 				name: 'CourseDetail',
 				component: CourseDetail,
+				props: true,
 			},
 			{
 				path: '/courses/:courseName/learn/:chapterNumber-:lessonNumber',

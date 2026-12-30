@@ -377,6 +377,7 @@ import {
 	relativeDay,
 	revealSection,
 } from '@/utils/dashboard/studentSheet'
+import { certificateUrl } from '@/utils/certificate'
 import type { LessonMark, SheetAction } from '@/utils/dashboard/studentSheet'
 import { useStudentReminder } from '@/composables/dashboard/useDashboard'
 import type { BatchState, BatchStudentDetail, StudentTrack } from '@/types'
@@ -735,20 +736,18 @@ const { reminder, sendReminder: submitReminder } = useStudentReminder(
 const sendReminder = (): void =>
 	submitReminder({ batch: props.batchName, enrollment: props.enrollment })
 
-const certificateUrl = computed<string>(() => {
+const certificateLink = computed<string>(() => {
 	const certificate = student.value?.evaluation_detail.certificate
 	if (!certificate) return ''
-	return `/courses/${encodeURIComponent(
-		certificate.course
-	)}/${encodeURIComponent(certificate.name)}`
+	return certificateUrl(certificate.name)
 })
 
 const primaryAction = computed<SheetAction>(() =>
-	certificateUrl.value
+	certificateLink.value
 		? {
 				label: __('View certificate'),
 				loading: false,
-				run: () => openExternal(certificateUrl.value),
+				run: () => openExternal(certificateLink.value),
 		  }
 		: {
 				label: __('Send reminder'),

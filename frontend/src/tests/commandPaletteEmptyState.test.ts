@@ -74,9 +74,7 @@ describe('typing with no results', () => {
 		await mountPalette()
 		const frames: string[] = []
 		const snap = (label: string) =>
-			frames.push(
-				`${label}=${paletteText().includes('No results') ? 'MSG' : '---'}`
-			)
+			frames.push(`${label}=${paletteText().includes('No results') ? 'MSG' : '---'}`)
 
 		// A deliberate typist: each letter pauses long enough to fire its own request.
 		let release: (v: any) => void = () => {}

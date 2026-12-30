@@ -11,7 +11,7 @@ import frappe
 from frappe import _
 from frappe.utils import get_datetime, get_url, now_datetime
 
-from lms.lms.telemetry import DEMO_COURSE_TITLE, send
+from lms.lms.telemetry import own_courses, send
 from lms.lms.utils import get_lms_route
 
 SENT_KEY = "lms_day1_email_sent"
@@ -43,7 +43,7 @@ class Day1Email:
 		self.admin = admin
 		self.courses = frappe.get_all(
 			"LMS Course",
-			filters={"title": ["!=", DEMO_COURSE_TITLE]},
+			filters=own_courses(),
 			fields=["name", "title", "published"],
 			order_by="modified desc",
 		)
@@ -59,7 +59,7 @@ class Day1Email:
 		if not step:
 			return
 		frappe.sendmail(
-			recipients=self.admin.name,
+			recipients=self.admin.email,
 			subject=step["subject"],
 			template="lms_day1_next_step",
 			args={"first_name": self.admin.first_name or _("there"), **step},
@@ -138,7 +138,7 @@ def first_admin():
 			["enabled", "=", 1],
 			["user_type", "=", "System User"],
 		],
-		fields=["name", "first_name", "creation", "last_active"],
+		fields=["name", "email", "first_name", "creation", "last_active"],
 		order_by="`tabUser`.`creation` asc",
 		limit=1,
 	)

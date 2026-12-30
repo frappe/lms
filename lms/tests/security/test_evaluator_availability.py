@@ -15,6 +15,7 @@ from lms.lms.api import (
 	ensure_evaluator_calendar,
 	get_evaluator_details,
 	google_calendar_callback,
+	google_callback_uri,
 	save_evaluator_availability,
 	set_evaluator_unavailability,
 	update_evaluator_calendar,
@@ -1275,3 +1276,16 @@ class TestEvaluatorCalendarSettings(BaseTestUtils):
 			disconnect_evaluator_calendar()
 
 		self.assertEqual(frappe.db.get_value("Google Calendar", name, "enable"), 0)
+
+
+class TestGoogleCallbackUri(BaseTestUtils):
+	def test_the_redirect_uri_matches_frappes_own_calendar_callback(self):
+		# Google accepts only the redirect URI the site registered, and version-16
+		# registers Frappe's calendar callback in the `?cmd=` form.
+		with patch("frappe.utils.get_request_site_address", return_value="https://lms.test"):
+			uri = google_callback_uri()
+
+		self.assertEqual(
+			uri,
+			"https://lms.test?cmd=frappe.integrations.doctype.google_calendar.google_calendar.google_callback",
+		)

@@ -1,9 +1,18 @@
-// @vitest-environment jsdom
+// @vitest-environment node
 // Guards a run waiting out the full 20s timeout after the runner dropped it.
 // Came with the runner script ignoring a closed socket (seen when Falcon's
 // containers could not start). Added on fix-1 with the close listener.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { runLiveCode } from '@/pages/ProgrammingExercises/liveCode'
+
+// These tests are about a run, so they run with the pause off.
+vi.mock(
+	'@/pages/ProgrammingExercises/exerciseRunFlow',
+	async (importOriginal) => ({
+		...(await importOriginal<object>()),
+		RUNS_PAUSED: false,
+	})
+)
 
 type Message = { msgtype: string; file?: string; data?: string }
 

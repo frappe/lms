@@ -15,6 +15,7 @@
   "discount_type",
   "percentage_discount",
   "fixed_amount_discount",
+  "currency",
   "section_break_ixxu",
   "usage_limit",
   "column_break_dcvj",
@@ -99,6 +100,14 @@
    "mandatory_depends_on": "eval:doc.discount_type=='Fixed Amount'"
   },
   {
+   "depends_on": "eval:doc.discount_type=='Fixed Amount'",
+   "description": "The currency the amount is in. Leave blank for the item's regular currency.",
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency"
+  },
+  {
    "default": "0",
    "fieldname": "redemption_count",
    "fieldtype": "Int",
@@ -114,8 +123,8 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-02-03 10:50:23.387175",
- "modified_by": "sayali@frappe.io",
+ "modified": "2026-12-01 10:00:00.000000",
+ "modified_by": "Administrator",
  "module": "LMS",
  "name": "LMS Coupon",
  "naming_rule": "Random",

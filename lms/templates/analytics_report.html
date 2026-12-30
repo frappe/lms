@@ -69,6 +69,24 @@
 	{%- endif %}
 	{%- endif %}
 
+	{%- if lessons %}
+	<div style="{{ section }}">{{ _("Lessons") }}</div>
+	<table style="width: 100%; border-collapse: collapse;">
+		<tr>
+			<th style="{{ head }} width: 6%;">#</th>
+			<th style="{{ head }}">{{ _("Lesson") }}</th>
+			<th style="{{ head }} width: 20%; text-align: {{ end }};">{{ _("Completed by") }}</th>
+		</tr>
+		{%- for row in lessons %}
+		<tr style="page-break-inside: avoid;">
+			<td style="{{ cell }} {{ muted }}">{{ loop.index }}</td>
+			<td style="{{ cell }}">{{ row.title }}</td>
+			<td style="{{ cell }} text-align: {{ end }};">{{ row.completed }}</td>
+		</tr>
+		{%- endfor %}
+	</table>
+	{%- endif %}
+
 	<div style="{{ section }}">{{ _("Students") }} <span style="font-weight: 400; {{ muted }}">({{ report.table_rows | length }})</span></div>
 	{%- if report.table_rows %}
 	<table style="width: 100%; border-collapse: collapse; font-size: 11px;">

@@ -10,6 +10,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { lessonNav } from '@/utils/lessonNav'
 import Quiz from '@/components/Quiz.vue'
 
 const SUBMIT_URL = 'lms.lms.doctype.lms_quiz.lms_quiz.submit_quiz'
@@ -158,9 +159,9 @@ String.prototype.format = function (...args: unknown[]) {
 	return this.replace(/\{(\d+)\}/g, (_: string, i: number) => String(args[i]))
 }
 
-const mountQuiz = () =>
+const mountQuiz = (props: Record<string, unknown> = {}) =>
 	mount(Quiz, {
-		props: { quizName: 'quiz-a' },
+		props: { quizName: 'quiz-a', ...props },
 		global: {
 			provide: { $user: { data: { name: 'student@example.com' } } },
 			mocks: { __: (s: string) => s },
@@ -536,13 +537,15 @@ describe('Quiz.vue result', () => {
 		await runDeferredSubmit()
 
 		const text = wrapper.text()
-		expect(wrapper.get('[data-testid="quiz-verdict"]').text()).toBe('Failed')
+		expect(wrapper.get('[data-testid="quiz-verdict"]').text()).toBe(
+			'Not passed yet'
+		)
 		expect(text).toContain('8 of 20 marks')
 		expect(text).toContain('40%')
 		expect(wrapper.get('[data-testid="answer-counts"]').text()).toContain(
 			'4 correct'
 		)
-		expect(text).toContain('5 wrong')
+		expect(text).toContain('5 to revisit')
 		expect(text).toContain('1 not answered')
 		expect(tryAgain(wrapper)).toBeDefined()
 		// Once, by Try again, not again in the header.
@@ -551,6 +554,33 @@ describe('Quiz.vue result', () => {
 		expect(text).not.toContain('pass at')
 		wrapper.unmount()
 	})
+
+	// A quiz in an AI lesson ends with the lesson's Previous and Next, which the page leaves
+	// to it; on its own page, or in a lesson that shows them already, it adds none.
+	it.each([
+		[true, true, true],
+		[false, true, false],
+		[true, false, false],
+	])(
+		'in a lesson %s, offered %s, shows lesson buttons %s',
+		async (inLesson, offered, shown) => {
+			Object.assign(lessonNav, { offered, hasPrev: true, hasNext: true, courseName: 'posh' })
+			quizOverrides = { enable_proctoring: 0 }
+			submitResult = failedWithRetries
+			const wrapper = mountQuiz({ isEmbeddedInLesson: inLesson })
+			await flushPromises()
+			;(wrapper.vm as any).startQuiz()
+			await flushPromises()
+			;(wrapper.vm as any).submitQuiz()
+			await runDeferredSubmit()
+
+			const nav = wrapper.find('[data-testid="quiz-lesson-nav"]')
+			expect(nav.exists()).toBe(shown)
+			if (shown) expect(nav.text()).toContain('Previous')
+			lessonNav.offered = false
+			wrapper.unmount()
+		}
+	)
 
 	it('says Passed on a pass', async () => {
 		const wrapper = await finish(

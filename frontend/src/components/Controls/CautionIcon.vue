@@ -3,7 +3,8 @@
 		<Button variant="ghost" size="sm" class="-my-1" :aria-label="text">
 			<template #icon>
 				<span
-					class="lucide-circle-alert size-3.5 text-ink-gray-6"
+					class="size-3.5 text-ink-gray-6"
+					:class="icon"
 					aria-hidden="true"
 				/>
 			</template>
@@ -19,5 +20,7 @@
 <script setup lang="ts">
 import { Button, Tooltip } from 'frappe-ui'
 
-defineProps<{ text: string }>()
+withDefaults(defineProps<{ text: string; icon?: string }>(), {
+	icon: 'lucide-circle-alert',
+})
 </script>

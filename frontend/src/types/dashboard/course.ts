@@ -54,6 +54,9 @@ export interface CourseDeltas {
 }
 
 export interface CourseDashboardStats {
+	/** A course built with AI: its learners' average score, and how many passed. */
+	average_score?: number | null
+	passed?: number
 	enrolled: number
 	started: number
 	completed: number
@@ -100,6 +103,9 @@ export interface CourseAssessmentStats {
 // A type alias, not an interface, so it satisfies ResponsiveListView's
 // index-signature ListRow.
 export type CourseStudentRow = {
+	/** A course built with AI scores each learner. */
+	score?: number | null
+	passed_on?: string | null
 	enrollment: string
 	member: string
 	member_name: string

@@ -1,0 +1,94 @@
+{
+	"cases": [
+		{
+			"pattern": "https://view.genial.ly/*",
+			"url": "https://view.genial.ly/abc123",
+			"matches": true
+		},
+		{
+			"pattern": "https://view.genial.ly/*",
+			"url": "https://VIEW.GENIAL.LY/abc",
+			"matches": true
+		},
+		{
+			"pattern": "https://www.canva.com/design/*",
+			"url": "https://www.canva.com/design/DAF1/view?embed",
+			"matches": true
+		},
+		{
+			"pattern": "https://*.genial.ly/*",
+			"url": "https://view.genial.ly/x",
+			"matches": true
+		},
+		{
+			"pattern": "https://*.genial.ly/*",
+			"url": "https://genial.ly/x",
+			"matches": false
+		},
+		{
+			"pattern": "https://view.genial.ly/*",
+			"url": "https://view.genial.ly.evil.com/x",
+			"matches": false
+		},
+		{
+			"pattern": "https://view.genial.ly/*",
+			"url": "https://evil.com/?u=https://view.genial.ly/x",
+			"matches": false
+		},
+		{
+			"pattern": "https://view.genial.ly/*",
+			"url": "http://view.genial.ly/x",
+			"matches": false
+		},
+		{
+			"pattern": "https://view.genial.ly/*",
+			"url": "https://view.genial.ly:8443/x",
+			"matches": false
+		},
+		{
+			"pattern": "https://learningapps.org/watch",
+			"url": "https://learningapps.org/watch?v=p1",
+			"matches": true
+		},
+		{
+			"pattern": "https://learningapps.org/watch",
+			"url": "https://learningapps.org/watchx",
+			"matches": false
+		},
+		{
+			"pattern": "https://view.genial.ly/*",
+			"url": "https://evil.com\\@view.genial.ly/x",
+			"matches": false
+		},
+		{
+			"pattern": "https://view.genial.ly/*",
+			"url": "https://view.genial.ly@evil.com/",
+			"matches": false
+		},
+		{
+			"pattern": "https://view.genial.ly/*",
+			"url": "https://user@view.genial.ly/x",
+			"matches": false
+		},
+		{
+			"pattern": "https://www.canva.com/design/*",
+			"url": "https://www.canva.com/design/../account",
+			"matches": false
+		},
+		{
+			"pattern": "https://*.genial.ly/*",
+			"url": "https://a:b.genial.ly:/x",
+			"matches": false
+		}
+	],
+	"invalid_patterns": [
+		"http://a.com/*",
+		"https://*/x",
+		"https://a*.com/x",
+		"https://a.com:8080/*",
+		"view.genial.ly/*",
+		"https://",
+		"https://*.com/*",
+		"https://[::1]/*"
+	]
+}

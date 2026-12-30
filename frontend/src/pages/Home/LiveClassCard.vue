@@ -10,7 +10,7 @@
 			<span class="lucide-clock size-4" />
 			<span>
 				{{ formatTime(cls.time) }} -
-				{{ dayjs(getClassEnd(cls)).format('HH:mm A') }}
+				{{ dayjs(getClassEnd(cls)).format('h:mm A') }}
 			</span>
 		</div>
 		<div

@@ -7,9 +7,8 @@ from lms.lms.test_helpers import BaseTestUtils
 
 
 class TestCourseEvaluatorSubmissionScope(BaseTestUtils):
-	"""The evaluator of a paid-certificate course reads the submissions its
-	enrolled students make on assessments the course's lessons place, with no
-	batch in between."""
+	"""A course's Grader reads the submissions its enrolled students make on
+	assessments the course's lessons place, with no batch in between."""
 
 	@classmethod
 	def setUpClass(cls):
@@ -29,7 +28,9 @@ class TestCourseEvaluatorSubmissionScope(BaseTestUtils):
 			cls._create_evaluator(user.name)
 
 		cls.course = cls._course(f"CES Course {suffix}", cls.evaluator.name, paid_certificate=1)
-		cls.unpaid_course = cls._course(f"CES Unpaid {suffix}", cls.lapsed.name, paid_certificate=0)
+		cls.unpaid_course = cls._course(
+			f"CES Unpaid {suffix}", cls.lapsed.name, paid_certificate=0, grader=False
+		)
 		cls.other_course = cls._course(f"CES Other {suffix}", cls.bystander.name, paid_certificate=1)
 
 		cls.assignment = cls._create_assignment(title=f"CES Assignment {suffix}")
@@ -51,8 +52,11 @@ class TestCourseEvaluatorSubmissionScope(BaseTestUtils):
 		cls.hidden_sub = cls._submit(cls.hidden_assignment.name, cls.student.name)
 
 	@classmethod
-	def _course(cls, title, evaluator, paid_certificate):
+	def _course(cls, title, evaluator, paid_certificate, grader=True):
 		course = cls._create_course(title=title, instructor=cls.instructor.name)
+		if grader:
+			course.append("people", {"member": evaluator, "role": "Grader"})
+			course.save()
 		# Set directly: a paid certificate's price and timezone validation is not what is measured.
 		frappe.db.set_value(
 			"LMS Course", course.name, {"paid_certificate": paid_certificate, "evaluator": evaluator}
@@ -97,11 +101,32 @@ class TestCourseEvaluatorSubmissionScope(BaseTestUtils):
 		self.assertFalse(self._reads(self.outsider_sub, self.evaluator.name))
 		self.assertNotIn(self.outsider_sub.name, self._listed(self.evaluator.name))
 
+	def test_a_batch_learners_submission_is_left_to_the_batchs_graders(self):
+		batch = self._create_batch(
+			self.course.name,
+			instructor=self.instructor.name,
+			title=f"CES {frappe.generate_hash(length=6)}",
+			evaluator=None,
+		)
+		people = [row for row in batch.people if row.member != self.evaluator.name]
+		batch.set("people", [*people, {"member": self.bystander.name, "role": "Grader"}])
+		batch.save()
+		learner = self._create_user(
+			f"ces-batch-{frappe.generate_hash(length=6)}@example.com", "Bea", "Batch", ["LMS Student"]
+		).name
+		self._create_batch_enrollment(learner, batch.name)
+		submission = self._submit(self.assignment.name, learner)
+
+		for grader, expected in ((self.evaluator.name, False), (self.bystander.name, True)):
+			with self.subTest(grader=grader):
+				self.assertEqual(self._reads(submission, grader), expected)
+				self.assertEqual(submission.name in self._listed(grader), expected)
+
 	def test_an_instructor_only_placement_stays_hidden(self):
 		self.assertFalse(self._reads(self.hidden_sub, self.evaluator.name))
 		self.assertNotIn(self.hidden_sub.name, self._listed(self.evaluator.name))
 
-	def test_an_evaluator_left_on_a_course_without_paid_certificate_reaches_nothing(self):
+	def test_an_evaluator_field_without_a_grader_row_reaches_nothing(self):
 		self.assertFalse(self._reads(self.enrolled_sub, self.lapsed.name))
 		self.assertNotIn(self.enrolled_sub.name, self._listed(self.lapsed.name))
 

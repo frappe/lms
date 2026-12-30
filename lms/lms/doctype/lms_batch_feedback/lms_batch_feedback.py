@@ -23,7 +23,7 @@ class LMSBatchFeedback(Document):
 		if not frappe.db.exists("LMS Batch Enrollment", {"batch": self.batch, "member": self.member}):
 			frappe.throw(
 				_("{0} is not enrolled in batch {1}, so cannot give feedback on it.").format(
-					frappe.bold(self.member), frappe.bold(self.batch)
+					frappe.bold(self.member_name), frappe.bold(self.batch)
 				),
 				frappe.PermissionError,
 				title=_("Not enrolled in batch"),

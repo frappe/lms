@@ -2,6 +2,8 @@
 # See license.txt
 
 import io
+import json
+import os
 import unittest
 import zipfile
 
@@ -10,9 +12,11 @@ import frappe
 from lms.lms.course_import_export import (
 	get_assessments_from_lesson,
 	get_course_fields,
+	import_course_zip,
 	read_json_from_zip,
 	replace_assessment_names,
 )
+from lms.lms.test_helpers import BaseTestUtils
 
 RAW_URL = "https://www.youtube.com/watch?v=htpg8CuD1Ec"
 
@@ -89,3 +93,45 @@ class TestReadJsonFromZip(unittest.TestCase):
 		before = self._error_logs()
 		self.assertIsNone(read_json_from_zip(self.zip_file, "broken.json"))
 		self.assertEqual(self._error_logs(), before + 1)
+
+
+class TestImportFindsPeopleByEmail(BaseTestUtils):
+	"""An archive from another site names people by that site's user IDs."""
+
+	def setUp(self):
+		super().setUp()
+		self.hash = frappe.generate_hash(length=6).lower()
+		self.importer = self._create_user(
+			f"ie-importer-{self.hash}@example.com", "Im", "Porter", ["Course Creator"]
+		)
+		self.addCleanup(frappe.set_user, "Administrator")
+
+	def _import(self, instructors, evaluator):
+		path = frappe.get_site_path("private", "files", f"import-people-{self.hash}.zip")
+		with zipfile.ZipFile(path, "w") as zf:
+			course = {
+				"title": f"Imported People Course {self.hash}",
+				"short_introduction": "x",
+				"description": "x",
+				"instructors": [{"instructor": row["name"]} for row in instructors],
+				"evaluator": evaluator["evaluator"],
+			}
+			zf.writestr("course.json", json.dumps(course))
+			zf.writestr("instructors.json", json.dumps(instructors))
+			zf.writestr("evaluator.json", json.dumps(evaluator))
+		self.addCleanup(lambda: os.path.exists(path) and os.remove(path))
+		frappe.set_user(self.importer.name)
+		return frappe.get_doc("LMS Course", import_course_zip(f"/private/files/{os.path.basename(path)}"))
+
+	def test_instructors_and_the_evaluator_are_found_by_email(self):
+		author = self._create_user(f"ie-author-{self.hash}@example.com", "Au", "Thor", ["Course Creator"])
+		evaluator = self._create_user(f"ie-evaluator-{self.hash}@example.com", "Ev", "Al", ["Course Creator"])
+		self._create_evaluator(evaluator.name)
+
+		course = self._import(
+			[{"name": "a1b2c3d4e5", "email": author.email}],
+			{"evaluator": "f6g7h8i9j0", "email": evaluator.email},
+		)
+
+		self.assertIn(author.name, [row.instructor for row in course.instructors])
+		self.assertEqual(course.evaluator, evaluator.name)

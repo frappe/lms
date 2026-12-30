@@ -22,4 +22,28 @@ describe('OptionRow', () => {
 		expect(wrapper.classes()).toContain('border')
 		expect(wrapper.classes()).not.toContain('bg-surface-gray-3')
 	})
+
+	it('shows its letter key and fills it only while selected', () => {
+		const idle = mount(OptionRow, { props: { letter: 'B', state: 'idle' } })
+		expect(idle.text()).toContain('B')
+		expect(idle.html()).not.toContain('bg-surface-gray-7')
+		const selected = mount(OptionRow, {
+			props: { letter: 'B', state: 'selected' },
+		})
+		expect(selected.html()).toContain('bg-surface-gray-7')
+	})
+
+	it('marks the right answer and a wrong pick, with the explanation inside', () => {
+		const right = mount(OptionRow, {
+			props: { letter: 'C', state: 'right', tag: 'Right answer' },
+			slots: { explanation: 'Kept out of the proceedings until required.' },
+		})
+		expect(right.classes()).toContain('bg-surface-green-1')
+		expect(right.text()).toContain('Right answer')
+		expect(right.text()).toContain('Kept out of the proceedings')
+		const wrong = mount(OptionRow, {
+			props: { letter: 'B', state: 'wrong', tag: 'Your answer' },
+		})
+		expect(wrong.classes()).toContain('bg-surface-red-1')
+	})
 })

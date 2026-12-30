@@ -12,6 +12,7 @@ from lms.lms.doctype.lms_payment.lms_payment import (
 )
 from lms.lms.payments import get_payment_link
 from lms.lms.test_helpers import BaseTestUtils
+from lms.lms.user_emails import get_email_address
 from lms.lms.utils import complete_enrollment, update_coupon_redemption, update_payment_record
 from lms.tests.fixtures.gateway import record_gateway_request
 from lms.tests.fixtures.razorpay import mock_razorpay
@@ -78,7 +79,7 @@ class _CouponRedemptionFixtures:
 		courses = [self.course.name] + [course.name for course in self.extra_courses]
 		for doctype, field in (("LMS Enrollment", "course"), ("LMS Payment", "payment_for_document")):
 			for name in frappe.get_all(doctype, {field: ("in", courses)}, pluck="name"):
-				frappe.delete_doc(doctype, name, force=True, ignore_permissions=True)
+				_delete_committed(doctype, name)
 
 	def _create_coupon(self, redemption_count=0, usage_limit=None, percentage_discount=10):
 		coupon = frappe.new_doc("LMS Coupon")
@@ -109,7 +110,7 @@ class _CouponRedemptionFixtures:
 				"address_line1": "1 Test Street",
 				"city": "Mumbai",
 				"country": "India",
-				"email_id": frappe.session.user,
+				"email_id": get_email_address(),
 			}
 		)
 		address.save(ignore_permissions=True)
@@ -382,7 +383,7 @@ class TestCouponRedemption(_CouponRedemptionFixtures, BaseTestUtils):
 
 		self._checkout(coupon, address={**BILLING_ADDRESS, "address_line1": "42 New Street"})
 
-		address = frappe.get_last_doc("Address", filters={"email_id": frappe.session.user})
+		address = frappe.get_last_doc("Address", filters={"email_id": get_email_address()})
 		self.assertEqual(address.address_line1, "42 New Street")
 
 
@@ -503,10 +504,10 @@ class TestCouponRedemptionConcurrency(_CouponRedemptionFixtures, BaseTestUtils):
 		self._delete_course_records()
 		for doctype, name in reversed(self._committed_items):
 			if frappe.db.exists(doctype, name):
-				frappe.delete_doc(doctype, name, force=True, ignore_permissions=True)
+				_delete_committed(doctype, name)
 		self._committed_items = []
 		for course in [self.course, *self.extra_courses]:
-			frappe.delete_doc("LMS Course", course.name, force=True, ignore_permissions=True)
+			_delete_committed("LMS Course", course.name)
 		self.extra_courses = []
-		frappe.delete_doc("User", self.instructor.name, force=True, ignore_permissions=True)
+		_delete_committed_user(self.instructor.name)
 		frappe.db.commit()  # nosemgrep

@@ -212,5 +212,5 @@ class TestPublishedCourseEmail(BaseTestUtils):
 		with patch("frappe.sendmail") as sendmail:
 			send_email_notification_for_published_courses([course])
 
-		self.assertEqual(sendmail.call_args.kwargs["recipients"], [instructor.name])
+		self.assertEqual(set(sendmail.call_args.kwargs["recipients"]), {instructor.name})
 		self.assertEqual(frappe.db.get_value("LMS Course", course.name, "notification_sent"), 1)

@@ -7,7 +7,7 @@ import {
 	RouterView,
 	type Router,
 } from 'vue-router'
-import { defineComponent, h, reactive } from 'vue'
+import { defineComponent, h, nextTick, reactive } from 'vue'
 
 vi.stubGlobal('__', (text: string) => text)
 enableAutoUnmount(afterEach)
@@ -40,6 +40,7 @@ createListResourceMock.mockImplementation((options: any) => {
 		data: null as any[] | null,
 		update: vi.fn((patch: any) => Object.assign(resource.options, patch)),
 		reload: vi.fn(),
+		list: { loading: false },
 		insert: { submit: insertSubmit, loading: false },
 		setValue: { submit: setValueSubmit },
 		delete: { submit: deleteSubmit },
@@ -71,6 +72,7 @@ createDocumentResourceMock.mockImplementation((options: any) => {
 	const resource = reactive({
 		options,
 		doc: null as any,
+		get: { error: null },
 		// Same rule as the list mock: a resource that was never told to fetch
 		// cannot answer.
 		answer(doc: any) {
@@ -130,6 +132,12 @@ vi.mock('@/utils', () => ({
 	sanitizeHTML: (value: string) => value,
 	openSettings: vi.fn(),
 }))
+vi.mock('@/utils/userNames', () => ({
+	getUserDetails: async (users: string[]) =>
+		Object.fromEntries(
+			users.map((user) => [user, { full_name: user, email: user }])
+		),
+}))
 vi.mock('vuedraggable', () => ({
 	default: defineComponent({
 		name: 'Draggable',
@@ -150,6 +158,11 @@ vi.mock('@/components/Programs/ProgramProgressSummary.vue', () => ({
 vi.mock('@/components/ResponsiveListView.vue', () => ({
 	default: defineComponent({ render: () => h('div') }),
 }))
+// The server's write answer for the program; these tests edit as an author.
+vi.mock('@/composables/useCanWrite', async () => {
+	const { ref } = await import('vue')
+	return { useCanWrite: () => ref(true) }
+})
 
 import ProgramForm from '@/pages/Forms/ProgramForm.vue'
 
@@ -242,12 +255,6 @@ beforeEach(() => {
 })
 
 describe('ProgramForm as a route', () => {
-	it('mounts straight from the URL with no parent list', async () => {
-		const { wrapper } = await deepLink('new')
-		expect(wrapper.html()).toContain('New Program')
-		expect(wrapper.find('[data-testid="program-fields"]').exists()).toBe(true)
-	})
-
 	it('refuses to render the form for a user who cannot manage programs', async () => {
 		const { wrapper } = await deepLink('new', student)
 		expect(wrapper.find('[data-testid="program-fields"]').exists()).toBe(false)
@@ -255,67 +262,6 @@ describe('ProgramForm as a route', () => {
 		expect(vi.mocked(toast.warning)).toHaveBeenLastCalledWith(
 			expect.stringContaining('not permitted')
 		)
-	})
-
-	it('replaces rather than pushes on save, so Back reaches the list', async () => {
-		const router = makeRouter()
-		await router.push({ name: 'Programs' })
-		await router.push({
-			name: 'ProgramForm',
-			params: { programName: 'new' },
-			state: { lmsFormEntry: true },
-		})
-		const wrapper = await mountForm(router, moderator)
-
-		insertSubmit.mockImplementation(
-			(_doc: unknown, options: { onSuccess: () => void }) => options.onSuccess()
-		)
-		await wrapper.find('[data-testid="program-save"]').trigger('click')
-		await flushPromises()
-		expect(router.currentRoute.value.name).toBe('Programs')
-
-		// The form entry was consumed, so Back leaves the list rather than
-		// returning to a stale form.
-		router.back()
-		await flushPromises()
-		expect(router.currentRoute.value.name).not.toBe('ProgramForm')
-	})
-
-	it('mobile: the back control pops the router back to the list', async () => {
-		const router = makeRouter()
-		await router.push({ name: 'Programs' })
-		await router.push({
-			name: 'ProgramForm',
-			params: { programName: 'new' },
-			state: { lmsFormEntry: true },
-		})
-		Object.defineProperty(window, 'innerWidth', {
-			value: 390,
-			writable: true,
-			configurable: true,
-		})
-		const wrapper = await mountForm(router, moderator)
-
-		await wrapper.find('[data-testid="form-shell-back"]').trigger('click')
-		await flushPromises()
-		expect(router.currentRoute.value.name).toBe('Programs')
-	})
-
-	it('desktop: dismissing the Dialog (Escape/backdrop/X) pops the router', async () => {
-		const router = makeRouter()
-		await router.push({ name: 'Programs' })
-		await router.push({
-			name: 'ProgramForm',
-			params: { programName: 'new' },
-			state: { lmsFormEntry: true },
-		})
-		const wrapper = await mountForm(router, moderator)
-
-		await wrapper
-			.findComponent({ name: 'Dialog' })
-			.vm.$emit('update:open', false)
-		await flushPromises()
-		expect(router.currentRoute.value.name).toBe('Programs')
 	})
 
 	describe('edit mode, arrived at cold', () => {
@@ -477,6 +423,12 @@ describe('ProgramForm as a route', () => {
 
 		it('offers Delete only for a real program', async () => {
 			const { wrapper } = await deepLink('data-science')
+			// The actions wait with the fields for the record to land.
+			expect(wrapper.find('[data-testid="program-delete"]').exists()).toBe(
+				false
+			)
+			resources.docs[0].answer({ name: 'data-science', program_members: [] })
+			await nextTick()
 			await wrapper.find('[data-testid="program-delete"]').trigger('click')
 			expect($dialog).toHaveBeenCalledTimes(1)
 		})

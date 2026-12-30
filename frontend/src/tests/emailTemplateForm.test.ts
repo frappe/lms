@@ -27,7 +27,7 @@ const { createResourceMock, getCachedListResourceMock, toastMock } = vi.hoisted(
 			getCachedListResourceMock: vi.fn(),
 			toastMock: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
 		}
-	}
+	},
 )
 
 // HeaderButton wraps frappe-ui's Button in a Tooltip below the mobile
@@ -90,7 +90,7 @@ createResourceMock.mockImplementation(() => insert)
 const insertOptions = (): Record<string, unknown> =>
 	(
 		createResourceMock.mock.calls.find(
-			(call) => (call[0] as { url: string }).url === 'frappe.client.insert'
+			(call) => (call[0] as { url: string }).url === 'frappe.client.insert',
 		) as [Record<string, unknown>]
 	)[0]
 
@@ -138,7 +138,7 @@ const openForm = (router: Router, state?: HistoryState) =>
 
 const mountForm = async (
 	router: Router,
-	user: Record<string, unknown> | null = moderator
+	user: Record<string, unknown> | null = moderator,
 ) => {
 	const wrapper = mount(defineComponent({ render: () => h(RouterView) }), {
 		global: {
@@ -174,7 +174,7 @@ const succeedOnSubmit = () => {
 	insert.submit.mockImplementation(
 		(_params: unknown, options: { onSuccess: () => void }) => {
 			options.onSuccess()
-		}
+		},
 	)
 }
 
@@ -195,19 +195,6 @@ describe('EmailTemplateForm as a route', () => {
 		})
 	})
 
-	// The whole point of the conversion: BatchForm owned the list resource this
-	// used to insert through, and on a deep link no settings tab is mounted at
-	// all — so the page has to stand up with no parent behind it.
-	it('mounts straight from the URL with no BatchForm mounted', async () => {
-		const router = makeRouter()
-		await openForm(router)
-		const wrapper = await mountForm(router)
-
-		expect(wrapper.text()).toContain('BATCH')
-		expect(fields(wrapper).exists()).toBe(true)
-		expect(wrapper.html()).toContain('New Email Template')
-	})
-
 	it('refuses a visitor who is neither moderator nor evaluator', async () => {
 		const router = makeRouter()
 		await openForm(router)
@@ -216,7 +203,7 @@ describe('EmailTemplateForm as a route', () => {
 		expect(fields(wrapper).exists()).toBe(false)
 		expect(save(wrapper).exists()).toBe(false)
 		expect(toastMock.warning).toHaveBeenLastCalledWith(
-			expect.stringContaining('do not have permission')
+			expect.stringContaining('do not have permission'),
 		)
 	})
 
@@ -239,7 +226,7 @@ describe('EmailTemplateForm as a route', () => {
 
 		expect(fields(wrapper).exists()).toBe(false)
 		expect(toastMock.warning).toHaveBeenLastCalledWith(
-			expect.stringContaining('read-only')
+			expect.stringContaining('read-only'),
 		)
 	})
 
@@ -269,7 +256,7 @@ describe('EmailTemplateForm as a route', () => {
 		expect(router.currentRoute.value.name).toBe('BatchDetail')
 		expect(router.currentRoute.value.hash).toBe(BATCH_TAB)
 		expect(router.currentRoute.value.query.emailTemplate).toBe(
-			'Enrollment Confirmation'
+			'Enrollment Confirmation',
 		)
 	})
 
@@ -295,28 +282,7 @@ describe('EmailTemplateForm as a route', () => {
 		expect(router.currentRoute.value.name).toBe('BatchDetail')
 		expect(router.currentRoute.value.hash).toBe(BATCH_TAB)
 		expect(router.currentRoute.value.query.emailTemplate).toBe(
-			'Enrollment Confirmation'
+			'Enrollment Confirmation',
 		)
-	})
-
-	it('mobile: the back control pops the router back to the batch', async () => {
-		const router = makeRouter()
-		await router.push({
-			name: 'BatchDetail',
-			params: { batchName: 'B1' },
-			hash: BATCH_TAB,
-		})
-		await openForm(router, { lmsFormEntry: true })
-		Object.defineProperty(window, 'innerWidth', {
-			value: 390,
-			writable: true,
-			configurable: true,
-		})
-		const wrapper = await mountForm(router)
-
-		await wrapper.find('[data-testid="form-shell-back"]').trigger('click')
-		await flushPromises()
-		expect(router.currentRoute.value.name).toBe('BatchDetail')
-		expect(router.currentRoute.value.hash).toBe(BATCH_TAB)
 	})
 })

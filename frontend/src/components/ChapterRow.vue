@@ -62,7 +62,9 @@
 					<span class="sr-only">{{ lockReason }}</span>
 				</template>
 				<template
-					v-else-if="chapter.is_scorm_package && isScormChapterComplete"
+					v-else-if="
+						withProgress && chapter.is_scorm_package && isScormChapterComplete
+					"
 				>
 					<span
 						class="lucide-check size-4 text-ink-green-8"
@@ -138,41 +140,46 @@
 							"
 							@click="onLessonClick(lesson)"
 						>
-							<div class="flex items-center text-sm leading-5">
+							<div class="flex items-start text-sm leading-5">
 								<span
 									v-if="lesson.icon === 'icon-youtube'"
-									class="lucide-monitor-play h-4 w-4 me-2"
+									class="lucide-monitor-play h-5 w-4 me-2"
 								/>
 								<span
 									v-else-if="lesson.icon === 'icon-quiz'"
-									class="lucide-help-circle h-4 w-4 me-2"
+									class="lucide-help-circle h-5 w-4 me-2"
 								/>
 								<span
 									v-else-if="lesson.icon === 'icon-assignment'"
-									class="lucide-notebook-pen h-4 w-4 me-2"
+									class="lucide-notebook-pen h-5 w-4 me-2"
 								/>
 								<span
 									v-else-if="lesson.icon === 'icon-code'"
-									class="lucide-square-code h-4 w-4 me-2"
+									class="lucide-square-code h-5 w-4 me-2"
 								/>
 								<span
 									v-else-if="lesson.icon === 'icon-list'"
-									class="lucide-file-text h-4 w-4 text-ink-gray-9 me-2"
+									class="lucide-file-text h-5 w-4 text-ink-gray-9 me-2"
+								/>
+								<span
+									v-else-if="lessonKindIcon(lesson.icon)"
+									:class="lessonKindIcon(lesson.icon)"
+									class="h-4 w-4 me-2"
 								/>
 								{{ lesson.title }}
 								<template v-if="lesson.locked">
 									<Tooltip :text="lockReason">
 										<span
-											class="lucide-lock-keyhole h-4 w-4 text-ink-gray-4 ms-2"
+											class="lucide-lock-keyhole h-5 w-4 text-ink-gray-4 ms-2"
 											aria-hidden="true"
 										/>
 									</Tooltip>
 									<span class="sr-only">{{ __('Locked') }}</span>
 									<span class="sr-only">{{ lockReason }}</span>
 								</template>
-								<template v-else-if="lesson.is_complete">
+								<template v-else-if="withProgress && lesson.is_complete">
 									<span
-										class="lucide-check h-4 w-4 text-ink-green-8 ms-2"
+										class="lucide-check h-5 w-4 text-ink-green-8 ms-2"
 										aria-hidden="true"
 									/>
 									<span class="sr-only">{{ __('Completed') }}</span>
@@ -220,6 +227,7 @@
 </template>
 
 <script setup lang="ts">
+import { lessonKindIcon } from '@/utils/lessonKind'
 import { Button, TextInput, Tooltip, toast } from 'frappe-ui'
 import { computed, inject, nextTick, ref, watch } from 'vue'
 import Draggable from 'vuedraggable'
@@ -229,6 +237,7 @@ import type { RouteLocationRaw } from 'vue-router'
 import type { InputExposed } from 'frappe-ui'
 import type { OutlineChapter, OutlineLesson, SessionUser } from '@/types'
 import { draftLessonNumber, outlineDragOptions } from '@/utils/courseOutline'
+import { studentViewMode, studentViewQuery } from '@/composables/useStudentView'
 
 interface DraggableEvent {
 	item: { __draggable_context: { element: OutlineChapter | OutlineLesson } }
@@ -245,12 +254,15 @@ const props = withDefaults(
 		inlineSelect?: boolean
 		editorLinks?: boolean
 		selectedLessonNumber?: string
+		// Off in a not-enrolled preview: the outline still carries the previewer's own completions.
+		withProgress?: boolean
 	}>(),
 	{
 		allowEdit: false,
 		inlineSelect: false,
 		editorLinks: false,
 		selectedLessonNumber: '',
+		withProgress: true,
 	}
 )
 
@@ -367,6 +379,7 @@ function lessonRoute(lesson: OutlineLesson): RouteLocationRaw {
 	return {
 		name: 'Lesson',
 		params: { courseName: props.courseName, chapterNumber, lessonNumber },
+		query: studentViewQuery(studentViewMode(route.query.studentView)),
 	}
 }
 
