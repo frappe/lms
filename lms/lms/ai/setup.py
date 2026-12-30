@@ -17,14 +17,15 @@ from lms.lms.permissions import (
 from lms.lms.permissions import is_learning_admin  # noqa: E402
 
 # Flow names an app's agents `<app>/<title>`; sessions open them by that name.
-PLAN_DRAFTER = "lms/Learning Plan Drafter"
+# Learners and authors never share an agent: Flow grants tools per agent, so a learner's agent
+# must hold no save tool of an author's, and the grader is never the character it scores.
+TUTOR = "lms/Learning Tutor"
 ROLE_PLAY = "lms/Learning Role-play"
 GRADER = "lms/Learning Grader"
-TUTOR = "lms/Learning Tutor"
-OUTCOME_WRITER = "lms/Learning Outcome Writer"
-MATERIAL_FINDER = "lms/Learning Material Finder"
-QUESTION_WRITER = "lms/Learning Question Writer"
-KEY_IDEA_WRITER = "lms/Learning Key Idea Writer"
+# Every step of building a course, each with its skill (course_builder.py).
+COURSE_BUILDER = "lms/Learning Course Builder"
+# Drafted plans before the Course Builder; switched off by the disable_course_author_agents patch.
+OLD_PLAN_DRAFTER = "lms/Learning Plan Drafter"
 
 
 def _title(agent: str) -> str:
@@ -87,18 +88,6 @@ def ensure_agents() -> None:
 	definitions = [
 		(
 			Agent(
-				name=_title(PLAN_DRAFTER),
-				model=model,
-				description="Drafts a course's lessons from its goal and material.",
-				instructions=prompts.PLAN_DRAFTER,
-				tools=[tools.search_goal_sources, tools.save_goal_plan],
-				max_iterations=30,
-				auto_approve=True,
-			),
-			(BUILDER_ROLE, *ADMIN_ROLES),
-		),
-		(
-			Agent(
 				name=_title(TUTOR),
 				model=model,
 				description="Teaches a learner one to one, starting from what they already know.",
@@ -144,48 +133,20 @@ def ensure_agents() -> None:
 		),
 		(
 			Agent(
-				name=_title(OUTCOME_WRITER),
-				model=model,
-				description="Suggests what a course's learners should be able to do, from its material.",
-				instructions=prompts.OUTCOME_WRITER,
-				tools=[tools.save_suggested_outcome],
-				max_iterations=4,
-				auto_approve=True,
-			),
-			(BUILDER_ROLE, *ADMIN_ROLES),
-		),
-		(
-			Agent(
-				name=_title(KEY_IDEA_WRITER),
-				model=model,
-				description="Suggests key ideas a lesson with Lumi does not cover yet, from the course's material.",
-				instructions=prompts.KEY_IDEA_WRITER,
-				tools=[tools.offer_key_ideas],
-				max_iterations=4,
-				auto_approve=True,
-			),
-			(BUILDER_ROLE, *ADMIN_ROLES),
-		),
-		(
-			Agent(
-				name=_title(QUESTION_WRITER),
-				model=model,
-				description="Writes a check's questions again, from the course's key ideas and material.",
-				instructions=prompts.QUESTION_WRITER,
-				tools=[tools.save_check_questions],
-				max_iterations=6,
-				auto_approve=True,
-			),
-			(BUILDER_ROLE, *ADMIN_ROLES),
-		),
-		(
-			Agent(
-				name=_title(MATERIAL_FINDER),
-				model=model,
-				description="Finds web pages to teach a course from, for its author to pick.",
-				instructions=prompts.MATERIAL_FINDER,
-				tools=[tools.offer_material],
-				max_iterations=6,
+				name=_title(COURSE_BUILDER),
+				# Made on the model an admin chose for drafting plans, the step that needs the most.
+				model=frappe.db.get_value("Flow Agent", OLD_PLAN_DRAFTER, "model") or model,
+				description="Builds a course with its author: the plan, goals, key ideas, questions and material.",
+				instructions=prompts.COURSE_BUILDER,
+				tools=[
+					tools.search_goal_sources,
+					tools.save_goal_plan,
+					tools.save_suggested_outcome,
+					tools.offer_key_ideas,
+					tools.save_check_questions,
+					tools.offer_material,
+				],
+				max_iterations=30,
 				auto_approve=True,
 			),
 			(BUILDER_ROLE, *ADMIN_ROLES),
@@ -195,7 +156,7 @@ def ensure_agents() -> None:
 		agent.sync()
 		doc = frappe.get_doc("Flow Agent", agent.name)
 		doc.set("roles", [{"role": role} for role in roles])
-		if agent.name == MATERIAL_FINDER:
+		if agent.name == COURSE_BUILDER:
 			_allow_web_search(doc)
 		# nosemgrep: lms-unjustified-ignore-permissions - agents are set up by the system at migrate and on first use
 		doc.save(ignore_permissions=True)

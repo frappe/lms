@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 import frappe
 from frappe import _
 
-from lms.lms.ai import material, owner, setup
+from lms.lms.ai import course_builder, material, owner, setup
 
 FOUND = "lms_course_found_material:{session}"
 MAX_PAGES = 8
@@ -17,8 +17,6 @@ LOGIN_WORDS = ("login", "signin", "sign-in", "signup", "sign-up", "auth", "subsc
 
 def search(goal_name: str, query: str | None = None) -> dict:
 	"""Ask the finder for pages. Returns the Flow Session it works in and what it searches for."""
-	from frappe.flow.lib.session import new_session
-
 	from lms.lms.ai.course_plan import UNTITLED
 
 	goal = frappe.get_doc("LMS Course", goal_name)
@@ -31,13 +29,11 @@ def search(goal_name: str, query: str | None = None) -> dict:
 		)
 	with owner.as_system():
 		setup.ensure_agents()
-	session = new_session(
-		setup.MATERIAL_FINDER,
-		title=_("Material for {0}").format(title or goal.name),
-		approval_mode="Auto-approve",
-	)
+	session = course_builder.open_session(_("Material for {0}").format(title or goal.name))
 	added = [source["title"] for source in material.course_sources(goal.name)]
-	session.chat(
+	course_builder.send(
+		session,
+		course_builder.FIND_MATERIAL,
 		"\n".join(
 			[
 				f"Goal: {goal.name}",
@@ -46,7 +42,7 @@ def search(goal_name: str, query: str | None = None) -> dict:
 				f"Search for: {query}",
 				f"Already added: {', '.join(added) or 'Nothing yet'}",
 			]
-		)
+		),
 	)
 	return {"session": session.name, "query": query}
 
