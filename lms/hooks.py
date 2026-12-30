@@ -228,8 +228,12 @@ doc_events = {
 	"LMS Program": {"validate": CHILD_ROW_MOVE_GATE},
 	"LMS Program Course": {"validate": CHILD_ROW_MOVE_GATE},
 	"LMS Program Member": {"validate": CHILD_ROW_MOVE_GATE},
+	"File": {"before_validate": "lms.lms.uploads.keep_learner_upload_private"},
 	"User": {
-		"validate": "lms.lms.user.validate_username_duplicates",
+		"validate": [
+			"lms.lms.user.validate_username_duplicates",
+			"lms.lms.user.publish_profile_images",
+		],
 		"before_insert": "lms.lms.user.add_lms_student_role",
 		"on_update": "lms.lms.user.update_copied_names",
 	},

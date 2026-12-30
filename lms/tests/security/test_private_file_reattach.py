@@ -6,6 +6,7 @@ Frappe grants a private File to whoever can read the document it is attached to,
 an unchecked URL would hand someone else's file to the caller.
 """
 
+import base64
 import os
 from unittest.mock import patch
 
@@ -13,6 +14,10 @@ import frappe
 
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import validate_image
+
+PNG = base64.b64decode(
+	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+)
 
 
 class TestPrivateFileReattach(BaseTestUtils):
@@ -30,7 +35,7 @@ class TestPrivateFileReattach(BaseTestUtils):
 		self._place_in_lesson(course, "LMS Assignment", self.assignment)
 		self._create_enrollment(self.student, course)
 
-	def _upload(self, owner, file_name):
+	def _upload(self, owner, file_name, content=None):
 		frappe.set_user(owner)
 		# nosemgrep: lms-unjustified-ignore-permissions - stands in for upload_file, which owns the row the same way
 		file = frappe.get_doc(
@@ -38,7 +43,7 @@ class TestPrivateFileReattach(BaseTestUtils):
 				"doctype": "File",
 				"file_name": file_name,
 				"is_private": 1,
-				"content": f"{owner} {file_name} {self.hash}".encode(),
+				"content": content or f"{owner} {file_name} {self.hash}".encode(),
 			}
 		).insert(ignore_permissions=True)
 		self.addCleanup(self._remove_from_disk, file.get_full_path())
@@ -297,3 +302,34 @@ class TestPrivateFileReattach(BaseTestUtils):
 
 		self.assertEqual(path, secret.file_url)
 		self.assertEqual(self._stored(secret).is_private, 1)
+
+	def test_a_learners_own_private_picture_is_moved_to_the_public_folder(self):
+		# A learner's file becomes public only when its content is a picture too.
+		file = self._upload(self.student, f"own-{self.hash}.png", PNG + self.hash.encode())
+		frappe.set_user(self.student)
+		public_url = validate_image(file.file_url)
+		frappe.set_user("Administrator")
+		stored = frappe.get_doc("File", file.name)
+		self.addCleanup(self._remove_from_disk, stored.get_full_path())
+
+		self.assertTrue(public_url.startswith("/files/"))
+		self.assertEqual(stored.file_url, public_url)
+		self.assertTrue(os.path.exists(stored.get_full_path()))
+
+	def test_a_file_with_only_the_name_of_an_image_stays_private(self):
+		file = self._upload(self.student, f"fake-{self.hash}.png")
+		frappe.set_user(self.student)
+		path = validate_image(file.file_url)
+		frappe.set_user("Administrator")
+
+		self.assertEqual(path, file.file_url)
+		self.assertEqual(self._stored(file).is_private, 1)
+
+	def test_only_an_image_is_made_public(self):
+		file = self._upload(self.student, f"notes-{self.hash}.txt")
+		frappe.set_user(self.student)
+		path = validate_image(file.file_url)
+		frappe.set_user("Administrator")
+
+		self.assertEqual(path, file.file_url)
+		self.assertEqual(self._stored(file).is_private, 1)
