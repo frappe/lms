@@ -404,7 +404,7 @@ def verify_billing_access(doctype, name, billing_type):
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests see only open job posts. Flagged only because semgrep ci re-scans the whole function when its body changes.
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 def get_job_details(job: str):
 	if not isinstance(job, str):
 		frappe.throw(_("Job must be a string."))
@@ -530,7 +530,7 @@ def check_posted_job(job: str) -> None:
 
 
 @frappe.whitelist(methods=["POST"])
-@rate_limit(limit=60, seconds=60 * 60)
+@rate_limit(limit=60, seconds=60 * 60, user_based=True)
 def send_job_application_email(application: str, subject: str, message: str):
 	"""Email an applicant as the job's poster or a Moderator. The address is looked up here,
 	so the caller never holds it, and the mail goes to nobody else."""
@@ -609,7 +609,7 @@ def asks_only_open(status) -> bool:
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests are served only when guest access is on. Flagged only because the body changed.
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(list)
 def get_job_opportunities(
 	filters: dict = None,
@@ -655,7 +655,7 @@ def get_job_opportunities(
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests are served only when guest access is on. Flagged only because the body changed.
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(int)
 def get_job_opportunities_count(filters: dict = None, or_filters: dict = None):
 	filters, or_filters = sanitize_job_filters(filters, or_filters)
@@ -664,7 +664,7 @@ def get_job_opportunities_count(filters: dict = None, or_filters: dict = None):
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests are served only when guest access is on. Flagged only because the body changed.
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(frappe._dict)
 def get_chart_details():
 	details = frappe._dict()
@@ -2947,8 +2947,12 @@ def delete_evaluation_event(event: str):
 	frappe.delete_doc("Event", event, ignore_permissions=True)
 
 
+@rate_limit(limit=5, seconds=24 * 60 * 60, user_based=True)
+def count_contact_message():
+	"""Refuse a user's 6th message to the contact address in a day."""
+
+
 @frappe.whitelist(methods=["POST"])
-@rate_limit(limit=10, seconds=60 * 60, user_based=True)
 def send_contact_us_email(subject: str, content: str) -> str:
 	"""Email the address configured in LMS Settings, images and all.
 
@@ -2970,6 +2974,7 @@ def send_contact_us_email(subject: str, content: str) -> str:
 	if not recipient:
 		frappe.throw(_("This site has no contact address. Ask a moderator to set one in LMS Settings."))
 
+	count_contact_message()
 	subject = subject.strip()
 	message_id = get_string_between("<", get_message_id(), ">")
 	# Every field that decides where this goes is set here, not accepted from the request.

@@ -16,6 +16,9 @@ class JobOpportunity(Document):
 	def before_insert(self):
 		# The web form inserts for anyone signed in, so the role is checked here as well.
 		frappe.has_permission("Job Opportunity", "create", throw=True)
+
+	def after_insert(self):
+		# Once saved, or three mistakes in the form would use up the hour.
 		if not moderates_jobs():
 			count_job_post()
 
@@ -41,9 +44,9 @@ class JobOpportunity(Document):
 
 
 # Each new post emails every System Manager.
-@rate_limit(limit=10, seconds=60 * 60, user_based=True)
+@rate_limit(limit=3, seconds=60 * 60, user_based=True)
 def count_job_post():
-	"""Refuse a user's 11th job post in an hour."""
+	"""Refuse a user's 4th job post in an hour."""
 
 
 def moderates_jobs() -> bool:

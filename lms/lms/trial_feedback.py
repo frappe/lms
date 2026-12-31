@@ -27,7 +27,7 @@ def can_email_support() -> bool:
 
 
 @frappe.whitelist(methods=["POST"])
-@rate_limit(limit=5, seconds=60 * 60)
+@rate_limit(limit=5, seconds=60 * 60, user_based=True)
 def email_support(issue: str) -> None:
 	"""Email Frappe support what went wrong, as rich text with its screenshots inline,
 	followed by the site details, replying to the admin."""

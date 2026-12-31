@@ -218,10 +218,14 @@ doc_events = {
 		"on_trash": "lms.lms.flow.publish_flow_change",
 	},
 	"Discussion Reply": {
+		"before_insert": "lms.lms.utils.limit_discussion_replies",
 		"after_insert": "lms.lms.utils.handle_notifications",
 		"validate": "lms.lms.utils.validate_discussion_reply",
 	},
-	"Discussion Topic": {"validate": "lms.lms.utils.validate_discussion_topic"},
+	"Discussion Topic": {
+		"before_insert": "lms.lms.utils.limit_discussion_topics",
+		"validate": "lms.lms.utils.validate_discussion_topic",
+	},
 	"Notification Log": {"on_change": "lms.lms.utils.publish_notifications"},
 	# One rule, two entry points: a child row whose stored parent is not the one it is
 	# being saved under answers to the parent it is leaving.

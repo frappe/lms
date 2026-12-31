@@ -7,11 +7,17 @@ import frappe
 from frappe import _
 from frappe.database.database import savepoint
 from frappe.model.document import Document
+from frappe.rate_limiter import rate_limit
 from frappe.utils import ceil
 
 from lms.lms.locking import locked_count
 
 IDENTITY_FIELDS = ("course", "member", "enrollment_from_batch")
+
+
+@rate_limit(limit=30, seconds=60 * 60, user_based=True)
+def count_course_enrollment():
+	"""Refuse the 31st course a learner enrolls themselves in within an hour."""
 
 
 class LMSEnrollment(Document):
@@ -37,6 +43,7 @@ class LMSEnrollment(Document):
 		if self.member and self.member != frappe.session.user:
 			frappe.throw(_("You cannot enroll another user."), frappe.PermissionError)
 		self.member = frappe.session.user
+		self.flags.is_self_enrollment = True
 
 	def validate(self):
 		validate_identity_unchanged(self, IDENTITY_FIELDS)
@@ -74,6 +81,9 @@ class LMSEnrollment(Document):
 
 	def after_insert(self):
 		self.validate_against_committed_rows()
+		# Once saved, or refused attempts would use up the hour.
+		if self.flags.is_self_enrollment:
+			count_course_enrollment()
 		if self.member_type == "Student":
 			_update_course_enrollments(self.course, increment=True)
 
