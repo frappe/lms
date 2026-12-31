@@ -178,12 +178,10 @@ const canAccessBatch = computed(() => {
 	if (!user.data) {
 		return false
 	}
-	// can_manage is per-batch: a Course Creator only manages a batch they are
-	// tagged an instructor/evaluator on, unlike the global moderator/evaluator.
+	// can_manage is per-batch: staff only manage a batch they are tagged on.
 	return (
 		user.data?.is_moderator ||
 		isStudent.value ||
-		user.data?.is_evaluator ||
 		Boolean(props.batch.data?.can_manage)
 	)
 })

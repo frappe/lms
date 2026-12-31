@@ -25,6 +25,7 @@ vi.mock('@framework/ui/telemetry/index', () => ({}))
 vi.mock('@framework/ui/components/Onboarding/index', () => ({}))
 
 import { settingsTree } from '@/components/Settings/settings'
+import { canManageEmailAccounts } from '@/components/Settings/EmailAccount/emailAccounts'
 import { canManageLessonEmbeds } from '@/components/Settings/LessonEmbeds/lessonEmbeds'
 import { NEW_RECORD, useSettingsSource } from '@/composables/useSettingsSource'
 import type {
@@ -93,6 +94,12 @@ describe('the settings tree', () => {
 		const item = integrations.items.find((row) => row.slug === 'lesson-embeds')
 
 		expect(item?.condition).toBe(canManageLessonEmbeds)
+	})
+
+	it('offers Email Accounts to those who may manage them only', () => {
+		const item = items.find((row) => row.slug === 'email-accounts')
+
+		expect(item?.condition).toBe(canManageEmailAccounts)
 	})
 
 	// Regression: currency picker 403 for LMS roles (#3023, fixed in #3038).

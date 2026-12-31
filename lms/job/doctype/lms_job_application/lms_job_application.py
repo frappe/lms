@@ -7,6 +7,7 @@ from frappe.model.document import Document
 
 from lms.lms.locking import locked_count
 from lms.lms.permissions import validate_filed_for_self
+from lms.lms.user_emails import get_email_address
 from lms.lms.utils import get_attachable_file, read_file_bytes, validate_attachable_file
 
 
@@ -19,10 +20,6 @@ class LMSJobApplication(Document):
 
 	def after_insert(self):
 		self.validate_against_committed_rows()
-		job_owner = frappe.get_value("Job Opportunity", self.job, "owner")
-		if job_owner:
-			frappe.share.add_docshare("LMS Job Application", self.name, job_owner, read=1)
-
 		outgoing_email_account = frappe.get_cached_value(
 			"Email Account", {"default_outgoing": 1, "enable_outgoing": 1}, "name"
 		)
@@ -59,8 +56,10 @@ class LMSJobApplication(Document):
 			frappe.throw(_("Please upload the resume again. The uploaded file could not be found."))
 
 	def send_email_to_employer(self):
-		company_email = frappe.get_value("Job Opportunity", self.job, "company_email_address")
-		if company_email:
+		"""Mail the resume to the poster's own account, never to an address typed on the post."""
+		poster = frappe.get_value("Job Opportunity", self.job, "owner")
+		poster_email = poster and get_email_address(poster)
+		if poster_email:
 			subject = _("New Job Applicant")
 
 			args = {
@@ -72,7 +71,7 @@ class LMSJobApplication(Document):
 				return
 			resume_file = frappe.get_doc("File", resume.name)
 			frappe.sendmail(
-				recipients=company_email,
+				recipients=poster_email,
 				subject=subject,
 				template="job_application",
 				args=args,

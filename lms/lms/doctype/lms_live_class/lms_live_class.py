@@ -8,7 +8,7 @@ import requests
 from frappe import _
 from frappe.model.document import Document
 from frappe.query_builder import Bracket
-from frappe.utils import cint, format_date, format_time, get_datetime, now_datetime, nowdate
+from frappe.utils import add_days, cint, format_date, format_time, get_datetime, now_datetime, nowdate
 from pypika.terms import LiteralValue
 
 from lms.lms.doctype.lms_batch.lms_batch import ZOOM_REQUEST_TIMEOUT_SECONDS, authenticate
@@ -31,7 +31,14 @@ class GoogleCalendarMissingError(frappe.ValidationError):
 
 class LMSLiveClass(Document):
 	def validate(self):
+		self.keep_stored_event()
 		self.validate_conferencing_accounts()
+
+	def keep_stored_event(self):
+		"""Only create_calendar_event and the invite tries write these, never a save."""
+		stored = self.get_doc_before_save() or {}
+		for field in ("event", "invite_status", "invite_attempts"):
+			self.set(field, stored.get(field))
 
 	def validate_conferencing_accounts(self):
 		"""Checked here too, so a class saved directly cannot name someone else's account.
@@ -67,7 +74,7 @@ class LMSLiveClass(Document):
 		# The event is private, so only its creator may delete it directly. Whoever may
 		# delete the live class may remove its event with it, as _update_linked_event
 		# already saves it on their behalf.
-		if self.event:
+		if self.event and owns_event(self.owner, self.event):
 			# nosemgrep: lms-unjustified-ignore-permissions - the private event's owner alone may delete it; deleting the class was already authorised
 			frappe.delete_doc("Event", self.event, force=True, ignore_permissions=True)
 
@@ -98,6 +105,8 @@ class LMSLiveClass(Document):
 
 	def _update_linked_event(self):
 		event = frappe.get_doc("Event", self.event)
+		if event.owner != self.owner:
+			frappe.throw(_("This class's calendar event belongs to someone else."), frappe.PermissionError)
 		start = f"{self.date} {self.time}"
 
 		event.subject = f"Live Class on {self.title}"
@@ -171,6 +180,11 @@ class LMSLiveClass(Document):
 					"join_url": google_meet_link,
 				},
 			)
+
+
+def owns_event(user, event):
+	"""A class's event is made in the request that made the class, so by the class's owner."""
+	return frappe.db.get_value("Event", event, "owner") == user
 
 
 def check_class_can_use_account(doctype, account, batch):
@@ -355,9 +369,11 @@ def notified_hosts(live_class: str) -> bool:
 
 
 def invite_missing_learners(live_class: str) -> bool:
-	event_name, batch = frappe.db.get_value("LMS Live Class", live_class, ["event", "batch_name"])
-	# No event, or one deleted since: nothing to invite anyone to.
-	if not event_name or not frappe.db.exists("Event", event_name):
+	event_name, batch, owner = frappe.db.get_value(
+		"LMS Live Class", live_class, ["event", "batch_name", "owner"]
+	)
+	# No event, one deleted since, or someone else's: nothing to invite anyone to.
+	if not event_name or not owns_event(owner, event_name):
 		return True
 
 	event = frappe.get_doc("Event", event_name)
@@ -519,21 +535,33 @@ def send_mail(live_class, student):
 	)
 
 
+# A class nobody joined stays at 0 attendees and would otherwise be fetched every hour forever.
+ATTENDANCE_DAYS = 7
+
+
 def update_attendance():
+	"""Hourly. Records who joined the past week's Zoom classes that have no attendance yet."""
 	past_live_classes = frappe.get_all(
 		"LMS Live Class",
 		{
 			"uuid": ["is", "set"],
 			"attendees": ["is", "not set"],
 			"conferencing_provider": ["!=", "Google Meet"],
+			"date": ["between", [add_days(nowdate(), -ATTENDANCE_DAYS), nowdate()]],
 		},
 		["name", "uuid", "zoom_account"],
 	)
 
 	for live_class in past_live_classes:
-		attendance_data = get_attendance(live_class)
-		create_attendance(live_class, attendance_data)
-		update_attendees_count(live_class, attendance_data)
+		# One class failing, as one not held yet does, must not stop the others.
+		frappe.db.savepoint("attendance")
+		try:
+			attendance_data = get_attendance(live_class)
+			create_attendance(live_class, attendance_data)
+			update_attendees_count(live_class, attendance_data)
+		except Exception:
+			frappe.db.rollback(save_point="attendance")
+			frappe.log_error(title=f"Could not record the attendance of live class {live_class.name}")
 
 
 def get_attendance(live_class):
@@ -543,12 +571,18 @@ def get_attendance(live_class):
 	}
 
 	encoded_uuid = requests.utils.quote(live_class.uuid, safe="")
+	# Zoom asks for these to be encoded twice.
+	if live_class.uuid.startswith("/") or "//" in live_class.uuid:
+		encoded_uuid = requests.utils.quote(encoded_uuid, safe="")
 	response = requests.get(
 		f"https://api.zoom.us/v2/past_meetings/{encoded_uuid}/participants",
 		headers=headers,
 		timeout=ZOOM_REQUEST_TIMEOUT_SECONDS,
 	)
 
+	# Zoom knows no past meeting: the class has not been held, or never was.
+	if response.status_code == 404:
+		return []
 	if response.status_code != 200:
 		frappe.throw(
 			_("Failed to fetch attendance data from Zoom for class {0}: {1}").format(
@@ -562,9 +596,13 @@ def get_attendance(live_class):
 
 def create_attendance(live_class, data):
 	for participant in data:
+		member = get_user_by_email(participant.get("user_email", ""))
+		# A guest who joined with an address no user has is counted, not listed.
+		if not member:
+			continue
 		doc = frappe.new_doc("LMS Live Class Participant")
 		doc.live_class = live_class.name
-		doc.member = get_user_by_email(participant.get("user_email", ""))
+		doc.member = member
 		doc.joined_at = get_datetime(participant.get("join_time"))
 		doc.left_at = get_datetime(participant.get("leave_time"))
 		doc.duration = get_minutes(participant.get("duration"))
@@ -596,9 +634,7 @@ def has_permission(doc, ptype="read", user=None):
 		stored = None if doc.is_new() else frappe.db.get_value("LMS Live Class", doc.name, "batch_name")
 		return not stored or can_run_live_classes(stored, user=user)
 
-	# "Batch Evaluator" keeps its existing blanket read; any other tagged
-	# instructor/evaluator (e.g. Course Creator) is scoped to their own batch.
-	if "Batch Evaluator" in roles or can_author_batch(doc.batch_name, user=user):
+	if can_author_batch(doc.batch_name, user=user):
 		return True
 
 	return frappe.db.exists(
@@ -620,7 +656,7 @@ def get_permission_query_conditions(user=None):
 		return ""
 
 	roles = frappe.get_roles(user)
-	if "Moderator" in roles or "Batch Evaluator" in roles:
+	if "Moderator" in roles:
 		return ""
 
 	live_class = frappe.qb.DocType("LMS Live Class")

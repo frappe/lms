@@ -10,7 +10,7 @@ from frappe.utils import nowdate
 from pypika import Case
 
 from lms.lms.people import is_grader
-from lms.lms.permissions import certifies, is_site_administrator
+from lms.lms.permissions import batch_offers_course, certifies, is_site_administrator
 from lms.lms.user_emails import get_email_address
 
 
@@ -178,7 +178,8 @@ class LMSCertificate(Document):
 
 
 def has_website_permission(doc, ptype, user, verbose=False):
-	return ptype in ["read", "print"] and bool(doc.published)
+	"""Anyone prints a published certificate; its learner prints it before that too."""
+	return ptype in ["read", "print"] and (bool(doc.published) or doc.member == user)
 
 
 def get_latest_certificate(member, course, *, for_update=False):
@@ -303,10 +304,22 @@ def has_permission(doc, ptype="read", user=None):
 		if "Course Creator" in roles or "Batch Evaluator" in roles:
 			return True
 		# A learner reads their own certificate before it is published, whoever issued it.
-		return doc.member == user or bool(doc.published)
+		return doc.member == user
+	if not is_course_in_batch(doc, ptype):
+		return False
 	if "Course Creator" in roles and is_course_or_batch_author(doc, ptype, user):
 		return True
 	return "Batch Evaluator" in roles and is_assigned_evaluator(doc, ptype, user)
+
+
+def is_course_in_batch(doc, ptype):
+	"""A certificate naming both is filed only under a batch that offers the course. A row
+	already filed stays editable after the batch drops the course."""
+	filed_under = (doc.course, doc.batch_name)
+	if not all(filed_under) or batch_offers_course(doc.batch_name, doc.course):
+		return True
+	stored = ptype != "create" and frappe.db.get_value("LMS Certificate", doc.name, ["course", "batch_name"])
+	return bool(stored) and tuple(stored) == filed_under
 
 
 def is_course_or_batch_author(doc, ptype, user):
@@ -333,12 +346,6 @@ def authors_certificate(course, batch_name, user):
 	if course and not batch_offers_course(batch_name, course):
 		return False
 	return certifies("LMS Batch", batch_name, user=user)
-
-
-def batch_offers_course(batch_name, course):
-	return bool(
-		frappe.db.exists("Batch Course", {"parent": batch_name, "parenttype": "LMS Batch", "course": course})
-	)
 
 
 def is_assigned_evaluator(doc, ptype, user):
@@ -380,7 +387,7 @@ def get_permission_query_conditions(user):
 	roles = frappe.get_roles(user)
 	if "Moderator" in roles or "Course Creator" in roles or "Batch Evaluator" in roles:
 		return None
-	return """(`tabLMS Certificate`.published = 1)"""
+	return f"(`tabLMS Certificate`.member = {frappe.db.escape(user)})"
 
 
 def on_doctype_update():

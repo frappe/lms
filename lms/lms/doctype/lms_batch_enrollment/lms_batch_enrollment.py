@@ -22,9 +22,6 @@ from lms.lms.student_view import STAFF_MEMBER_TYPE, batch_learners
 from lms.lms.user_emails import get_email_address
 from lms.lms.utils import has_moderator_role
 
-# Roles that keep today's blanket access: every row, every ptype.
-UNSCOPED_ROLES = ("Moderator", "Batch Evaluator")
-
 
 class LMSBatchEnrollment(Document):
 	def after_insert(self):
@@ -61,6 +58,7 @@ class LMSBatchEnrollment(Document):
 	def validate(self):
 		validate_identity_unchanged(self, ("batch", "member"))
 		self.validate_owner()
+		self.validate_published()
 		self.validate_member_type()
 		self.validate_duplicate_members()
 		self.validate_payment()
@@ -76,17 +74,19 @@ class LMSBatchEnrollment(Document):
 		if self.owner == self.member:
 			return
 
-		roles = frappe.get_roles()
-		if "Moderator" in roles or "Batch Evaluator" in roles:
-			return
-		# Scoped, unlike the two roles above: a Course Creator may only enrol
-		# members into a batch they are actually tagged an instructor/evaluator on.
 		if can_author_batch(self.batch):
 			return
 
-		frappe.throw(
-			_("You must be a Moderator, Batch Evaluator, or this batch's instructor to enroll users.")
-		)
+		frappe.throw(_("You must be a Moderator, or this batch's instructor or evaluator, to enroll users."))
+
+	def validate_published(self):
+		"""A learner enrolls themselves only in a published batch. One that is hidden reads
+		the same as one that does not exist."""
+		if not self.is_new() or self.owner != self.member or self.flags.via_payment:
+			return
+		if frappe.db.get_value("LMS Batch", self.batch, "published") or can_author_batch(self.batch):
+			return
+		frappe.throw(_("The specified batch does not exist."))
 
 	def validate_member_type(self):
 		"""A Staff row takes no seat, so only the batch's own staff may hold one."""
@@ -202,22 +202,17 @@ class LMSBatchEnrollment(Document):
 
 
 @frappe.whitelist(methods=["POST"])
-def send_confirmation_email(doc: Document | str):
-	if isinstance(doc, str):
-		name = frappe.parse_json(doc).get("name")
-		doc = frappe.get_doc("LMS Batch Enrollment", name)
+def send_confirmation_email(enrollment: str):
+	row = frappe.db.get_value("LMS Batch Enrollment", enrollment, ["batch", "member"], as_dict=True)
 
-	roles = frappe.get_roles()
-	is_admin = "Moderator" in roles or "Batch Evaluator" in roles or can_author_batch(doc.batch)
-	is_member = doc.member == frappe.session.user
-
-	if not is_member and not is_admin:
+	# A missing enrollment gets the same answer as one the caller may not use.
+	if not row or not (row.member == frappe.session.user or can_author_batch(row.batch)):
 		frappe.throw(
 			_("You do not have permission to send confirmation emails for this enrollment."),
 			frappe.PermissionError,
 		)
 
-	queue_confirmation_email(doc)
+	queue_confirmation_email(frappe.get_doc("LMS Batch Enrollment", enrollment))
 
 
 def queue_confirmation_email(doc: Document):
@@ -277,12 +272,10 @@ def send_mail(doc):
 
 
 def has_permission(doc, ptype="read", user=None):
-	"""A Course Creator's unconditional DocPerm row narrowed to the batches they
-	author. Moderator and Batch Evaluator keep today's blanket access; an
+	"""The staff DocPerm rows narrowed to the batches the user is staff of; an
 	enrolled member reads their own row either way."""
 	user = user or frappe.session.user
-	roles = frappe.get_roles(user)
-	if is_site_administrator(user) or any(role in roles for role in UNSCOPED_ROLES):
+	if is_site_administrator(user) or has_moderator_role(user):
 		return True
 
 	if doc.is_new():
@@ -308,8 +301,7 @@ def has_permission(doc, ptype="read", user=None):
 def get_permission_query_conditions(user=None):
 	"""List-read counterpart of :func:`has_permission`, as SQL."""
 	user = user or frappe.session.user
-	roles = frappe.get_roles(user)
-	if is_site_administrator(user) or any(role in roles for role in UNSCOPED_ROLES):
+	if is_site_administrator(user) or has_moderator_role(user):
 		return ""
 
 	enrollment = frappe.qb.DocType("LMS Batch Enrollment")

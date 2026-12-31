@@ -18,6 +18,7 @@
 					class="w-full"
 					:model-value="lmsSource.doc?.livecode_url"
 					:aria-label="__('Livecode URL')"
+					:disabled="!canManageGoogleIntegrations()"
 					@update:model-value="(value: string) => setLmsField('livecode_url', value)"
 				/>
 				<div class="text-p-sm text-ink-gray-6 mt-1">
@@ -36,9 +37,7 @@
 					class="w-full"
 					:model-value="lmsSource.doc?.unsplash_access_key"
 					:aria-label="__('Unsplash Access Key')"
-					@update:model-value="
-						(value: string) => setLmsField('unsplash_access_key', value)
-					"
+					@update:model-value="setUnsplashKey"
 				/>
 				<div class="text-p-sm text-ink-gray-6 mt-1">
 					{{
@@ -109,7 +108,7 @@
 
 <script setup lang="ts">
 // One page, two documents: `Google Settings` (System Manager-gated) and
-// `LMS Settings` (Livecode/Unsplash, open to any Moderator). `client_secret`
+// `LMS Settings` (open to any Moderator, except the Livecode URL). `client_secret`
 // loads as Frappe's dummy mask or empty, so `secretInput` lives outside
 // `googleSource.doc` and the write only carries it when actually typed into.
 import { computed, ref } from 'vue'
@@ -144,6 +143,13 @@ const setLmsField = (
 	value: unknown
 ) => {
 	if (lmsSource.doc) lmsSource.doc[field] = value
+}
+
+// A saved key loads as asterisks: what is typed after them is the new key, and
+// asterisks alone are no key.
+const setUnsplashKey = (value: string) => {
+	if (/^\*+$/.test(value)) return
+	setLmsField('unsplash_access_key', value.replaceAll('*', ''))
 }
 
 // Truthy the moment a secret has ever been set: a never-set Password field

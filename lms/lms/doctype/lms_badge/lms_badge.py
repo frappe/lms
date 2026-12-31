@@ -5,10 +5,25 @@ import json
 
 import frappe
 from frappe import _
+from frappe.desk.reportview import build_match_conditions
 from frappe.model.document import Document
+
+from lms.lms.permissions import is_site_administrator
 
 
 class LMSBadge(Document):
+	def validate(self):
+		rule = ("reference_doctype", "condition", "user_field", "event")
+		if any(self.has_value_changed(field) for field in rule) and not reads_every_record(
+			self.reference_doctype
+		):
+			frappe.throw(
+				_("You cannot read every {0}, so a badge cannot be awarded for it.").format(
+					_(self.reference_doctype)
+				),
+				frappe.PermissionError,
+			)
+
 	def on_update(self):
 		if self.event == "Manual Assignment" and self.condition:
 			try:
@@ -55,6 +70,13 @@ class LMSBadge(Document):
 			return not eval_condition(doc_before_save, self.condition)
 
 		return True
+
+
+def reads_every_record(doctype) -> bool:
+	"""Whether the caller reads `doctype` with no limit on which records, unlike a ToDo or an Event."""
+	return is_site_administrator() or (
+		frappe.has_permission(doctype, "read") and not build_match_conditions(doctype)
+	)
 
 
 def award(doc, member):

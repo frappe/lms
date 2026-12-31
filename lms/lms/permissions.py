@@ -15,9 +15,10 @@ from frappe.permissions import get_role_permissions
 from frappe.query_builder import Bracket
 from pypika import Case
 from pypika import functions as fn
-from pypika.terms import LiteralValue
+from pypika.terms import LiteralValue, Tuple
 
-from lms.lms.people import EDITOR, GRADER, LIVE_CLASS_CONDUCTOR, can_own, has_role, is_grader
+from lms.lms.people import EDITOR, GRADER, LIVE_CLASS_CONDUCTOR, can_grade, can_own, has_role, is_grader
+from lms.lms.uploads import is_learner_only
 from lms.lms.utils import (
 	get_membership,
 	guest_access_allowed,
@@ -242,22 +243,6 @@ def _exists_batch(batch) -> bool:
 	return isinstance(batch, str) and bool(batch) and bool(frappe.db.exists("LMS Batch", batch))
 
 
-def evaluator_role_reads_batch(batch: str | None, *, user: str | None = None) -> bool:
-	"""The Batch Evaluator role alone reaches a published batch's staff views; an
-	unpublished one needs a tag (:func:`can_author_batch`)."""
-	user = user or frappe.session.user
-	if "Batch Evaluator" not in frappe.get_roles(user):
-		return False
-	return bool(frappe.db.get_value("LMS Batch", batch, "published"))
-
-
-def can_read_all_live_class_attendance(user: str | None = None) -> bool:
-	"""Site administrators, Moderators and Batch Evaluators read every class's attendance."""
-	user = user or frappe.session.user
-	roles = frappe.get_roles(user)
-	return is_site_administrator(user) or "Moderator" in roles or "Batch Evaluator" in roles
-
-
 def _is_course_editor(course: str | None, user: str) -> bool:
 	"""An Editor of the course, mirrored into Course Instructor."""
 	return isinstance(course, str) and bool(
@@ -287,6 +272,50 @@ def authored_batch_condition(field, user: str):
 		| field.isin(_role_parents("LMS Batch", LIVE_CLASS_CONDUCTOR, user))
 		| field.isin(owned)
 	)
+
+
+def batch_offers_course(batch_name: str | None, course: str | None) -> bool:
+	return bool(
+		frappe.db.exists("Batch Course", {"parent": batch_name, "parenttype": "LMS Batch", "course": course})
+	)
+
+
+def staffs_course_or_its_batch(course: str | None, batch: str | None, *, user: str | None = None) -> bool:
+	"""Who runs the evaluations of `course`: its authors and Graders, and the staff of
+	`batch` when it offers that course (or when the row names no course)."""
+	user = user or frappe.session.user
+	if can_author_course(course, user=user) or is_grader(user, course):
+		return True
+	if course and not batch_offers_course(batch, course):
+		return False
+	return can_author_batch(batch, user=user)
+
+
+def staffed_course_or_batch_condition(record, user: str):
+	"""qb counterpart of :func:`staffs_course_or_its_batch`, for a doctype with `course` and
+	`batch_name` fields."""
+	course = frappe.qb.DocType("LMS Course")
+	batch_course = frappe.qb.DocType("Batch Course")
+	offered = (
+		frappe.qb.from_(batch_course)
+		.select(batch_course.parent, batch_course.course)
+		.where(batch_course.parenttype == "LMS Batch")
+	)
+	no_course = record.course.isnull() | (record.course == "")
+	in_batch = no_course | Tuple(record.batch_name, record.course).isin(offered)
+	condition = (
+		record.course.isin(_taught("LMS Course", user))
+		| record.course.isin(_role_parents("LMS Course", GRADER, user))
+		| (authored_batch_condition(record.batch_name, user) & in_batch)
+	)
+	if can_own("LMS Course", user):
+		owned = (
+			frappe.qb.from_(course)
+			.select(course.name)
+			.where(course.owner == LiteralValue(frappe.db.escape(user)))
+		)
+		condition = condition | record.course.isin(owned)
+	return condition
 
 
 # The LMS Batch / LMS Live Class field that names each kind of conferencing account.
@@ -336,17 +365,20 @@ def course_record_has_permission(doc, ptype="read", user=None) -> bool:
 		else frappe.db.get_value(doc.doctype, doc.name, [member_field or "name", "course"], as_dict=True)
 	)
 	source = stored or doc
-	if member_field and source.get(member_field) == user and doc.get(member_field) == user:
-		# The learner's own row. DocPerm still decides whether they may write it.
+	is_own = member_field and source.get(member_field) == user and doc.get(member_field) == user
+	if is_own and not (doc.doctype == "LMS Course Progress" and ptype in ("create", "write", "delete")):
+		# The learner's own row. DocPerm still decides whether they may write it, except for
+		# progress: save_progress writes it for them, after its own checks.
 		return True
 
-	course = source.get("course") if stored else _course_of_new_record(doc)
+	# The course a save files the row under is the lesson's: it is fetched after this check.
+	landing = resolve_lesson_course(doc.lesson) if doc.get("lesson") else doc.get("course")
+	course = source.get("course") if stored else landing
 	if not course and doc.is_new():
 		# Let _validate_mandatory refuse it with a friendlier message.
 		return True
 
-	moved_to = doc.get("course") if stored and doc.get("course") != course else None
-	if course and all(can_author_course(c, user=user) for c in (course, moved_to) if c):
+	if course and all(can_author_course(c, user=user) for c in {course, landing, doc.get("course")} if c):
 		return True
 
 	frappe.logger("lms.security").warning(
@@ -358,14 +390,6 @@ def course_record_has_permission(doc, ptype="read", user=None) -> bool:
 		ptype,
 	)
 	return False
-
-
-def _course_of_new_record(doc) -> str | None:
-	if course := doc.get("course"):
-		return course
-	if lesson := doc.get("lesson"):
-		return frappe.db.get_value("Course Lesson", lesson, "course")
-	return None
 
 
 def course_record_query_conditions(user=None, doctype=None) -> str:
@@ -810,6 +834,16 @@ SITE_ADMIN_ROLE = "System Manager"
 # absent because get_doc_permissions passes it for "no ptype asked", and refusing
 # that returns an empty permission map for a user who genuinely holds read.
 NARROWED_PTYPES = ("write", "delete", "create")
+
+
+def notification_log_has_permission(doc, ptype="read", user=None) -> bool:
+	"""`from_user` and `owner` name the sender by login email, so learners read their
+	notifications through lms.lms.api.get_notifications."""
+	return not is_learner_only(user)
+
+
+def notification_log_query_conditions(user=None) -> str:
+	return "1 = 0" if is_learner_only(user) else ""
 
 
 def is_site_administrator(user: str | None = None) -> bool:
@@ -1569,6 +1603,36 @@ def can_review_submission(doctype: str, name: str, member: str, *, user: str | N
 		or _batch_staff_reach(doctype, name, member, user)
 		or _batch_course_evaluator_reach(doctype, name, member, user)
 		or _course_evaluator_reach(doctype, name, member, user)
+	)
+
+
+def can_grade_own_submission(doctype: str, name: str) -> bool:
+	"""Whether the caller may grade their own work: Moderators, and instructors and Graders
+	of every course and batch they take the assessment in, or, when they take it in none, of
+	all that place it. A course that shares it grants nothing over another's."""
+	user = frappe.session.user
+	if _is_unrestricted(user):
+		return True
+	placed = {
+		"LMS Course": set(_course_placements(doctype, name)),
+		"LMS Batch": set(_running_batches(doctype, name)),
+	}
+	taken = {
+		"LMS Course": _enrolled_in(placed["LMS Course"], user),
+		"LMS Batch": set(
+			frappe.get_all(
+				"LMS Batch Enrollment",
+				{"member": user, "batch": ("in", list(placed["LMS Batch"]))},
+				pluck="batch",
+			)
+		),
+	}
+	scope = taken if any(taken.values()) else placed
+	return any(scope.values()) and all(
+		names
+		<= set(_taught(parent, user).run(pluck=True))
+		| (set(_role_parents(parent, GRADER, user).run(pluck=True)) if can_grade(user) else set())
+		for parent, names in scope.items()
 	)
 
 

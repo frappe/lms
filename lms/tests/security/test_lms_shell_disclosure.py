@@ -5,8 +5,9 @@ asked anything. What it puts into the page is readable without any permission.""
 
 import frappe
 
+from lms.lms.api import get_meta_info, update_meta_info
 from lms.lms.test_helpers import BaseTestUtils
-from lms.www._lms import get_boot, get_meta_from_document
+from lms.www._lms import get_boot, get_meta, get_meta_from_document
 
 
 class TestShellMetaScope(BaseTestUtils):
@@ -89,6 +90,83 @@ class TestShellMetaScope(BaseTestUtils):
 		for path in (f"batches/{self.live_batch.name}", f"batches/details/{self.live_batch.name}"):
 			with self.subTest(path=path):
 				self.assertEqual(self.meta_as("Guest", path).get("title"), self.live_batch.title)
+
+	def page_meta_as(self, user, app_path):
+		"""The whole meta dict the page renders, route tags and site defaults included."""
+		frappe.set_user(user)
+		try:
+			return get_meta(app_path, "Learning", None)
+		finally:
+			frappe.set_user("Administrator")
+
+	def _tag(self, route_type, name):
+		tag = f"tag-{frappe.generate_hash(length=6)}"
+		update_meta_info(route_type, name, [{"key": "description", "value": tag}])
+		return tag
+
+	def test_route_tags_render_only_where_the_page_does(self):
+		for route_type, draft, live in (
+			("courses", self.draft.name, self.live.name),
+			("batches", self.draft_batch.name, self.live_batch.name),
+		):
+			with self.subTest(route_type=route_type):
+				tag = self._tag(route_type, draft)
+				for user in ("Guest", self.student.name):
+					self.assertNotIn(tag, str(self.page_meta_as(user, f"{route_type}/{draft}")))
+				self.assertIn(tag, str(self.page_meta_as(self.enrolled.name, f"{route_type}/{draft}")))
+				tag = self._tag(route_type, live)
+				self.assertIn(tag, str(self.page_meta_as("Guest", f"{route_type}/{live}")))
+
+	def test_a_page_without_meta_of_its_own_keeps_its_stored_tags(self):
+		tag = f"tag-{frappe.generate_hash(length=6)}"
+		row = {
+			"doctype": "Website Meta Tag",
+			"parent": "programs/a-program",
+			"key": "description",
+			"value": tag,
+		}
+		frappe.get_doc({**row, "parenttype": "Website Route Meta", "parentfield": "meta_tags"}).db_insert()
+		self.assertIn(tag, str(self.page_meta_as("Guest", "programs/a-program")))
+
+	def test_a_guest_gets_only_the_site_defaults_when_guest_access_is_off(self):
+		tag = self._tag("courses", self.live.name)
+		frappe.db.set_single_value("LMS Settings", "allow_guest_access", 0)
+		path = f"courses/{self.live.name}"
+		meta = self.page_meta_as("Guest", path)
+		self.assertEqual(meta["title"], "Learning")
+		self.assertNotIn(tag, str(meta))
+		self.assertEqual(self.page_meta_as(self.student.name, path)["title"], self.live.title)
+
+	def test_a_profile_renders_for_lms_users_and_only_while_enabled(self):
+		path = f"user/{frappe.db.get_value('User', self.author.name, 'username')}"
+		self.assertFalse(self.meta_as("Guest", path))
+		self.assertEqual(self.meta_as(self.student.name, path)["title"], "Meta Author")
+		frappe.db.set_value("User", self.author.name, "enabled", 0)
+		self.assertFalse(self.meta_as(self.student.name, path))
+
+	def test_a_quiz_and_an_assignment_render_for_those_who_may_open_them(self):
+		quiz = self._create_quiz([], title=f"Meta Quiz {frappe.generate_hash(length=6)}")
+		assignment = self._create_assignment(title=f"Meta Assignment {frappe.generate_hash(length=6)}")
+		for path, title in (
+			(f"quizzes/{quiz.name}", quiz.title),
+			(f"assignments/edit/{assignment.name}", assignment.title),
+		):
+			with self.subTest(path=path):
+				for user in ("Guest", self.student.name):
+					self.assertFalse(self.meta_as(user, path))
+				self.assertEqual(self.meta_as(self.moderator.name, path)["title"], title)
+
+	def test_stored_tags_are_listed_only_for_the_pages_editors(self):
+		for route_type, name in (("courses", self.draft.name), ("batches", self.draft_batch.name)):
+			with self.subTest(route_type=route_type):
+				tag = self._tag(route_type, name)
+				for user in (self.student.name, self.other_author.name):
+					frappe.set_user(user)
+					self.assertEqual(get_meta_info(route_type, name), [])
+				for user in (self.author.name, self.moderator.name):
+					frappe.set_user(user)
+					self.assertEqual([row.value for row in get_meta_info(route_type, name)], [tag])
+				frappe.set_user("Administrator")
 
 
 class TestShellBoot(BaseTestUtils):

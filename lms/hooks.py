@@ -129,9 +129,11 @@ permission_query_conditions = {
 	"LMS Lesson Note": "lms.lms.permissions.lesson_note_query_conditions",
 	"LMS Coupon": "lms.lms.permissions.coupon_query_conditions",
 	"LMS Certificate": "lms.lms.doctype.lms_certificate.lms_certificate.get_permission_query_conditions",
+	"LMS Certificate Request": "lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_permission_query_conditions",
 	"LMS Live Class": "lms.lms.doctype.lms_live_class.lms_live_class.get_permission_query_conditions",
 	"LMS Live Class Participant": "lms.lms.doctype.lms_live_class_participant.lms_live_class_participant.get_permission_query_conditions",
 	"LMS Batch": "lms.lms.doctype.lms_batch.lms_batch.get_permission_query_conditions",
+	"LMS Batch Feedback": "lms.lms.doctype.lms_batch_feedback.lms_batch_feedback.get_permission_query_conditions",
 	"LMS Program": "lms.lms.doctype.lms_program.lms_program.get_permission_query_conditions",
 	"Course Lesson": "lms.lms.doctype.course_lesson.course_lesson.get_permission_query_conditions",
 	"LMS Certificate Evaluation": "lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation.get_permission_query_conditions",
@@ -142,6 +144,7 @@ permission_query_conditions = {
 	"LMS Quiz Submission": "lms.lms.permissions.quiz_submission_query_conditions",
 	"LMS Assignment Submission": "lms.lms.permissions.assignment_submission_query_conditions",
 	"LMS Programming Exercise Submission": "lms.lms.permissions.programming_exercise_submission_query_conditions",
+	"Notification Log": "lms.lms.permissions.notification_log_query_conditions",
 }
 
 has_permission = {
@@ -156,8 +159,10 @@ has_permission = {
 	"LMS Live Class": "lms.lms.doctype.lms_live_class.lms_live_class.has_permission",
 	"LMS Live Class Participant": "lms.lms.doctype.lms_live_class_participant.lms_live_class_participant.has_permission",
 	"LMS Batch": "lms.lms.doctype.lms_batch.lms_batch.has_permission",
+	"LMS Batch Feedback": "lms.lms.doctype.lms_batch_feedback.lms_batch_feedback.has_permission",
 	"LMS Program": "lms.lms.doctype.lms_program.lms_program.has_permission",
 	"LMS Certificate": "lms.lms.doctype.lms_certificate.lms_certificate.has_permission",
+	"LMS Certificate Request": "lms.lms.doctype.lms_certificate_request.lms_certificate_request.has_permission",
 	"Course Lesson": "lms.lms.doctype.course_lesson.course_lesson.has_permission",
 	"LMS Certificate Evaluation": "lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation.has_permission",
 	"LMS Batch Enrollment": "lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment.has_permission",
@@ -169,13 +174,16 @@ has_permission = {
 	"LMS Quiz Submission": "lms.lms.permissions.assessment_submission_has_permission",
 	"LMS Assignment Submission": "lms.lms.permissions.assessment_submission_has_permission",
 	"LMS Programming Exercise Submission": "lms.lms.permissions.assessment_submission_has_permission",
+	"Notification Log": "lms.lms.permissions.notification_log_has_permission",
 }
 
 # DocType Class
 # ---------------
 # Override standard doctype classes
 
+# nosemgrep: override-doctype-class - each extends the frappe class: Discussion Reply tells only its readers, Web Template renders the LMS ones
 override_doctype_class = {
+	"Discussion Reply": "lms.overrides.discussion_reply.LMSDiscussionReply",
 	"Web Template": "lms.overrides.web_template.CustomWebTemplate",
 }
 
@@ -184,6 +192,22 @@ override_doctype_class = {
 # Hook on document methods and events
 
 CHILD_ROW_MOVE_GATE = "lms.lms.permissions.refuse_moving_child_rows_out_of_content_the_user_cannot_write"
+
+COURSE_AND_BATCH_CHILD_ROWS = (
+	"Batch Course",
+	"Chapter Reference",
+	"Course Instructor",
+	"LMS Assessment",
+	"LMS Batch Timetable",
+	"LMS Coupon Item",
+	"LMS Course Source",
+	"LMS Lesson Assessment",
+	"LMS Price",
+	"LMS Role Assignment",
+	"LMS Timetable Legend",
+	"Lesson Reference",
+	"Related Courses",
+)
 
 doc_events = {
 	"*": {
@@ -229,6 +253,11 @@ doc_events = {
 	"LMS Program Course": {"validate": CHILD_ROW_MOVE_GATE},
 	"LMS Program Member": {"validate": CHILD_ROW_MOVE_GATE},
 	"File": {"before_validate": "lms.lms.uploads.keep_learner_upload_private"},
+	# The child tables of LMS Course, LMS Batch, Course Chapter, Course Lesson and LMS
+	# Coupon, whose own entries are below.
+	**{doctype: {"validate": CHILD_ROW_MOVE_GATE} for doctype in COURSE_AND_BATCH_CHILD_ROWS},
+	"LMS Coupon": {"validate": CHILD_ROW_MOVE_GATE},
+	"Integration Request": {"validate": "lms.lms.utils.keep_requested_charge"},
 	"User": {
 		"validate": [
 			"lms.lms.user.validate_username_duplicates",
@@ -238,15 +267,16 @@ doc_events = {
 		"on_update": "lms.lms.user.update_copied_names",
 	},
 	# Product events for Pulse: one per step a site takes (see lms.lms.telemetry).
-	"LMS Course": {"on_update": "lms.lms.telemetry.course_saved"},
-	"Course Chapter": {"after_insert": "lms.lms.telemetry.chapter_created"},
+	"LMS Course": {"validate": CHILD_ROW_MOVE_GATE, "on_update": "lms.lms.telemetry.course_saved"},
+	"Course Chapter": {"validate": CHILD_ROW_MOVE_GATE, "after_insert": "lms.lms.telemetry.chapter_created"},
 	# A course built with AI from another course reads each lesson edit, so Lumi never teaches a stale copy.
 	"Course Lesson": {
+		"validate": CHILD_ROW_MOVE_GATE,
 		"after_insert": "lms.lms.telemetry.lesson_created",
 		"on_update": "lms.lms.ai.course_material.lesson_changed",
 		"on_trash": "lms.lms.ai.course_material.lesson_changed",
 	},
-	"LMS Batch": {"on_update": "lms.lms.telemetry.batch_saved"},
+	"LMS Batch": {"validate": CHILD_ROW_MOVE_GATE, "on_update": "lms.lms.telemetry.batch_saved"},
 	"LMS Live Class": {"after_insert": "lms.lms.telemetry.live_class_created"},
 	# An AI course's score and pass date follow the learner's progress and quiz results.
 	"LMS Enrollment": {
@@ -298,6 +328,8 @@ override_whitelisted_methods = {
 	# The framework's setup password step saves through this, which also asks on Frappe Cloud v2
 	# and sites with email login links; drop it once the framework's own check does.
 	"frappe.core.doctype.user.user.set_first_password": "lms.lms.onboarding.set_first_password",
+	# Lets a discussion's readers join its realtime room.
+	"frappe.realtime.has_permission": "lms.overrides.discussion_reply.can_join_room",
 }
 #
 # each overriding function accepts a `data` argument;

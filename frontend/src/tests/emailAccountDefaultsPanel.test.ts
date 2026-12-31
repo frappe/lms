@@ -13,6 +13,7 @@ const server = vi.hoisted(() => ({
 	accounts: [] as Record<string, unknown>[],
 	fail: false,
 	calls: [] as { method: string; params: unknown }[],
+	user: {} as Record<string, unknown>,
 	hasNextPage: false,
 	loadMore: null as null | ReturnType<typeof import('vitest').vi.fn>,
 }))
@@ -47,6 +48,10 @@ vi.mock('@/utils', () => ({
 }))
 
 vi.mock('@/utils/dialogs', () => ({ createDialog: vi.fn() }))
+
+vi.mock('@/stores/user', () => ({
+	usersStore: () => ({ userResource: { data: server.user } }),
+}))
 
 vi.mock('@/composables/useSettingsListResource', () => ({
 	reloadSettingsLists: vi.fn(() => Promise.resolve()),
@@ -86,9 +91,17 @@ beforeEach(() => {
 	server.accounts = []
 	server.fail = false
 	server.calls = []
+	server.user = { is_system_manager: true }
 })
 
 describe('the default pickers', () => {
+	it('are offered to a System Manager only', () => {
+		server.accounts = [account()]
+		server.user = { is_moderator: true }
+
+		expect(panel().find('[data-testid]').exists()).toBe(false)
+	})
+
 	// frappe resolves a default inbox as enable_incoming AND default_incoming,
 	// the same reading the list's own row menu and role badge take, so an
 	// account switched off for a direction is not offered as that default.

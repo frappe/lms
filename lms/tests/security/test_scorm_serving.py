@@ -6,11 +6,19 @@ import shutil
 from unittest.mock import patch
 
 import frappe
+from frappe.utils import add_days, now_datetime
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
 from lms.lms.doctype.course_chapter.course_chapter import get_scorm_lesson
-from lms.lms.scorm_player import get_play_url, inject_bridge
+from lms.lms.scorm_player import (
+	API_PLAY_TOKEN_TTL,
+	HEAD_BYTES,
+	PLAY_TOKEN_TTL,
+	get_play_url,
+	hash_sid,
+	inject_bridge,
+)
 from lms.lms.test_helpers import BaseTestUtils
 from lms.page_renderers import SCORMRenderer
 
@@ -138,9 +146,11 @@ class TestScormServing(BaseTestUtils):
 		response = get_response(f"/scorm/{self.course_a.name}/{self.dir_a}/missing.js")
 		self.assertEqual(response.status_code, 404)
 
-	def _play_path(self, user, chapter, package_dir):
+	def _play_path(self, user, chapter, package_dir, sid=None):
 		"""The path a learner's player loads the package from, as get_scorm_playback hands it out."""
 		frappe.set_user(user)
+		if sid:
+			frappe.session.sid = sid
 		try:
 			url = get_play_url(
 				f"/scorm/{chapter.course}/{package_dir}/index.html", get_scorm_lesson(chapter.name)
@@ -197,6 +207,15 @@ class TestScormServing(BaseTestUtils):
 		self.assertIn('"cmi.suspend_data": "resume-at-slide-4"', body)
 		self.assertIn('"cmi.core.lesson_status": "incomplete"', body)
 
+	def test_a_large_html_file_is_streamed_after_its_head(self):
+		page = "<html><head></head><body>" + "x" * 3 * HEAD_BYTES + "</body></html>"
+		self._write(self.course_a.name, self.dir_a, "large.html", page)
+		path = f"scorm/{self.course_a.name}/{self.dir_a}/large.html"
+		with patch("lms.page_renderers.inject_bridge", side_effect=lambda html, *args: html) as inject:
+			response = self._render_as(self.learner.name, path)
+		self.assertEqual(len(inject.call_args.args[0]), HEAD_BYTES)
+		self.assertEqual(self._body(response), page)
+
 	def test_a_play_token_serves_its_package_without_a_session(self):
 		"""The sandboxed package loads its files with no cookie, as Guest."""
 		path = self._play_path(self.learner.name, self.chapter_a, self.dir_a)
@@ -244,6 +263,39 @@ class TestScormServing(BaseTestUtils):
 		with self.assertRaises(frappe.PermissionError):
 			self._render_as("Guest", path)
 
+	def test_a_play_token_ends_with_the_login_it_was_made_in(self):
+		sid = frappe.generate_hash()
+		sessions = frappe.qb.DocType("Sessions")
+		columns = (sessions.sid, sessions.user, sessions.status, sessions.lastupdate)
+		row = (hash_sid(sid), self.learner.name, "Active", now_datetime())
+		frappe.qb.into(sessions).columns(*columns).insert(*row).run()
+		path = self._play_path(self.learner.name, self.chapter_a, self.dir_a, sid=sid)
+		self.assertEqual(self._page(self._render_as("Guest", path)), "<p>a-index</p>")
+
+		is_this_login = sessions.sid == hash_sid(sid)
+		expired = add_days(now_datetime(), -365)
+		for end_login in (
+			frappe.qb.update(sessions).set(sessions.lastupdate, expired).where(is_this_login),
+			# Logout and a password change both delete the row.
+			frappe.qb.from_(sessions).delete().where(is_this_login),
+		):
+			end_login.run()
+			with self.subTest(end_login=str(end_login)), self.assertRaises(frappe.PermissionError):
+				self._render_as("Guest", path)
+
+	def test_a_play_token_without_a_login_ends_sooner(self):
+		for user, ttl in ((self.learner.name, API_PLAY_TOKEN_TTL), ("Guest", PLAY_TOKEN_TTL)):
+			frappe.set_user(user)
+			with self.subTest(user=user), patch.object(frappe.cache, "set_value") as set_value:
+				get_play_url(f"/scorm/{self.course_a.name}/{self.dir_a}/index.html", "lesson")
+				self.assertEqual(set_value.call_args.kwargs["expires_in_sec"], ttl)
+
+	def test_a_play_token_ends_when_the_learner_is_disabled(self):
+		path = self._play_path(self.learner.name, self.chapter_a, self.dir_a)
+		frappe.db.set_value("User", self.learner.name, "enabled", 0)
+		with self.assertRaises(frappe.PermissionError):
+			self._render_as("Guest", path)
+
 
 class TestScormBridgeInjection(BaseTestUtils):
 	def test_the_api_goes_in_before_the_packages_own_scripts(self):
@@ -258,6 +310,10 @@ class TestScormBridgeInjection(BaseTestUtils):
 				head, _, rest = out.partition(after)
 				self.assertTrue(rest.startswith(b"<script>"), out)
 				self.assertTrue(out.endswith(html[len(head) + len(after) :]))
+
+	def test_a_tag_left_open_is_not_scanned_to_the_end_of_the_page(self):
+		out = inject_bridge(b"<head " + b"a" * 2000 + b"><p>x</p>", "Guest", None)
+		self.assertTrue(out.startswith(b"<script>"))
 
 	def test_saved_values_cannot_close_the_script(self):
 		with patch(

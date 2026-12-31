@@ -198,6 +198,12 @@ class LMSCourse(Document):
 		self._unlink_authored_work()
 		self._delete_outline()
 
+	def after_delete(self):
+		from lms.lms.ai import course_plan, material
+
+		course_plan.forget_pending(self.name)
+		material.forget_reading(self.name)
+
 	def _remove_from_programs(self):
 		# Child rows fire no doc_events and the program is not saved, so recount here.
 		programs = frappe.get_all(

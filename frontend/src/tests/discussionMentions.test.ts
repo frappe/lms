@@ -43,7 +43,7 @@ const mountReplies = async () =>
 		},
 		global: {
 			provide: {
-				$socket: { on: vi.fn(), off: vi.fn() },
+				$socket: { on: vi.fn(), off: vi.fn(), emit: vi.fn() },
 				$user: { data: { name: 'mod', is_student: false } },
 				$allUsers: allUsers,
 			},
@@ -86,7 +86,7 @@ describe('discussion mentions', () => {
 			props: { topic: { name: 'T1' }, doctype: 'Course Lesson', docname: 'L1' },
 			global: {
 				provide: {
-					$socket: { on: vi.fn(), off: vi.fn() },
+					$socket: { on: vi.fn(), off: vi.fn(), emit: vi.fn() },
 					$user: { data: { name: 'stu', is_student: true } },
 					$allUsers: allUsers,
 				},

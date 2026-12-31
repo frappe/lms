@@ -61,8 +61,8 @@ class TestReadablePage(IntegrationTestCase):
 	def _reason(self, status: int = 200, final: str = "https://example.org/guide", error=None) -> str:
 		response = MagicMock(status_code=status)
 		with (
-			patch.object(find_material.material, "_final_address", return_value=final),
-			patch("requests.get", side_effect=error, return_value=response),
+			patch.object(find_material.public_web, "get_final_address", return_value=final),
+			patch.object(find_material.public_web, "fetch", side_effect=error, return_value=response),
 		):
 			return find_material.unreadable_reason("https://example.org/guide")
 

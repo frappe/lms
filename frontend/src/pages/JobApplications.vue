@@ -44,19 +44,7 @@
 		</template>
 
 		<template #cell="{ column, row, value }">
-			<div
-				v-if="column.key === 'full_name' && !users.data && !users.error"
-				class="flex items-center gap-x-3 motion-safe:animate-pulse"
-				aria-hidden="true"
-				data-testid="applicant-skeleton"
-			>
-				<span class="size-5 shrink-0 rounded-full bg-surface-gray-2" />
-				<span class="h-[0.7em] w-32 rounded-4 bg-surface-gray-2" />
-			</div>
-			<div
-				v-else-if="column.key === 'full_name'"
-				class="flex items-center gap-x-3"
-			>
+			<div v-if="column.key === 'full_name'" class="flex items-center gap-x-3">
 				<Avatar
 					size="sm"
 					:image="row['user_image']"
@@ -164,8 +152,8 @@ const props = defineProps({
 })
 
 const applications = createListResource({
+	url: 'lms.lms.api.get_job_applications',
 	doctype: 'LMS Job Application',
-	fields: ['name', 'creation', 'resume'],
 	filters: {
 		job: props.job,
 	},
@@ -186,24 +174,9 @@ watch(pageLength, (value) => {
 	applications.reload()
 })
 
-const users = createResource({
-	url: 'lms.lms.api.get_application_users',
-	makeParams: () => ({
-		applications: (applications.data || []).map((a) => a.name),
-	}),
-})
-
-watch(
-	() => applications.data,
-	(rows) => {
-		if (rows?.length) users.submit()
-	}
-)
-
 const totalApplications = createResource({
-	url: 'frappe.client.get_count',
+	url: 'lms.lms.api.get_job_applications_count',
 	params: {
-		doctype: 'LMS Job Application',
 		filters: {
 			job: props.job,
 		},
@@ -219,14 +192,14 @@ const totalApplications = createResource({
 watch(search, () => {
 	let filters = {
 		job: props.job,
-		user: ['like', `%${search.value}%`],
+		search: search.value,
 	}
 	applications.update({
 		filters: filters,
 	})
 	applications.reload()
 	totalApplications.update({
-		filters: filters,
+		params: { filters },
 	})
 	totalApplications.reload()
 })
@@ -277,8 +250,13 @@ const sendEmail = (close) => {
 	)
 }
 
-const downloadResume = (resumeUrl) => {
-	openExternal(resumeUrl)
+// The resume is the applicant's private file, so the server sends it to the poster.
+const downloadResume = (application) => {
+	openExternal(
+		`/api/method/lms.lms.api.download_resume?application=${encodeURIComponent(
+			application
+		)}`
+	)
 }
 
 const getActionOptions = (row) => {
@@ -287,7 +265,7 @@ const getActionOptions = (row) => {
 		options.push({
 			label: __('View Resume'),
 			icon: 'lucide-download',
-			onClick: () => downloadResume(row.resume),
+			onClick: () => downloadResume(row.name),
 		})
 	}
 	options.push({
@@ -348,18 +326,10 @@ const applicationColumns = computed(() => {
 
 const applicantRows = computed(() => {
 	if (!applications.data) return []
-	const userMap = Object.fromEntries(
-		(users.data || []).map((u) => [u.application, u])
-	)
-	return applications.data.map((application) => {
-		const user = userMap[application.name] || {}
-		return {
-			...application,
-			user_image: user.user_image,
-			full_name: user.full_name,
-			applied_on: dayjs(application.creation).format('DD MMM YYYY'),
-		}
-	})
+	return applications.data.map((application) => ({
+		...application,
+		applied_on: dayjs(application.creation).format('DD MMM YYYY'),
+	}))
 })
 
 usePageMeta(() => {

@@ -200,6 +200,9 @@ describe('the assignment mounted inline in a lesson', () => {
 			{ embedded: false, submissionName: 'SUB-1' },
 			moderator
 		)
+		const cached = documentCache.get('SUB-1') as { reload: () => void }
+		cached.reload()
+		await flushPromises()
 
 		expect(wrapper.text()).toContain('Grading')
 	})

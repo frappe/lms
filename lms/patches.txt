@@ -157,3 +157,9 @@ lms.patches.v2_0.unbundle_course_certificate
 lms.patches.v2_0.derive_default_evaluators
 lms.patches.v2_0.remove_ask_lumi_agent
 lms.patches.v2_0.disable_course_author_agents
+lms.patches.v2_0.revoke_staff_course_evaluator_read
+execute:from lms.patches.v2_0.revoke_learner_document_read import revoke; revoke(["LMS Batch", "LMS Program"])
+execute:from lms.patches.v2_0.revoke_learner_document_read import revoke; revoke(["LMS Certificate"])
+execute:from lms.patches.v2_0.reconcile_custom_docperm_permlevels import reconcile; reconcile(["LMS Certificate"])
+lms.patches.v2_0.encrypt_unsplash_access_key
+lms.patches.v2_0.remove_job_application_shares

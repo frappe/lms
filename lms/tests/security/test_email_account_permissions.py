@@ -1,8 +1,6 @@
-"""Permission-matrix tests for the moderator-gated Email Account API.
+"""Permission-matrix tests for the Email Account API, which is for System Managers.
 
-`lms/lms/email_account.py` fronts core Email Account (a doctype Moderator holds
-no DocPerm on at all) with `frappe.only_for("Moderator")`-gated endpoints, the
-same shape as `lms.lms.api.get_members`. Per
+`lms/lms/email_account.py` fronts core Email Account with role-gated endpoints. Per
 specs/tests/permission-and-security-tests.md, the DocPerm table is not the
 authorization boundary here -- the role check inside each endpoint is -- so it
 has to be asserted directly for every endpoint that carries one.
@@ -18,19 +16,14 @@ from lms.lms.email_account import (
 	get_email_account,
 	get_email_accounts,
 	rename_email_account,
+	set_default_email_account,
 	update_email_account,
 )
 from lms.lms.test_helpers import BaseTestUtils
 
 
 class TestEmailAccountEndpointPermissions(BaseTestUtils, UnitTestCase):
-	"""Anonymous and wrong-role callers for every Moderator-gated endpoint.
-
-	Before this suite, only `create_email_account` (anonymous only) and
-	`set_default_email_account` (anonymous only) had any caller-permission
-	coverage at all -- none of the six endpoints here had a wrong-role test,
-	and five of the six had no anonymous test either.
-	"""
+	"""Anonymous and wrong-role callers for every endpoint."""
 
 	def setUp(self):
 		super().setUp()
@@ -66,6 +59,11 @@ class TestEmailAccountEndpointPermissions(BaseTestUtils, UnitTestCase):
 		doc.insert(ignore_permissions=True)
 		return doc.name
 
+	def _user_with(self, role):
+		return self._create_user(
+			f"eaperm-{frappe.scrub(role)}-{self.hash}@example.com", "Perm", role, [role]
+		).name
+
 	def _calls(self):
 		return {
 			"create_email_account": lambda: create_email_account(
@@ -81,6 +79,7 @@ class TestEmailAccountEndpointPermissions(BaseTestUtils, UnitTestCase):
 				self.account, {"email_id": f"eaperm-changed-{self.hash}@example.com"}
 			),
 			"rename_email_account": lambda: rename_email_account(self.account, f"Renamed {self.hash}"),
+			"set_default_email_account": lambda: set_default_email_account(self.account, "outgoing"),
 			"delete_email_account": lambda: delete_email_account(self.account),
 		}
 
@@ -91,12 +90,13 @@ class TestEmailAccountEndpointPermissions(BaseTestUtils, UnitTestCase):
 				with self.assertRaises(frappe.PermissionError):
 					call()
 
-	def test_every_endpoint_refuses_a_non_moderator(self):
-		frappe.set_user(self.student.name)
-		for name, call in self._calls().items():
-			with self.subTest(endpoint=name):
-				with self.assertRaises(frappe.PermissionError):
-					call()
+	def test_every_endpoint_refuses_a_user_who_is_not_a_system_manager(self):
+		for user in (self.student.name, self._user_with("Moderator")):
+			frappe.set_user(user)
+			for name, call in self._calls().items():
+				with self.subTest(endpoint=name, user=user):
+					with self.assertRaises(frappe.PermissionError):
+						call()
 
 	def test_the_account_survives_every_refused_call(self):
 		"""An exception type alone does not prove nothing was written."""
@@ -125,42 +125,23 @@ class TestEmailAccountEndpointPermissions(BaseTestUtils, UnitTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			update_email_account(self.account, {"unknown_field": "x"})
 
-	def test_a_moderator_who_is_not_a_system_manager_may_use_the_read_endpoints(self):
-		"""The control: the gate is the role check, not something blocking
-		every caller regardless of role.
-
-		Scoped to the read-only/non-destructive endpoints so this control does
-		not also delete or rename the fixture the other tests in this class
-		rely on -- `create_email_account`/`update_email_account`/
-		`rename_email_account`/`delete_email_account`'s own write paths are
-		already covered for the Moderator role by TestCreateEmailAccount and
-		by fe0ca903c's coverage of EmailAccountForm.vue's caller.
-		"""
-		moderator = self._create_user(
-			f"eaperm-moderator-{self.hash}@example.com", "Perm", "Moderator", ["Moderator"]
-		)
-		self.assertNotIn(
-			"System Manager",
-			frappe.get_roles(moderator.name),
-			"fixture must not be accidentally privileged, or this proves nothing",
-		)
-		frappe.set_user(moderator.name)
+	def test_a_system_manager_manages_accounts(self):
+		"""The control: the gate is the role check, not something blocking every caller."""
+		frappe.set_user(self._user_with("System Manager"))
 
 		found = get_email_accounts(search=f"Perm Account {self.hash}")
 		self.assertEqual([row.name for row in found], [self.account])
-
-		row = get_email_account(self.account)
-		self.assertEqual(row.name, self.account)
+		set_default_email_account(self.account, "outgoing")
+		self.assertEqual(get_email_account(self.account).default_outgoing, 1)
+		update_email_account(self.account, {"smtp_server": "smtp.perm-test.invalid"})
+		self.assertEqual(get_email_account(self.account).smtp_server, "smtp.perm-test.invalid")
 
 	def test_the_read_endpoints_never_carry_a_credential_field(self):
 		"""The allowlist, asserted by exact key set -- not just "password is
 		missing" -- so a future field added to ACCOUNT_READ_FIELDS is a
 		deliberate, reviewed act, not a silent widening that ships a secret.
 		"""
-		moderator = self._create_user(
-			f"eaperm-moderator2-{self.hash}@example.com", "Perm", "Moderator", ["Moderator"]
-		)
-		frappe.set_user(moderator.name)
+		frappe.set_user(self._user_with("System Manager"))
 
 		row = get_email_account(self.account)
 		self.assertEqual(set(row.keys()), set(ACCOUNT_READ_FIELDS))

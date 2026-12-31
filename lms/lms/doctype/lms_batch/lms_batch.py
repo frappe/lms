@@ -12,7 +12,6 @@ from frappe.desk.doctype.notification_log.notification_log import make_notificat
 from frappe.model.document import Document
 from frappe.query_builder import Bracket
 from frappe.utils import add_days, cint, format_datetime, get_time, getdate, nowdate
-from pypika.terms import LiteralValue
 
 from lms.lms.code_runner import refuse_added_exercises
 from lms.lms.people import PeopleTable
@@ -25,9 +24,9 @@ from lms.lms.permissions import (
 	can_run_live_classes,
 	can_use_conferencing_account,
 	courses_authored_by,
-	evaluator_role_reads_batch,
 	is_site_administrator,
 	owns,
+	render_condition,
 )
 from lms.lms.pricing import get_primary_currency, validate_prices
 from lms.lms.student_view import batch_learners
@@ -43,7 +42,6 @@ from lms.lms.utils import (
 	get_lesson_url,
 	get_lms_route,
 	get_quiz_details,
-	guest_access_allowed,
 	update_payment_record,
 )
 
@@ -61,6 +59,9 @@ class LMSBatch(Document):
 
 	def validate(self):
 		self._validate_mandatory()
+		if not self.is_new():
+			# Written by the notice itself, so that it goes out once.
+			self.notification_sent = self.get_db_value("notification_sent")
 		self.validate_added_assessments_and_courses()
 		self.validate_seats_left()
 		self.validate_batch_end_date()
@@ -338,7 +339,8 @@ def send_notification_for_published_batch(batch):
 
 	if not batch.published:
 		return
-	if batch.notification_sent:
+	# As it is now: the batch may have been published twice before the first job ran.
+	if frappe.db.get_value("LMS Batch", batch.name, "notification_sent", for_update=True):
 		return
 
 	if send_notification == "Email":
@@ -616,12 +618,10 @@ def is_enrollment_open(batch: str | dict) -> bool:
 
 @frappe.whitelist()
 def get_batch_timetable(batch: str):
-	roles = frappe.get_roles()
 	is_batch_student = frappe.db.exists(
 		"LMS Batch Enrollment", {"batch": batch, "member": frappe.session.user}
 	)
-	is_admin = "Moderator" in roles or evaluator_role_reads_batch(batch)
-	if not (is_batch_student or is_admin or can_author_batch(batch)):
+	if not (is_batch_student or can_author_batch(batch)):
 		frappe.throw(_("You do not have permission to see this batch's timetable."), frappe.PermissionError)
 
 	timetable = frappe.get_all(
@@ -755,9 +755,6 @@ def send_mail(batch, student):
 
 def has_permission(doc, ptype="read", user=None):
 	user = user or frappe.session.user
-	if user == "Guest" and not guest_access_allowed():
-		return False
-
 	roles = frappe.get_roles(user)
 	if "Moderator" in roles:
 		return True
@@ -771,38 +768,19 @@ def has_permission(doc, ptype="read", user=None):
 			return owns("LMS Batch", doc.name, user=user)
 		return can_instruct_batch(doc.name, user=user)
 
-	if can_author_batch(doc.name, user=user):
-		return True
-
-	is_enrolled = frappe.db.exists("LMS Batch Enrollment", {"batch": doc.name, "member": user})
-	if is_enrolled:
-		return True
-
-	is_batch_published = frappe.db.get_value("LMS Batch", doc.name, "published")
-	if is_batch_published:
-		return True
-
-	return False
+	# Learners read a batch through LMS methods: the document carries the mail sent from it.
+	return is_site_administrator(user) or can_author_batch(doc.name, user=user)
 
 
 def get_permission_query_conditions(user=None):
-	"""List-read counterpart of has_permission above: published, enrolled, or authored."""
+	"""List-read counterpart of has_permission above."""
 	user = user or frappe.session.user
 	if is_site_administrator(user):
 		return ""
-
-	if user == "Guest" and not guest_access_allowed():
-		return "1 = 0"
 
 	roles = frappe.get_roles(user)
 	if "Moderator" in roles:
 		return ""
 
 	batch = frappe.qb.DocType("LMS Batch")
-	enrollment = frappe.qb.DocType("LMS Batch Enrollment")
-	member = LiteralValue(frappe.db.escape(user))
-	enrolled = frappe.qb.from_(enrollment).select(enrollment.batch).where(enrollment.member == member)
-	condition = Bracket(
-		(batch.published == 1) | batch.name.isin(enrolled) | authored_batch_condition(batch.name, user)
-	)
-	return condition.get_sql(with_namespace=True, quote_char="`" if frappe.db.db_type == "mariadb" else '"')
+	return render_condition(Bracket(authored_batch_condition(batch.name, user)))

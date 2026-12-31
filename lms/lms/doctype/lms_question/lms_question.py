@@ -133,6 +133,7 @@ def _resolve_question_references(file_url: str) -> list[_QuestionReference]:
 		"File",
 		filters={"file_url": file_url, "is_private": 1},
 		fields=[
+			"file_url",
 			"owner",
 			"creation",
 			"modified",
@@ -142,6 +143,8 @@ def _resolve_question_references(file_url: str) -> list[_QuestionReference]:
 		],
 		order_by="creation asc, name asc",
 	)
+	# The database compares without case; the file on disk does not.
+	file_rows = [r for r in file_rows if r.file_url == file_url]
 	canonical_owner = file_rows[0].owner if file_rows else None
 
 	refs = [
@@ -237,7 +240,7 @@ def _learner_may_receive_question_media(quiz: str, *, explanation_only: bool) ->
 	):
 		return False
 
-	if explanation_only and not can_view_quiz_answers(quiz, row.show_answers):
+	if explanation_only and not can_view_quiz_answers(row.show_answers):
 		return False
 
 	return True
@@ -267,19 +270,20 @@ def serve_question_resource(file_url: str):
 	"""
 	# Local import: course_lesson imports from utils at module load in places that
 	# would cycle if lms_question imported _serve_private_file at the top.
-	from lms.lms.doctype.course_lesson.course_lesson import _serve_private_file
+	from lms.lms.doctype.course_lesson.course_lesson import PRIVATE_FILES, _download_name, _serve_private_file
 
 	if not isinstance(file_url, str):
 		frappe.throw(_("file_url must be a string"))
 
 	file_url = unquote(file_url)
 
-	if ".." in file_url:
+	if ".." in file_url or not file_url.startswith(PRIVATE_FILES):
 		frappe.throw(_("Invalid file path"))
 
-	file_row = frappe.db.get_value(
-		"File", {"file_url": file_url, "is_private": 1}, ["file_name"], as_dict=True
+	file_rows = frappe.db.get_all(
+		"File", filters={"file_url": file_url, "is_private": 1}, fields=["file_name", "file_url"]
 	)
+	file_row = next((row for row in file_rows if row.file_url == file_url), None)
 	if not file_row:
 		_deny_question_resource(file_url, "no matching private file")
 		raise frappe.PermissionError
@@ -320,5 +324,5 @@ def serve_question_resource(file_url: str):
 		_deny_question_resource(file_url, "question media visibility denied for all quizzes")
 		raise frappe.PermissionError
 
-	relative_path = file_url.split("/private", 1)[1] if "/private" in file_url else file_url
-	return _serve_private_file(relative_path, file_row.file_name)
+	relative_path = file_url.removeprefix("/private")
+	return _serve_private_file(relative_path, _download_name(file_row.file_name, relative_path))

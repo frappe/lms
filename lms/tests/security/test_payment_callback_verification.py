@@ -330,6 +330,29 @@ class TestPaymentCallbackVerification(BaseTestUtils):
 		self.assertEqual(self._paid(payment), 0)
 		self.assertFalse(self._enrolled())
 
+	def test_a_gateways_answer_does_not_change_the_charge_that_was_requested(self):
+		payment = self._payment()
+		name = record_gateway_request(payment, amount=1).name
+		request = frappe.get_doc("Integration Request", name)
+		with patch.object(frappe.db, "commit"):  # it would end the test's savepoint
+			request.update_status({"amount": PRICE, "payment": "another", "token": "t"}, "Completed")
+		data = frappe.parse_json(frappe.db.get_value("Integration Request", name, "data"))
+		self.assertEqual((data["amount"], data["payment"], data["token"]), (1, payment.name, "t"))
+
+		self._stripe_callback(payment)
+
+		self.assertEqual(self._paid(payment), 0)
+
+	def test_a_request_without_a_charge_gains_none_later_but_razorpay_keeps_its_paise(self):
+		payment = self._payment()
+		for gateway, stored in (("Stripe", {}), ("Razorpay", {"amount": PRICE * 100})):
+			request = record_gateway_request(payment, gateway=gateway)
+			request.db_set("data", "{}")
+			with self.subTest(gateway=gateway), patch.object(frappe.db, "commit"):
+				request.reload()
+				request.update_status({"amount": PRICE * 100}, "Queued")
+				self.assertEqual(frappe.parse_json(request.data), stored)
+
 	def test_a_charge_a_fraction_of_a_cent_below_the_price_is_refused(self):
 		"""Rounded to cents it matches the price, but the gateway truncates it and
 		charges a cent less."""

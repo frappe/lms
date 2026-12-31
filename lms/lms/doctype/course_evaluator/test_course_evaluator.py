@@ -77,6 +77,8 @@ class TestCourseEvaluator(BaseTestUtils):
 			# Whose turn it is, not whether the slot is open, is what is measured.
 			request.flags.ignore_validate = True
 			request.insert()
+			# A learner holds one upcoming booking per course.
+			request.db_set("status", "Completed")
 		self.assertEqual(turns, [graders[0], graders[1], graders[0]])
 
 	@patch(EVALUATOR_NOWTIME, return_value="00:00:00")

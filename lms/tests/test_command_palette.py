@@ -166,9 +166,7 @@ class TestGroupOrder(UnitTestCase):
 
 
 class TestProgramScope(BaseTestUtils):
-	"""LMS Program is registered in permission_query_conditions (hooks.py), unlike
-	LMS Quiz and LMS Assignment, so get_list is expected to constrain it. This
-	pins that, because the palette relies on it rather than scoping by hand."""
+	"""Learners hold no read on LMS Program, so the palette follows the program page."""
 
 	@classmethod
 	def setUpClass(cls):
@@ -185,6 +183,22 @@ class TestProgramScope(BaseTestUtils):
 		finally:
 			frappe.set_user("Administrator")
 		self.assertEqual(permitted["LMS Program"], set())
+
+	def test_a_student_finds_published_and_joined_programs(self):
+		published = frappe.get_doc(
+			{"doctype": "LMS Program", "title": "Palette Published Program", "published": 1}
+		).insert()
+		joined = frappe.get_doc(
+			{
+				"doctype": "LMS Program",
+				"title": "Palette Joined Program",
+				"program_members": [{"member": self.student.name}],
+			}
+		).insert()
+		frappe.set_user(self.student.name)
+		self.addCleanup(frappe.set_user, "Administrator")
+		rows = [row("LMS Program", program.name) for program in (published, joined, self.hidden)]
+		self.assertEqual(get_permitted_names(rows)["LMS Program"], {published.name, joined.name})
 
 
 class TestStaleIndexRows(UnitTestCase):
