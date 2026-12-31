@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: frappe\n"
 "Report-Msgid-Bugs-To: jannat@frappe.io\n"
 "POT-Creation-Date: 2026-12-18 20:15+0000\n"
-"PO-Revision-Date: 2026-12-21 11:36\n"
+"PO-Revision-Date: 2026-12-31 11:38\n"
 "Last-Translator: jannat@frappe.io\n"
 "Language-Team: Swedish\n"
 "MIME-Version: 1.0\n"
@@ -2474,7 +2474,7 @@ msgstr "Ta ut avgift för att deltagarna ska kunna registrera sig i denna kurs."
 
 #: frontend/src/components/Quiz.vue:567
 msgid "Check"
-msgstr "Markera"
+msgstr "Check"
 
 #: lms/templates/emails/mention_template.html:10
 msgid "Check Discussion"
@@ -4659,7 +4659,7 @@ msgstr "Dokument namn"
 
 #: frontend/src/components/Settings/Coupons/CouponForm.vue:111
 msgid "Document type"
-msgstr "Dokumenttyp"
+msgstr "Dokument Typ"
 
 #: frontend/src/components/Modals/NewMemberModal.vue:36
 #: frontend/src/pages/Forms/MemberForm.vue:30
@@ -6451,7 +6451,7 @@ msgstr "Google Kalender aktiverad"
 
 #: lms/lms/api.py:781
 msgid "Google Calendar is not set up on this site yet. Ask your site administrator to turn it on."
-msgstr "Google Kalender är inte konfigurerad på denna webbplats ännu. Be webbplats administratör att aktivera den."
+msgstr "Google Kalender är inte konfigurerad på denna webbplats än. Be webbplats administratör att aktivera den."
 
 #: frontend/src/components/Profile/ProfileEvaluatorCalendar.vue:260
 msgid "Google Calendar isn't set up on this site"
@@ -9441,7 +9441,7 @@ msgstr "Inga Bedömningar"
 
 #: frontend/src/utils/setupQuestions.js:92
 msgid "No LMS yet"
-msgstr "Inget Lärplattform ännu"
+msgstr "Inget Lärplattform än"
 
 #: lms/templates/notifications.html:26
 msgid "No Notifications"
@@ -9463,11 +9463,11 @@ msgstr "Inga Kommande Utvärderingar"
 
 #: frontend/src/pages/Batches/components/Announcements.vue:59
 msgid "No announcements yet"
-msgstr "Inga tillkännagivanden ännu"
+msgstr "Inga tillkännagivanden än"
 
 #: frontend/src/pages/JobApplications.vue:269
 msgid "No applications yet"
-msgstr "Inga ansökningar ännu"
+msgstr "Inga ansökningar än"
 
 #: frontend/src/pages/Batches/Batches.vue:394
 msgid "No archived batches"
@@ -9475,7 +9475,7 @@ msgstr "Inga arkiverade grupper"
 
 #: frontend/src/pages/AssignmentSubmissions.vue:117
 msgid "No assignment submissions yet"
-msgstr "Inga inlämningar av uppgifter ännu"
+msgstr "Inga inlämningar av uppgifter än"
 
 #: frontend/src/components/Quiz.vue:1871
 msgid "No attempts left."
@@ -9539,7 +9539,7 @@ msgstr "Ingen utvärdering än"
 
 #: frontend/src/pages/ProfileEvaluationSchedule.vue:33
 msgid "No evaluations yet"
-msgstr "Inga utvärderingar ännu"
+msgstr "Inga utvärderingar än"
 
 #: frontend/src/pages/QuizSubmission.vue:342
 msgid "No event details were recorded for this attempt."
@@ -9552,7 +9552,7 @@ msgstr "Inget ansikte detekterat – titta in i kameran"
 #: frontend/src/pages/Batches/components/BatchFeedback.vue:61
 #: frontend/src/utils/dashboard/feedback.ts:35
 msgid "No feedback received yet."
-msgstr "Ingen återkoppling mottagen ännu."
+msgstr "Ingen återkoppling mottagen än."
 
 #: frontend/src/pages/Batches/components/BatchFeedbackPanel.vue:24
 msgid "No feedback yet"
@@ -9568,7 +9568,7 @@ msgstr "Inga tider angivna"
 
 #: frontend/src/components/Profile/ProfileEvaluatorHours.vue:123
 msgid "No hours yet"
-msgstr "Inga tider ännu"
+msgstr "Inga tider än"
 
 #: frontend/src/components/Modals/EditCoverImage.vue:72
 #, python-brace-format
@@ -9577,7 +9577,7 @@ msgstr "Inga bilder hittades för \"{0}\"."
 
 #: frontend/src/pages/DataImport/List.vue:181
 msgid "No imports yet"
-msgstr "Ingen import ännu"
+msgstr "Ingen import än"
 
 #: frontend/src/pages/ProfileAbout.vue:12
 msgid "No introduction"
@@ -9585,12 +9585,12 @@ msgstr "Ingen introduktion"
 
 #: lms/templates/analytics_report.html:68
 msgid "No live classes have been held yet."
-msgstr "Inga realtid lektioner har hållits ännu."
+msgstr "Inga realtid lektioner har hållits än."
 
 #: frontend/src/pages/Batches/components/LiveClass.vue:306
 #: frontend/src/pages/Batches/components/LiveClass.vue:313
 msgid "No live classes yet"
-msgstr "Inga realtid lektioner ännu"
+msgstr "Inga realtid lektioner än"
 
 #: frontend/src/components/Modals/FeedbackModal.vue:89
 msgid "No low ratings yet."
@@ -9615,7 +9615,7 @@ msgstr "Ingen är certifierad än"
 
 #: frontend/src/pages/Batches/components/Announcements.vue:36
 msgid "No one to announce to yet"
-msgstr "Ingen att tillkännage ännu"
+msgstr "Ingen att tillkännage än"
 
 #: frontend/src/components/Courses/CourseOverviewSection.vue:39
 msgid "No other published courses available"
@@ -9644,15 +9644,15 @@ msgstr "Inga frågor försöktes i denna inlämning."
 
 #: frontend/src/pages/Forms/QuizForm.vue:158
 msgid "No questions yet"
-msgstr "Inga frågor ännu"
+msgstr "Inga frågor än"
 
 #: frontend/src/pages/QuizSubmissions.vue:238
 msgid "No quiz attempts yet"
-msgstr "Inga frågesport försök ännu"
+msgstr "Inga frågesport försök än"
 
 #: frontend/src/components/Modals/QuizInVideo.vue:63
 msgid "No quizzes added yet."
-msgstr "Inga frågesporter har lagts till ännu."
+msgstr "Inga frågesporter har lagts till än."
 
 #: frontend/src/components/Notifications/NotificationPanel.vue:151
 msgid "No read notifications"
@@ -9690,7 +9690,7 @@ msgstr "Ingen statistik tillgänglig för denna video."
 
 #: frontend/src/components/Enrollment/StudentPicker.vue:69
 msgid "No students added"
-msgstr "Inga deltagare tillagda"
+msgstr "Inga deltagare upplagda"
 
 #: lms/templates/analytics_report.html:96
 msgid "No students enrolled in this time frame."
@@ -9719,7 +9719,7 @@ msgstr "Inga deltagare än"
 
 #: frontend/src/pages/ProgrammingExercises/ProgrammingExerciseSubmissions.vue:131
 msgid "No submissions yet"
-msgstr "Inga inlämningar ännu"
+msgstr "Inga inlämningar än"
 
 #: frontend/src/components/Courses/CourseThumbnailField.vue:103
 msgid "No thumbnail"
@@ -9792,7 +9792,7 @@ msgstr "Ingen {0} stämmer med {1}"
 #: frontend/src/components/Discussions.vue:109
 #, python-brace-format
 msgid "No {0} yet"
-msgstr "Ingen {0} ännu"
+msgstr "Ingen {0} än"
 
 #: frontend/src/components/Quiz.vue:2195
 msgid "No."
@@ -9800,7 +9800,7 @@ msgstr "Nr."
 
 #: frontend/src/components/Settings/Raven/WorkspaceMembers.vue:69
 msgid "Nobody is in a channel of this workspace yet."
-msgstr "Ingen är i kanal för denna arbetsyta ännu."
+msgstr "Ingen är i kanal för denna arbetsyta än."
 
 #: frontend/src/components/Settings/Raven/WorkspaceMembers.vue:231
 #, python-brace-format
@@ -9964,7 +9964,7 @@ msgstr "Inte än"
 
 #: frontend/src/pages/Courses/CoursePublishSettings.vue:9
 msgid "Not yet open for enrollment."
-msgstr "Ännu inte öppen för registrering."
+msgstr "Än inte öppen för registrering."
 
 #. Label of the note (Text Editor) field in DocType 'LMS Lesson Note'
 #: lms/lms/doctype/lms_lesson_note/lms_lesson_note.json:72
@@ -9986,7 +9986,7 @@ msgstr "Inga träffar med angivna filter. Försök att ändra eller ta bort filt
 
 #: frontend/src/components/ProgrammingExercises/ExerciseConsole.vue:61
 msgid "Nothing to show yet — run your code"
-msgstr "Inget att visa ännu — exekvera din kod"
+msgstr "Inget att visa än — exekvera din kod"
 
 #: frontend/src/pages/Batches/components/BatchStudentSheet.vue:444
 #, python-brace-format
@@ -10557,7 +10557,7 @@ msgstr "Deltid"
 
 #: lms/lms/uploads.py:87
 msgid "Part of the upload is missing. Please upload the file again."
-msgstr ""
+msgstr "En del av uppladdning saknas. Ladda upp fil igen."
 
 #. Option for the 'Status' (Select) field in DocType 'LMS Course Progress'
 #: lms/lms/doctype/lms_course_progress/lms_course_progress.json:55
@@ -10763,7 +10763,7 @@ msgstr "Betalning för Dokument"
 #. Payment'
 #: lms/lms/doctype/lms_payment/lms_payment.json:141
 msgid "Payment for Document Type"
-msgstr "Betalning för DokumentTyp Typ"
+msgstr "Betalning för Dokument Typ Typ"
 
 #: frontend/src/pages/Billing.vue:297
 msgid "Payment for batch:"
@@ -10815,7 +10815,7 @@ msgstr "Betalning {0} kan inte länkas till {1} för {2}. Länka mottagen betaln
 #: lms/lms/bulk_enrollment.py:393
 #, python-brace-format
 msgid "Payment {0} is already used by an enrollment. Link a payment that is not yet used."
-msgstr "Betalning {0} används redan av registrering. Länka betalning som ännu inte används."
+msgstr "Betalning {0} används redan av registrering. Länka betalning som än inte används."
 
 #. Label of the payments_app_is_not_installed (HTML) field in DocType 'LMS
 #. Settings'
@@ -10975,7 +10975,7 @@ msgstr "Bifoga ett SCORM paket innan detta kapitel sparas."
 
 #: lms/lms/uploads.py:37
 msgid "Please choose a file to upload."
-msgstr ""
+msgstr "Välj fil att ladda upp."
 
 #: lms/templates/emails/community_course_membership.html:7
 msgid "Please click on the following button to set your new password"
@@ -12024,7 +12024,7 @@ msgstr "Referens Dokument Namn"
 #: lms/lms/doctype/lms_coupon_item/lms_coupon_item.json:17
 #: lms/lms/doctype/lms_timetable_legend/lms_timetable_legend.json:20
 msgid "Reference DocType"
-msgstr "Referens DokumentTyp"
+msgstr "Referens Dokument Typ"
 
 #. Label of the reference_doctype (Link) field in DocType 'LMS Badge'
 #: lms/lms/doctype/lms_badge/lms_badge.json:46
@@ -13200,7 +13200,7 @@ msgstr "Konfigurera din första kurs och lektioner."
 #. Class'
 #: lms/lms/doctype/lms_live_class/lms_live_class.json:197
 msgid "Set when Google Calendar has not taken the learners' invites yet."
-msgstr "Ange detta när Google Kalender inte har tagit deltagarnas inbjudningar ännu."
+msgstr "Ange detta när Google Kalender inte har tagit deltagarnas inbjudningar än."
 
 #. Description of the 'Full Code' (Check) field in DocType 'LMS Programming
 #. Exercise Submission'
@@ -13903,7 +13903,7 @@ msgstr "Eleverna svarar i RTF redigerare (det är tillåtet att bädda in bilder
 
 #: frontend/src/components/Profile/ProfileEvaluatorHours.vue:128
 msgid "Students can't book an evaluation with this evaluator yet."
-msgstr "Deltagare kan inte boka utvärdering med denna utvärderare ännu."
+msgstr "Deltagare kan inte boka utvärdering med denna utvärderare än."
 
 #: frontend/src/components/Profile/ProfileEvaluatorHours.vue:127
 msgid "Students can't book an evaluation with you until you add hours."
@@ -14762,7 +14762,7 @@ msgstr "Denna kanal saknas i Raven, så dess villkor kan inte ändras."
 
 #: frontend/src/pages/SCORMChapter.vue:34
 msgid "This chapter has no lesson to play yet."
-msgstr "Detta kapitel har ingen lektion att spela ännu."
+msgstr "Detta kapitel har ingen lektion att spela än."
 
 #: lms/lms/utils.py:953 lms/lms/utils.py:962 lms/lms/utils.py:965
 msgid "This chart is not available."
@@ -14885,7 +14885,7 @@ msgstr "Denna lektion spelar inte SCORM paket."
 
 #: frontend/src/pages/SCORMChapter.vue:53
 msgid "This lesson has no content to play yet."
-msgstr "Denna lektion har inget innehåll att spela ännu."
+msgstr "Denna lektion har inget innehåll att spela än."
 
 #: frontend/src/components/LockedLessonNotice.vue:13
 #: frontend/src/pages/Lesson.vue:59
@@ -14919,7 +14919,7 @@ msgstr "Denna sida laddas om så snart du är uppkopplad igen."
 
 #: frontend/src/components/Settings/Members/MemberForm.vue:205
 msgid "This member has not loaded yet"
-msgstr "Denna medlem har inte laddats ännu"
+msgstr "Denna medlem har inte laddats än"
 
 #: lms/lms/trial_feedback.py:39
 msgid "This message is too long. Please shorten it."
@@ -14957,7 +14957,7 @@ msgstr "Denna frågesport kunde inte laddas"
 
 #: frontend/src/components/Quiz.vue:163
 msgid "This quiz has no questions available yet."
-msgstr "Det finns ännu inga frågor i detta frågesport."
+msgstr "Det finns än inga frågor i detta frågesport."
 
 #: frontend/src/components/Quiz.vue:1554
 #, python-brace-format
@@ -15544,7 +15544,7 @@ msgstr "Understruken"
 
 #: lms/lms/api.py:203
 msgid "Unknown doctype"
-msgstr "Okänd dokumenttyp"
+msgstr "Okänd Dokument Typ"
 
 #: frontend/src/components/Submissions/SubmissionsPage.vue:222
 msgid "Unknown error"
@@ -16454,7 +16454,7 @@ msgstr "Du är frånkopplad"
 
 #: frontend/src/pages/Setup.vue:262
 msgid "You are signed in, but have no password yet. Set one so you can sign in again from any device."
-msgstr "Du är inloggad, men har ännu inget lösenord. Skapa lösenord så att du kan logga in igen från vilken enhet som helst."
+msgstr "Du är inloggad, men har än inget lösenord. Skapa lösenord så att du kan logga in igen från vilken enhet som helst."
 
 #: lms/templates/emails/lms_course_interest.html:13
 #: lms/templates/emails/lms_invite_request_approved.html:11
@@ -16792,11 +16792,11 @@ msgstr "Du har ingen Google Kalender att koppla från."
 
 #: lms/lms/doctype/lms_certificate/lms_certificate.py:278
 msgid "You have not completed the course yet."
-msgstr "Du har inte slutfört kurs ännu."
+msgstr "Du har inte slutfört kurs än."
 
 #: frontend/src/pages/ProfileCertificates.vue:27
 msgid "You have not received any certificates yet."
-msgstr "Du har ännu inte fått några intyg."
+msgstr "Du har inte fått några intyg än."
 
 #: lms/lms/widgets/NoPreviewModal.html:12
 msgid "You have opted to be notified for this course. You will receive an email when the course becomes available."
@@ -17627,7 +17627,7 @@ msgstr "{0} har sökt tjänst {1}"
 #: lms/lms/api.py:1148
 #, python-brace-format
 msgid "{0} has no availability set up yet."
-msgstr "{0} har ingen tillgänglighet konfigurerad ännu."
+msgstr "{0} har ingen tillgänglighet konfigurerad än."
 
 #: lms/lms/doctype/lms_batch/lms_batch.py:383
 #, python-brace-format
