@@ -536,7 +536,14 @@ def _entry(documents: dict[str, dict], document: str) -> dict:
 	)
 
 
+def forget_reading(goal: str) -> None:
+	frappe.cache.delete_value(f"{READING_CACHE}:{goal}")
+
+
 def set_reading(goal: str, document: str, page: int, total: int) -> None:
+	# A job may outlive its course, whose name the next one can take.
+	if not frappe.db.exists("LMS Course", goal):
+		return
 	progress = reading_progress(goal)
 	progress[document] = {"page": page, "total": total}
 	frappe.cache.set_value(f"{READING_CACHE}:{goal}", progress, expires_in_sec=2 * 60 * 60)

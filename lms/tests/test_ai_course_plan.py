@@ -305,6 +305,22 @@ class TestCourseNamedAfterTitle(BaseTestUtils):
 		self.assertNotEqual(self._untitled(), old)
 		frappe.cache.delete_value(f"lms:course-renamed:{old}")
 
+	def test_a_new_course_takes_over_nothing_pending_from_a_deleted_one(self):
+		from lms.lms.ai import material
+
+		old = self._untitled()
+		material.set_reading(old, "Policy", 1, 2)
+		with patch("lms.lms.ai.material.is_reading", return_value=True):
+			course_plan.apply_plan(old, _plan("Handle customer data safely"))
+		frappe.cache.set_value(course_plan._reset_agreed_key(old), 1)
+		clear_outline(old)
+		frappe.delete_doc("LMS Course", old, force=True)
+		material.set_reading(old, "Policy", 2, 2)
+		self.assertFalse(material.is_reading(old))
+		self.assertEqual(self._untitled(), old)
+		self.assertFalse(course_plan.is_busy(old))
+		self.assertFalse(frappe.cache.get_value(course_plan._reset_agreed_key(old)))
+
 	def test_a_new_course_never_takes_a_left_behind_knowledge_base(self):
 		from frappe.flow.knowledge.knowledge import KB_DOCTYPE
 
