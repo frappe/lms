@@ -1559,6 +1559,35 @@ def can_review_submission(doctype: str, name: str, member: str, *, user: str | N
 	)
 
 
+def can_grade_own_submission(doctype: str, name: str) -> bool:
+	"""Whether the caller may grade their own work: Moderators, and instructors and evaluators
+	of every course and batch they take the assessment in, or, when they take it in none, of
+	all that place it. A course that shares it grants nothing over another's."""
+	user = frappe.session.user
+	if _is_unrestricted(user):
+		return True
+	placed = {
+		"LMS Course": set(_course_placements(doctype, name)),
+		"LMS Batch": set(_running_batches(doctype, name)),
+	}
+	taken = {
+		"LMS Course": _enrolled_in(placed["LMS Course"], user),
+		"LMS Batch": set(
+			frappe.get_all(
+				"LMS Batch Enrollment",
+				{"member": user, "batch": ("in", list(placed["LMS Batch"]))},
+				pluck="batch",
+			)
+		),
+	}
+	scope = taken if any(taken.values()) else placed
+	staffed = {parent: set(_taught(parent, user).run(pluck=True)) for parent in scope}
+	if "Batch Evaluator" in frappe.get_roles(user):
+		staffed["LMS Course"] |= _evaluated_paid_certificate_courses(user, scope["LMS Course"])
+		staffed["LMS Batch"].update(_evaluator_batches(user).run(pluck=True))
+	return any(scope.values()) and all(names <= staffed[parent] for parent, names in scope.items())
+
+
 def _course_staff_reach(doctype: str, name: str, member: str, user: str) -> bool:
 	courses = set(_course_placements(doctype, name)) | _author_only_courses(doctype, name)
 	if not courses:

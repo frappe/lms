@@ -527,6 +527,7 @@ const breadcrumbs = computed(() => {
 const isOwnSubmission = computed(
 	() =>
 		user.data?.is_instructor &&
+		!user.data?.is_system_manager &&
 		submissionDetails.doc?.member === user.data?.name
 )
 

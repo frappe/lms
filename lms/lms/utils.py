@@ -2568,6 +2568,7 @@ def get_assignment(name: str) -> dict:
 	Mirrors ``frappe.client.get`` permission checks so callers cannot bypass
 	DocPerm by hitting this whitelist directly.
 	"""
+	from lms.lms.permissions import can_grade_own_submission
 	from lms.lms.schedule_utils import enrich_schedule_payload
 
 	if not isinstance(name, str):
@@ -2576,7 +2577,9 @@ def get_assignment(name: str) -> dict:
 	doc = frappe.get_doc("LMS Assignment", name)
 	doc.check_permission("read")
 	doc.apply_fieldlevel_read_permissions()
-	return enrich_schedule_payload(doc.as_dict())
+	details = enrich_schedule_payload(doc.as_dict())
+	details["can_grade_own"] = can_grade_own_submission("LMS Assignment", name)
+	return details
 
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests are served only when guest access is on. Flagged only because the body changed.

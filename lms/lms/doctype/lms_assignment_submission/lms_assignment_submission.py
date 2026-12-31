@@ -8,16 +8,16 @@ from frappe.model.document import Document
 from frappe.utils import validate_url
 
 from lms.lms.html_sanitizer import sanitize_rich_text
-from lms.lms.permissions import can_access_assessment
+from lms.lms.permissions import can_access_assessment, can_grade_own_submission, can_review_submission
 from lms.lms.schedule_utils import assert_within_schedule
 from lms.lms.utils import PRIVILEGED_ROLES, get_attachable_files, get_lms_route, validate_attachable_file
 
 
 class LMSAssignmentSubmission(Document):
 	def validate(self):
-		self.enforce_member_ownership()
-		self.enforce_assignment_access()
+		self.enforce_member()
 		self.enforce_grading_permission()
+		self.validate_answer_change()
 		self.sanitize_rich_text_fields()
 		self.validate_schedule_window()
 		self.validate_duplicates()
@@ -60,39 +60,53 @@ class LMSAssignmentSubmission(Document):
 		)
 
 	def enforce_grading_permission(self):
-		"""Only evaluators/instructors may set the grading fields.
+		"""Only staff may set the grading fields; on their own submission, only its staff.
 
-		Prevents a student from grading their own submission (e.g. flipping status from
-		"Not Graded" to "Pass" via frappe.client.set_value). On create the grading fields
-		are reset to their defaults; on update they are reverted to the stored values.
+		On create the grading fields are reset to their defaults; on update they are
+		reverted to the stored values.
 		"""
-		if PRIVILEGED_ROLES & set(frappe.get_roles()):
+		previous = None if self.is_new() else self.get_doc_before_save()
+		is_own = frappe.session.user in (self.member, previous and previous.member)
+		is_staff = bool(PRIVILEGED_ROLES & set(frappe.get_roles()))
+		if can_grade_own_submission("LMS Assignment", self.assignment) if is_own else is_staff:
 			return
 
 		# Revert grading fields to their stored values on update, or to safe defaults on
 		# create / when no baseline is available (fail closed, never fail open).
-		previous = None if self.is_new() else self.get_doc_before_save()
 		defaults = {"status": "Not Graded", "comments": None, "evaluator": None}
-		for field, default in defaults.items():
-			setattr(self, field, previous.get(field) if previous else default)
+		baseline = {
+			field: previous.get(field) if previous else default for field, default in defaults.items()
+		}
+		changed = any((self.get(field) or None) != (value or None) for field, value in baseline.items())
+		if changed and is_staff:
+			frappe.throw(_("You cannot grade your own submission."), frappe.PermissionError)
+		self.update(baseline)
 
-	def enforce_assignment_access(self):
-		"""A learner answers only an assignment a course or batch of theirs places.
-		The fetch_from fields would otherwise copy any assignment's question back."""
-		if PRIVILEGED_ROLES & set(frappe.get_roles()):
+	def validate_answer_change(self):
+		"""The grade is for the answer that was reviewed. A reviewer who sets the submission back
+		to Not Graded opens it again."""
+		previous = None if self.is_new() else self.get_doc_before_save()
+		if not previous or previous.status in (None, "", "Not Graded"):
 			return
-		if not can_access_assessment("LMS Assignment", self.assignment):
-			frappe.throw(_("You do not have access to this assignment."), frappe.PermissionError)
+		if any(
+			(self.get(field) or None) != (previous.get(field) or None)
+			for field in ("assignment", "answer", "assignment_attachment")
+		):
+			frappe.throw(_("This submission is graded, so its answer cannot change."))
 
-	def enforce_member_ownership(self):
-		if PRIVILEGED_ROLES & set(frappe.get_roles()):
-			return
-		if self.member and self.member != frappe.session.user:
+	def enforce_member(self):
+		"""A user answers, for themselves, only an assignment they can open; the fetch_from
+		fields would otherwise copy any assignment's question back. Staff act for a learner
+		only on a submission they review."""
+		self.member = self.member or frappe.session.user
+		if self.member == frappe.session.user:
+			if not can_access_assessment("LMS Assignment", self.assignment):
+				frappe.throw(_("You do not have access to this assignment."), frappe.PermissionError)
+		elif not can_review_submission("LMS Assignment", self.assignment, self.member):
 			frappe.throw(
 				_("You can only submit assignments for your own account."),
 				frappe.PermissionError,
 			)
-		self.member = frappe.session.user
 
 	def on_update(self):
 		self.validate_private_attachments()
