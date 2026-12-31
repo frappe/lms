@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: frappe\n"
 "Report-Msgid-Bugs-To: jannat@frappe.io\n"
 "POT-Creation-Date: 2026-12-18 20:15+0000\n"
-"PO-Revision-Date: 2026-12-21 11:35\n"
+"PO-Revision-Date: 2026-12-31 11:38\n"
 "Last-Translator: jannat@frappe.io\n"
 "Language-Team: Persian\n"
 "MIME-Version: 1.0\n"
@@ -2083,7 +2083,7 @@ msgstr ""
 
 #: frontend/src/pages/Forms/PersonaForm.vue:116
 msgid "Classplus"
-msgstr ""
+msgstr "Classplus"
 
 #: frontend/src/components/Controls/ClearableCombobox.vue:23
 #: frontend/src/components/Controls/Link.vue:59
@@ -6063,7 +6063,7 @@ msgstr ""
 
 #: frontend/src/pages/Forms/PersonaForm.vue:121
 msgid "Kajabi"
-msgstr ""
+msgstr "Kajabi"
 
 #: frontend/src/components/Quiz.vue:1265
 msgid "Keep camera connected"
@@ -6439,7 +6439,7 @@ msgstr ""
 
 #: frontend/src/pages/Forms/PersonaForm.vue:118
 msgid "LearnDash"
-msgstr ""
+msgstr "LearnDash"
 
 #: frontend/src/pages/ProfileEvaluator.vue:220
 msgid "Learners can't book this evaluator during time off."
@@ -7365,7 +7365,7 @@ msgstr ""
 
 #: frontend/src/pages/Forms/PersonaForm.vue:108
 msgid "Moodle"
-msgstr ""
+msgstr "Moodle"
 
 #: frontend/src/components/Sidebar/AppSidebar.vue:52
 msgid "More"
@@ -8098,7 +8098,7 @@ msgstr ""
 
 #: frontend/src/pages/Forms/PersonaForm.vue:128
 msgid "Notion"
-msgstr ""
+msgstr "Notion"
 
 #: frontend/src/pages/Batches/components/AdminBatchDashboard.vue:139
 msgid "Number of Students"
@@ -11460,7 +11460,7 @@ msgstr ""
 
 #: frontend/src/pages/Forms/PersonaForm.vue:122
 msgid "TalentLMS"
-msgstr ""
+msgstr "TalentLMS"
 
 #: frontend/src/components/InstallPrompt.vue:55
 msgid "Tap"
@@ -11485,11 +11485,11 @@ msgstr ""
 
 #: frontend/src/pages/Forms/PersonaForm.vue:120
 msgid "Teachable"
-msgstr ""
+msgstr "Teachable"
 
 #: frontend/src/pages/Forms/PersonaForm.vue:117
 msgid "Teachmint"
-msgstr ""
+msgstr "Teachmint"
 
 #. Option for the 'Color' (Select) field in DocType 'LMS Course'
 #: lms/lms/doctype/lms_course/lms_course.json:285
@@ -11785,7 +11785,7 @@ msgstr ""
 
 #: frontend/src/pages/Forms/PersonaForm.vue:119
 msgid "Thinkific"
-msgstr ""
+msgstr "Thinkific"
 
 #: lms/lms/course_import_export.py:461
 msgid "This ZIP can't be imported. Ask your System Manager to check the file."
