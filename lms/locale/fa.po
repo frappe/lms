@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: frappe\n"
 "Report-Msgid-Bugs-To: jannat@frappe.io\n"
 "POT-Creation-Date: 2026-12-18 20:15+0000\n"
-"PO-Revision-Date: 2026-12-21 11:35\n"
+"PO-Revision-Date: 2026-12-31 11:38\n"
 "Last-Translator: jannat@frappe.io\n"
 "Language-Team: Persian\n"
 "MIME-Version: 1.0\n"
@@ -300,12 +300,12 @@ msgstr ""
 
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:86
 msgid "A lesson holds at most 12"
-msgstr ""
+msgstr "یک درس حداکثر ۱۲ ایده کلیدی دارد"
 
 #: lms/lms/ai/more_ideas.py:32
 #, python-brace-format
 msgid "A lesson holds at most {0} key ideas."
-msgstr ""
+msgstr "یک درس حداکثر {0} ایده کلیدی دارد."
 
 #: frontend/src/components/Settings/settings.ts:140
 msgid "A lesson is marked complete only once the selected items are done."
@@ -313,7 +313,7 @@ msgstr ""
 
 #: frontend/src/components/Courses/AIPlanLessonView.vue:311
 msgid "A lesson needs a title"
-msgstr ""
+msgstr "یک درس به یک عنوان نیاز دارد"
 
 #: lms/lms/ai/api.py:650
 msgid "A lesson needs a title."
@@ -326,7 +326,7 @@ msgstr ""
 #: lms/lms/ai/course_learning.py:936
 #, python-brace-format
 msgid "A lesson with Lumi holds at most {0} key ideas."
-msgstr ""
+msgstr "یک درس با Lumi حداکثر {0} ایده کلیدی دارد."
 
 #: lms/lms/ai/course_learning.py:931
 #, python-brace-format
@@ -336,11 +336,11 @@ msgstr ""
 #: frontend/src/components/Courses/AIPlanLessonView.vue:315
 #, python-brace-format
 msgid "A lesson with {0} needs at least {1} key ideas"
-msgstr ""
+msgstr "یک درس با {0} به دست‌کم {1} ایده کلیدی نیاز دارد"
 
 #: frontend/src/components/AI/moments/ReplyMoment.vue:32
 msgid "A line is enough"
-msgstr ""
+msgstr "یک خط کافی است"
 
 #: frontend/src/components/Settings/Members/MemberForm.vue:83
 msgid "A line or two about this person"
@@ -348,7 +348,7 @@ msgstr ""
 
 #: lms/lms/ai/tools.py:764
 msgid "A message is from the learner (from_you) or from another person (reply_from), never both."
-msgstr ""
+msgstr "یک پیام یا از طرف دانش‌آموز است (from_you) یا از طرف شخص دیگری (reply_from)، هرگز هر دو."
 
 #: lms/lms/doctype/lms_batch/lms_batch.py:397
 #, python-brace-format
@@ -409,7 +409,7 @@ msgstr ""
 
 #: lms/lms/ai/tools.py:769
 msgid "A reply is never an issue: the learner taps only what the sender wrote."
-msgstr ""
+msgstr "پاسخ هرگز مشکل‌ساز نیست: دانش‌آموز فقط روی آنچه فرستنده نوشته ضربه می‌زند."
 
 #: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.py:144
 #, python-brace-format
@@ -905,7 +905,7 @@ msgstr ""
 
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:66
 msgid "Add key idea"
-msgstr ""
+msgstr "افزودن ایده کلیدی"
 
 #: lms/lms/day1_email.py:112
 msgid "Add learners"
@@ -1062,7 +1062,7 @@ msgstr ""
 
 #: lms/lms/ai/more_ideas.py:37
 msgid "Add your material first, so the ideas come from it."
-msgstr ""
+msgstr "ابتدا مطالب خود را اضافه کنید تا ایده‌ها از آن بیایند."
 
 #: lms/lms/ai/outcome.py:26
 msgid "Add your material first, so the suggestion comes from it."
@@ -2352,7 +2352,7 @@ msgstr ""
 
 #: frontend/src/components/QuizAttempts.vue:22
 msgid "Best"
-msgstr ""
+msgstr "بهترین"
 
 #: lms/templates/emails/batch_confirmation.html:33
 #: lms/templates/emails/batch_start_reminder.html:31
@@ -2366,7 +2366,7 @@ msgstr "با احترام"
 #: frontend/src/components/QuizAttempts.vue:8
 #, python-brace-format
 msgid "Best score {0}"
-msgstr ""
+msgstr "بهترین امتیاز {0}"
 
 #: frontend/src/pages/Courses/components/CourseFunnelPanel.vue:238
 #, python-brace-format
@@ -2529,7 +2529,7 @@ msgstr ""
 
 #: frontend/src/utils/embeds/providers.ts:102
 msgid "Bunny Stream"
-msgstr ""
+msgstr "Bunny Stream"
 
 #: frontend/src/utils/embeds/providers.ts:110
 msgid "Bunny Stream embed"
@@ -2651,7 +2651,7 @@ msgstr ""
 #: frontend/src/components/Courses/AddMaterialMenu.vue:141
 #, python-brace-format
 msgid "Can't read {0}. Add a PDF, Word, text or Markdown file."
-msgstr ""
+msgstr "خواندن {0} ممکن نیست. یک فایل PDF، Word، متنی یا Markdown اضافه کنید."
 
 #: frontend/src/utils/trialFeedback.ts:47
 msgid "Can't sell courses the way we need"
@@ -2691,7 +2691,7 @@ msgstr "لغو شده"
 
 #: lms/lms/api.py:2607
 msgid "Cannot Delete Chapter"
-msgstr ""
+msgstr "فصل قابل حذف نیست"
 
 #: lms/lms/ai/course_learning.py:962
 msgid "Cannot Remove Lesson"
@@ -2980,7 +2980,7 @@ msgstr "تغییر دادن"
 
 #: frontend/src/components/Courses/AILessonBlockPreview.vue:14
 msgid "Change it from the Content tab"
-msgstr ""
+msgstr "آن را از زبانهٔ محتوا تغییر دهید"
 
 #: frontend/src/components/InlineEdit/PeopleGroup.vue:194
 #: frontend/src/components/InlineEdit/PeopleGroup.vue:200
@@ -3259,7 +3259,7 @@ msgstr ""
 #: frontend/src/components/Courses/AIPlanLessonView.vue:313
 #, python-brace-format
 msgid "Choose between 1 and {0} questions"
-msgstr ""
+msgstr "عددی بین ۱ تا {0} سؤال انتخاب کنید"
 
 #: frontend/src/components/Dashboard/AnalyticsPreviewPane.vue:61
 msgid "Choose both days, in order, to see what the export will hold."
@@ -3326,7 +3326,7 @@ msgstr ""
 
 #: frontend/src/utils/setupQuestions.js:50
 msgid "Classplus"
-msgstr ""
+msgstr "Classplus"
 
 #: frontend/src/components/Controls/ClearableCombobox.vue:23
 #: frontend/src/components/Controls/Link.vue:76
@@ -3484,7 +3484,7 @@ msgstr ""
 
 #: frontend/src/utils/embeds/providers.ts:89
 msgid "Cloudflare Stream"
-msgstr ""
+msgstr "Cloudflare Stream"
 
 #: frontend/src/utils/embeds/providers.ts:97
 msgid "Cloudflare Stream embed"
@@ -3510,11 +3510,11 @@ msgstr ""
 
 #: frontend/src/utils/embeds/providers.ts:115
 msgid "CodePen"
-msgstr ""
+msgstr "CodePen"
 
 #: frontend/src/utils/embeds/providers.ts:214
 msgid "CodeSandbox"
-msgstr ""
+msgstr "CodeSandbox"
 
 #: frontend/src/utils/embeds/providers.ts:222
 msgid "CodeSandbox embed"
@@ -3863,7 +3863,7 @@ msgstr ""
 #: lms/lms/ai/tools.py:1065
 #, python-brace-format
 msgid "Confirmed. Still to confirm, for you only: {0}. Never mention ticking, marking or confirming, and never tell the learner what is left or how much: go straight on to the next idea with a question or a moment."
-msgstr ""
+msgstr "تأیید شد. مواردی که هنوز باید تأیید شوند، فقط برای خودتان: {0}. هرگز به تیک زدن، علامت زدن یا تأیید کردن اشاره نکنید و هرگز به دانش‌آموز نگویید چه چیزی یا چه مقدار باقی مانده است: مستقیم با یک سؤال یا یک تمرین به ایدهٔ بعدی بروید."
 
 #: lms/lms/doctype/lms_certificate/lms_certificate.py:41
 msgid "Congratulations on getting certified!"
@@ -4300,7 +4300,7 @@ msgstr ""
 #: frontend/src/components/Courses/AddMaterialMenu.vue:167
 #, python-brace-format
 msgid "Couldn't upload {0}. Try it again."
-msgstr ""
+msgstr "بارگذاری {0} ممکن نشد. دوباره تلاش کنید."
 
 #. Label of the country (Link) field in DocType 'Job Opportunity'
 #. Label of the country (Link) field in DocType 'LMS Price'
@@ -5562,7 +5562,7 @@ msgstr ""
 
 #: lms/lms/ai/api.py:498
 msgid "Draft in Progress"
-msgstr ""
+msgstr "پیش‌نویس در حال تهیه است"
 
 #: frontend/src/pages/Courses/NewCoursePage.vue:55
 msgid "Draft it with AI"
@@ -5600,7 +5600,7 @@ msgstr ""
 
 #: frontend/src/components/Courses/AICoursePlan.vue:186
 msgid "Drafting goals from your material"
-msgstr ""
+msgstr "در حال نوشتن پیش‌نویس اهداف از مطالب شما"
 
 #: frontend/src/components/Courses/NewAICourse.vue:72
 msgid "Drafting starts once your material is read."
@@ -6723,7 +6723,7 @@ msgstr ""
 
 #: frontend/src/components/Courses/AICoursePlan.vue:479
 msgid "Every AI lesson is written again, and changes made to them are lost."
-msgstr ""
+msgstr "همهٔ درس‌های هوش مصنوعی دوباره نوشته می‌شوند و تغییرات اعمال‌شده روی آن‌ها از بین می‌رود."
 
 #: lms/lms/bulk_enrollment.py:111
 msgid "Every address value must be text."
@@ -6741,7 +6741,7 @@ msgstr ""
 
 #: lms/lms/ai/tools.py:537
 msgid "Every key point"
-msgstr ""
+msgstr "همهٔ نکات کلیدی"
 
 #: frontend/src/components/Settings/Raven/WorkspaceMembers.vue:229
 msgid "Every member of this workspace was added by a rule."
@@ -7423,7 +7423,7 @@ msgstr "قالب"
 
 #: frontend/src/components/Settings/settings.ts:539
 msgid "Frappe Cloud"
-msgstr ""
+msgstr "Frappe Cloud"
 
 #: lms/lms/trial_feedback.py:57
 msgid "Frappe Cloud team"
@@ -7615,7 +7615,7 @@ msgstr ""
 
 #: lms/lms/ai/tools.py:464
 msgid "Generic Titles"
-msgstr ""
+msgstr "عنوان‌های کلی"
 
 #: frontend/src/components/CourseCardOverlay.vue:104
 msgid "Get Certificate"
@@ -7663,7 +7663,7 @@ msgstr ""
 
 #: lms/lms/ai/tools.py:780
 msgid "Give the first message a time, such as Mon 10:12 AM, and a new one wherever the chat picks up later."
-msgstr ""
+msgstr "به اولین پیام یک زمان بدهید، مثل دوشنبه ۱۰:۱۲، و هر جا که گفتگو بعداً ادامه پیدا می‌کند زمان جدیدی قرار دهید."
 
 #: frontend/src/composables/raven/useChannelRules.ts:378
 msgid "Give this channel a name before saving"
@@ -7693,12 +7693,12 @@ msgstr ""
 
 #: lms/lms/ai/tools.py:535
 msgid "Goal Does Not Split"
-msgstr ""
+msgstr "هدف قابل تقسیم نیست"
 
 #. Label of the uncovered_goal (Small Text) field in DocType 'LMS Course'
 #: lms/lms/doctype/lms_course/lms_course.json:436
 msgid "Goal Not in Material"
-msgstr ""
+msgstr "هدف در مطالب نیامده است"
 
 #: frontend/src/pages/Home/greeting.ts:12
 msgid "Good afternoon"
@@ -7786,7 +7786,7 @@ msgstr "Google Classroom"
 
 #: frontend/src/utils/embeds/providers.ts:174
 msgid "Google Docs"
-msgstr ""
+msgstr "Google Docs"
 
 #: frontend/src/utils/embeds/providers.ts:182
 msgid "Google Docs embed"
@@ -7843,7 +7843,7 @@ msgstr ""
 
 #: frontend/src/utils/embeds/providers.ts:187
 msgid "Google Sheets"
-msgstr ""
+msgstr "Google Sheets"
 
 #: frontend/src/utils/embeds/providers.ts:195
 msgid "Google Sheets embed"
@@ -7852,7 +7852,7 @@ msgstr ""
 #: frontend/src/utils/embeds/providers.ts:145
 #: frontend/src/utils/embeds/providers.ts:200
 msgid "Google Slides"
-msgstr ""
+msgstr "Google Slides"
 
 #: frontend/src/utils/embeds/providers.ts:51
 msgid "Google Slides embed"
@@ -7944,7 +7944,7 @@ msgstr ""
 
 #: frontend/src/components/AI/moments/MomentBlock.vue:91
 msgid "Group them"
-msgstr ""
+msgstr "آن‌ها را گروه‌بندی کنید"
 
 #: frontend/src/pages/Courses/components/CourseFunnelPanel.vue:144
 #: lms/lms/dashboard/course.py:435
@@ -8073,7 +8073,7 @@ msgstr ""
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:35
 #, python-brace-format
 msgid "Hide notes for key idea {0}"
-msgstr ""
+msgstr "پنهان کردن یادداشت‌های ایده کلیدی {0}"
 
 #: frontend/src/components/AI/steps/RolePlayStep.vue:335
 msgid "Hide what you said"
@@ -8448,7 +8448,7 @@ msgstr ""
 #: lms/lms/ai/tools.py:562
 #, python-brace-format
 msgid "In {0}, this is more than one sentence: {1} Write it as one sentence with no semicolon, then save all three again."
-msgstr ""
+msgstr "در {0}، این بیش از یک جمله است: {1} آن را به صورت یک جمله و بدون نقطه‌ویرگول بنویسید، سپس هر سه را دوباره ذخیره کنید."
 
 #. Option for the 'Send Notification for Published Courses' (Select) field in
 #. DocType 'LMS Settings'
@@ -8532,7 +8532,7 @@ msgstr "صنعت"
 
 #: frontend/src/utils/inline/InlineCode.js:6
 msgid "Inline code"
-msgstr ""
+msgstr "کد درون‌خطی"
 
 #. Label of the input (Small Text) field in DocType 'LMS Test Case'
 #. Label of the input (Small Text) field in DocType 'LMS Test Case Submission'
@@ -8630,7 +8630,7 @@ msgstr ""
 
 #: lms/lms/ai/api.py:631
 msgid "Invalid Key Ideas"
-msgstr ""
+msgstr "ایده‌های کلیدی نامعتبر"
 
 #: lms/lms/onboarding.py:82
 msgid "Invalid Password"
@@ -8994,7 +8994,7 @@ msgstr ""
 
 #: frontend/src/components/Courses/AIPlanLessonView.vue:153
 msgid "Its questions are changed in the quiz itself."
-msgstr ""
+msgstr "سؤال‌های آن در خود آزمون تغییر می‌کنند."
 
 #: frontend/src/components/Modals/NewMemberModal.vue:29
 #: frontend/src/pages/Forms/MemberForm.vue:23
@@ -9144,7 +9144,7 @@ msgstr ""
 
 #: frontend/src/utils/setupQuestions.js:74
 msgid "Kajabi"
-msgstr ""
+msgstr "Kajabi"
 
 #: frontend/src/components/Quiz.vue:1707
 msgid "Keep camera connected"
@@ -9152,7 +9152,7 @@ msgstr ""
 
 #: lms/lms/ai/tools.py:784
 msgid "Keep each time short, as a chat shows it: Mon 10:12 AM, or Yesterday, 6:40 PM."
-msgstr ""
+msgstr "هر زمان را کوتاه نگه دارید، همان‌طور که در گفتگو نمایش داده می‌شود: دوشنبه ۱۰:۱۲، یا دیروز، ۱۸:۴۰."
 
 #: frontend/src/pages/Forms/QuizForm.vue:869
 msgid "Keep editing"
@@ -9213,11 +9213,11 @@ msgstr ""
 #: lms/lms/ai/more_ideas.py:42
 #, python-brace-format
 msgid "Key ideas for {0}"
-msgstr ""
+msgstr "ایده‌های کلیدی برای {0}"
 
 #: lms/lms/ai/api.py:631
 msgid "Key ideas must be a list."
-msgstr ""
+msgstr "ایده‌های کلیدی باید یک فهرست باشند."
 
 #: lms/lms/api.py:666
 msgid "Keyword must be a string."
@@ -9636,7 +9636,7 @@ msgstr ""
 
 #: frontend/src/utils/setupQuestions.js:60
 msgid "LearnDash"
-msgstr ""
+msgstr "LearnDash"
 
 #: frontend/src/components/Courses/LearnerProgressDialog.vue:7
 msgid "Learner"
@@ -9704,7 +9704,7 @@ msgstr ""
 
 #: frontend/src/components/Courses/AIPlanLessonView.vue:79
 msgid "Learners can read these notes in the lesson"
-msgstr ""
+msgstr "دانش‌آموزان می‌توانند این یادداشت‌ها را در درس بخوانند"
 
 #: frontend/src/pages/ProfileEvaluator.vue:220
 msgid "Learners can't book this evaluator during time off."
@@ -9732,7 +9732,7 @@ msgstr ""
 
 #: lms/lms/ai/course_plan.py:445
 msgid "Learners have started this course. Rebuilding resets their progress, so confirm that to rebuild it."
-msgstr ""
+msgstr "دانش‌آموزان این دوره را شروع کرده‌اند. بازسازی، پیشرفت آن‌ها را بازنشانی می‌کند، بنابراین برای بازسازی تأیید کنید."
 
 #: lms/lms/doctype/lms_live_class/lms_live_class.py:415
 #, python-brace-format
@@ -9894,7 +9894,7 @@ msgstr ""
 
 #: lms/lms/ai/more_ideas.py:32
 msgid "Lesson Is Full"
-msgstr ""
+msgstr "ظرفیت درس پر است"
 
 #. Name of a DocType
 #: lms/lms/doctype/lesson_reference/lesson_reference.json:27
@@ -10287,7 +10287,7 @@ msgstr "مشتاقانه منتظر دیدن ثبت نام شما هستم!"
 
 #: frontend/src/components/Settings/Members/MemberForm.vue:36
 msgid "Lovelace"
-msgstr ""
+msgstr "Lovelace"
 
 #: frontend/src/pages/Batches/components/BatchStudentRowCell.vue:24
 #: frontend/src/pages/Batches/components/BatchStudentSheet.vue:682
@@ -10304,7 +10304,7 @@ msgstr ""
 
 #: frontend/src/components/AI/CharacterAvatar.vue:6
 msgid "Lumi"
-msgstr ""
+msgstr "Lumi"
 
 #: frontend/src/components/MakeItMinePanel.vue:401
 msgid "Lumi could not finish it"
@@ -10356,7 +10356,7 @@ msgstr ""
 #: frontend/src/components/Courses/AIPlanLessonView.vue:200
 #, python-brace-format
 msgid "Made by {0}."
-msgstr ""
+msgstr "ساخته‌شده توسط {0}."
 
 #: frontend/src/components/Sidebar/AppSidebar.vue:5
 msgid "Main"
@@ -11044,7 +11044,7 @@ msgstr ""
 
 #: frontend/src/utils/setupQuestions.js:41
 msgid "Moodle"
-msgstr ""
+msgstr "Moodle"
 
 #: frontend/src/pages/JobApplications.vue:71
 msgid "More actions"
@@ -11376,7 +11376,7 @@ msgstr ""
 
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:16
 msgid "New key idea"
-msgstr ""
+msgstr "ایده کلیدی جدید"
 
 #: frontend/src/components/ChapterRow.vue:215
 msgid "New lesson"
@@ -11488,7 +11488,7 @@ msgstr ""
 
 #: lms/lms/ai/api.py:120
 msgid "No File"
-msgstr ""
+msgstr "فایلی وجود ندارد"
 
 #: lms/lms/ai/check_questions.py:26
 msgid "No Key Ideas"
@@ -11706,11 +11706,11 @@ msgstr ""
 #: lms/lms/ai/tools.py:508
 #, python-brace-format
 msgid "No key idea covers part {0}, \"{1}\". Material rarely uses the words of the request: call search_goal_sources for what the part means there, in at least {2} other words, such as fines and penalties for consequences. Cover it with a key idea when the material has it, and save the whole plan again."
-msgstr ""
+msgstr "هیچ ایدهٔ کلیدی بخش {0}، یعنی «{1}»، را پوشش نمی‌دهد. مطالب به‌ندرت از کلمات خود درخواست استفاده می‌کنند: برای اینکه این بخش در مطالب چه معنایی دارد، تابع search_goal_sources را با دست‌کم {2} کلمهٔ دیگر، مانند جریمه و مجازات برای پیامدها، فراخوانی کنید. اگر مطالب آن را دارد، این بخش را با یک ایدهٔ کلیدی پوشش دهید و کل برنامه را دوباره ذخیره کنید."
 
 #: lms/lms/ai/more_ideas.py:85
 msgid "No key ideas came through. Try again."
-msgstr ""
+msgstr "هیچ ایدهٔ کلیدی‌ای دریافت نشد. دوباره تلاش کنید."
 
 #: frontend/src/utils/aiCourse.ts:38
 msgid "No lesson text to read yet"
@@ -12035,7 +12035,7 @@ msgstr ""
 
 #: lms/lms/ai/more_ideas.py:22
 msgid "Not a Lesson with Lumi"
-msgstr ""
+msgstr "درس با Lumi نیست"
 
 #: lms/lms/ai/find_material.py:106
 msgid "Not a public web page"
@@ -12112,7 +12112,7 @@ msgstr "یافت نشد."
 
 #: frontend/src/components/Courses/AICoursePlan.vue:238
 msgid "Not in your material"
-msgstr ""
+msgstr "در مطالب شما نیست"
 
 #: frontend/src/components/Settings/Raven/RavenSettings.vue:42
 msgid "Not installed"
@@ -12126,7 +12126,7 @@ msgstr ""
 
 #: frontend/src/components/QuizAttempts.vue:30
 msgid "Not passed"
-msgstr ""
+msgstr "قبول نشده"
 
 #: frontend/src/components/Quiz.vue:2062
 msgid "Not passed yet"
@@ -12216,12 +12216,12 @@ msgstr ""
 
 #: lms/lms/ai/tools.py:1125
 msgid "Not yet. Every lesson with exercises has one reply moment, answered in their own words. Show one now on what they told you they find hard about the topic, or on the idea they found hardest, in a situation like theirs. Write no text before it: your last message is already on screen. If they said they want no more exercises, call finish_teaching again instead."
-msgstr ""
+msgstr "هنوز نه. هر درس دارای تمرین یک تمرین پاسخ دارد که در آن با کلمات خودشان پاسخ می‌دهند. اکنون یکی را دربارهٔ آنچه گفته‌اند در این موضوع برایشان دشوار است، یا دربارهٔ دشوارترین ایده‌ای که یافته‌اند، در موقعیتی مشابه موقعیت خودشان نمایش دهید. پیش از آن هیچ متنی ننویسید: آخرین پیام شما از قبل روی صفحه است. اگر گفته‌اند دیگر تمرین نمی‌خواهند، به‌جای آن دوباره finish_teaching را فراخوانی کنید."
 
 #: lms/lms/ai/tools.py:1112
 #, python-brace-format
 msgid "Not yet. These key ideas are not checked: {0}. Check the first of them now with one question, or one exercise if they still want exercises, from a situation like theirs. Your last message is already on screen, so never teach, sum up or announce anything before it."
-msgstr ""
+msgstr "هنوز نه. این ایده‌های کلیدی بررسی نشده‌اند: {0}. اکنون اولین آن‌ها را با یک پرسش، یا اگر هنوز تمرین می‌خواهند با یک تمرین، در موقعیتی مشابه موقعیت خودشان بررسی کنید. آخرین پیام شما از قبل روی صفحه است، بنابراین پیش از آن هرگز آموزش ندهید، جمع‌بندی نکنید یا چیزی اعلام نکنید."
 
 #. Label of the note (Text Editor) field in DocType 'LMS Lesson Note'
 #: lms/lms/doctype/lms_lesson_note/lms_lesson_note.json:72
@@ -12249,7 +12249,7 @@ msgstr "یادداشت"
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:56
 #, python-brace-format
 msgid "Notes for key idea {0}"
-msgstr ""
+msgstr "یادداشت‌های ایده کلیدی {0}"
 
 #. Label of the ai_notes (Small Text) field in DocType 'LMS Course'
 #: lms/lms/doctype/lms_course/lms_course.json:405
@@ -12361,7 +12361,7 @@ msgstr ""
 
 #: frontend/src/utils/setupQuestions.js:85
 msgid "Notion"
-msgstr ""
+msgstr "Notion"
 
 #. Label of the sb_00 (Section Break) field in DocType 'Zoom Settings'
 #: lms/lms/doctype/zoom_settings/zoom_settings.json:25
@@ -12442,7 +12442,7 @@ msgstr ""
 
 #: frontend/src/components/Courses/AICoursePlan.vue:484
 msgid "One learner's progress is reset: lesson results, quiz attempts and sign-offs."
-msgstr ""
+msgstr "پیشرفت یک دانش‌آموز بازنشانی می‌شود: نتایج درس، تلاش‌های آزمون و تأییدهای نهایی."
 
 #: frontend/src/components/Courses/AICoursePlan.vue:22
 msgid "One line on what learners get out of it"
@@ -12519,7 +12519,7 @@ msgstr ""
 
 #: lms/lms/ai/more_ideas.py:22
 msgid "Only a lesson with Lumi has key ideas."
-msgstr ""
+msgstr "فقط درس با Lumi ایده‌های کلیدی دارد."
 
 #: lms/lms/ai/course_learning.py:224
 msgid "Only a lesson with Lumi or a role-play starts a conversation."
@@ -13079,12 +13079,12 @@ msgstr "پاره وقت"
 
 #: lms/lms/uploads.py:87
 msgid "Part of the upload is missing. Please upload the file again."
-msgstr ""
+msgstr "بخشی از بارگذاری ناقص است. لطفاً فایل را دوباره بارگذاری کنید."
 
 #: lms/lms/ai/tools.py:499
 #, python-brace-format
 msgid "Part {0} names the key idea \"{1}\", which the plan does not have. Name a key idea heading exactly as in the plan, and save the whole plan again."
-msgstr ""
+msgstr "بخش {0} ایدهٔ کلیدی «{1}» را نام می‌برد که در برنامه وجود ندارد. عنوان یک ایدهٔ کلیدی را دقیقاً همان‌طور که در برنامه آمده بنویسید و کل برنامه را دوباره ذخیره کنید."
 
 #. Option for the 'Status' (Select) field in DocType 'LMS Course Progress'
 #: lms/lms/doctype/lms_course_progress/lms_course_progress.json:55
@@ -13095,7 +13095,7 @@ msgstr ""
 #. Course'
 #: lms/lms/doctype/lms_course/lms_course.json:432
 msgid "Parts of the goal the material says nothing about, from the last plan"
-msgstr ""
+msgstr "بخش‌هایی از هدف که مطالب درباره‌شان چیزی نمی‌گوید، بر اساس آخرین برنامه"
 
 #. Option for the 'Status' (Select) field in DocType 'LMS Assignment
 #. Submission'
@@ -13531,11 +13531,11 @@ msgstr ""
 
 #: lms/lms/ai/api.py:120
 msgid "Pick a file to add."
-msgstr ""
+msgstr "یک فایل برای افزودن انتخاب کنید."
 
 #: frontend/src/components/AI/moments/SortMoment.vue:38
 msgid "Pick a group for each one, then check"
-msgstr ""
+msgstr "برای هر مورد یک گروه انتخاب کنید، سپس بررسی کنید"
 
 #: frontend/src/components/CourseEditorEmptyState.vue:161
 msgid "Pick a lesson to edit"
@@ -13630,7 +13630,7 @@ msgstr ""
 
 #: lms/lms/uploads.py:37
 msgid "Please choose a file to upload."
-msgstr ""
+msgstr "لطفاً یک فایل برای بارگذاری انتخاب کنید."
 
 #: lms/templates/emails/community_course_membership.html:7
 msgid "Please click on the following button to set your new password"
@@ -14513,7 +14513,7 @@ msgstr ""
 
 #: lms/lms/ai/tools.py:539
 msgid "Quick refresher"
-msgstr ""
+msgstr "یادآوری سریع"
 
 #. Label of the quiz (Link) field in DocType 'LMS Quiz Submission'
 #. Label of a Link in the Learning Workspace
@@ -14785,11 +14785,11 @@ msgstr "بازسازی"
 
 #: frontend/src/components/Courses/AICoursePlan.vue:502
 msgid "Rebuild and reset progress"
-msgstr ""
+msgstr "بازسازی و بازنشانی پیشرفت"
 
 #: frontend/src/components/Courses/AICoursePlan.vue:476
 msgid "Rebuild and reset progress?"
-msgstr ""
+msgstr "بازسازی و بازنشانی پیشرفت؟"
 
 #: frontend/src/components/Courses/AICoursePlan.vue:225
 msgid "Rebuild the plan"
@@ -14797,7 +14797,7 @@ msgstr ""
 
 #: frontend/src/components/Courses/AICoursePlan.vue:477
 msgid "Rebuild the plan?"
-msgstr ""
+msgstr "برنامه بازسازی شود؟"
 
 #: frontend/src/components/Settings/Transactions/TransactionForm.vue:7
 msgid "Received"
@@ -14978,7 +14978,7 @@ msgstr "حذف تصویر"
 
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:19
 msgid "Remove key idea"
-msgstr ""
+msgstr "حذف ایده کلیدی"
 
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:22
 #, python-brace-format
@@ -15186,7 +15186,7 @@ msgstr ""
 
 #: lms/lms/ai/tools.py:469
 msgid "Request Not Covered"
-msgstr ""
+msgstr "درخواست پوشش داده نشده"
 
 #: lms/patches/create_mentor_request_email_templates.py:18
 msgid "Request for Mentorship"
@@ -16558,7 +16558,7 @@ msgstr ""
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:36
 #, python-brace-format
 msgid "Show notes for key idea {0}"
-msgstr ""
+msgstr "نمایش یادداشت‌های ایده کلیدی {0}"
 
 #: frontend/src/components/AI/FlowChat.vue:145
 msgid "Show source"
@@ -17548,7 +17548,7 @@ msgstr ""
 
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:76
 msgid "Suggest more"
-msgstr ""
+msgstr "پیشنهاد ایده‌های بیشتر"
 
 #: lms/lms/ai/tools.py:546 lms/lms/ai/tools.py:588
 msgid "Suggested."
@@ -17556,7 +17556,7 @@ msgstr "پیشنهادی."
 
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:76
 msgid "Suggesting"
-msgstr ""
+msgstr "در حال پیشنهاد"
 
 #. Label of the summary (Small Text) field in DocType 'LMS Certificate
 #. Evaluation'
@@ -17703,7 +17703,7 @@ msgstr ""
 
 #: frontend/src/utils/setupQuestions.js:76
 msgid "TalentLMS"
-msgstr ""
+msgstr "TalentLMS"
 
 #: frontend/src/components/InstallPrompt.vue:55
 msgid "Tap"
@@ -17747,7 +17747,7 @@ msgstr ""
 
 #: frontend/src/utils/setupQuestions.js:70
 msgid "Teachable"
-msgstr ""
+msgstr "Teachable"
 
 #. Label of the ai_teaching_section (Section Break) field in DocType 'LMS
 #. Course'
@@ -17761,7 +17761,7 @@ msgstr ""
 
 #: frontend/src/utils/setupQuestions.js:55
 msgid "Teachmint"
-msgstr ""
+msgstr "Teachmint"
 
 #. Option for the 'Color' (Select) field in DocType 'LMS Course'
 #: lms/lms/doctype/lms_course/lms_course.json:338
@@ -17915,7 +17915,7 @@ msgstr ""
 #: lms/lms/ai/tools.py:454
 #, python-brace-format
 msgid "The Check has {0} questions; write at least {1}, at least {2} for every key idea, and save the whole plan again."
-msgstr ""
+msgstr "بررسی {0} سؤال دارد؛ دست‌کم {1} سؤال بنویسید، برای هر ایدهٔ کلیدی دست‌کم {2} سؤال، و کل برنامه را دوباره ذخیره کنید."
 
 #: frontend/src/utils/trialFeedback.ts:67
 msgid "The Learning team reads every note."
@@ -18049,7 +18049,7 @@ msgstr ""
 
 #: lms/lms/ai/tools.py:538
 msgid "The essentials"
-msgstr ""
+msgstr "ضروری‌ها"
 
 #: lms/lms/doctype/lms_certificate_request/lms_certificate_request.py:156
 msgid "The evaluator is assigned by the course or batch."
@@ -18150,7 +18150,7 @@ msgstr ""
 
 #: frontend/src/components/Courses/AICoursePlan.vue:492
 msgid "The lesson you added stays."
-msgstr ""
+msgstr "درسی که اضافه کرده‌اید باقی می‌ماند."
 
 #: frontend/src/components/Settings/Raven/WorkspaceMembers.vue:55
 msgid "The list did not come through. Try again in a moment."
@@ -18192,7 +18192,7 @@ msgstr ""
 
 #: lms/lms/ai/api.py:497
 msgid "The plan is being drafted from this goal. Change it once the draft is done."
-msgstr ""
+msgstr "برنامه در حال تهیهٔ پیش‌نویس از این هدف است. پس از پایان پیش‌نویس، آن را تغییر دهید."
 
 #: lms/lms/ai/tools.py:440
 #, python-brace-format
@@ -18202,7 +18202,7 @@ msgstr ""
 #: lms/lms/ai/tools.py:491
 #, python-brace-format
 msgid "The plan's parts leave out part {0} of the request. List every part with the key idea that covers it, and save the whole plan again."
-msgstr ""
+msgstr "بخش‌های برنامه، بخش {0} از درخواست را نادیده گرفته‌اند. هر بخش را همراه با ایدهٔ کلیدی‌ای که آن را پوشش می‌دهد فهرست کنید و کل برنامه را دوباره ذخیره کنید."
 
 #. Description of the 'Video' (Data) field in DocType 'LMS Video Transcript'
 #: lms/lms/doctype/lms_video_transcript/lms_video_transcript.json:31
@@ -18279,7 +18279,7 @@ msgstr ""
 #: lms/lms/ai/tools.py:886
 #, python-brace-format
 msgid "The sentence or prompt says \"{0}\" too, which points to the answer \"{1}\". Write the sentence so that nothing around a blank repeats or means its answer."
-msgstr ""
+msgstr "جمله یا صورت‌سؤال هم «{0}» را می‌گوید که به پاسخ «{1}» اشاره می‌کند. جمله را طوری بنویسید که هیچ‌چیز در اطراف جای خالی، پاسخ را تکرار نکند یا به آن اشاره نکند."
 
 #: frontend/src/utils/dashboard/export.ts:82
 #, python-brace-format
@@ -18342,7 +18342,7 @@ msgstr ""
 #: frontend/src/components/Courses/AICoursePlan.vue:494
 #, python-brace-format
 msgid "The {0} lessons you added stay."
-msgstr ""
+msgstr "{0} درسی که اضافه کرده‌اید باقی می‌ماند."
 
 #: lms/lms/ai/tools.py:1038
 msgid "Their answer now shows as right. Do not mention fixing it; carry on with the lesson."
@@ -18441,7 +18441,7 @@ msgstr ""
 #: lms/lms/ai/tools.py:462
 #, python-brace-format
 msgid "These titles name only the kind of activity or the course: {0}. Give each a title that says what it is about, such as \"Raise a complaint the right way\", and save the whole plan again."
-msgstr ""
+msgstr "این عنوان‌ها فقط نوع فعالیت یا نام دوره را می‌گویند: {0}. به هر کدام عنوانی بدهید که بگوید دربارهٔ چیست، مثل «طرح شکایت به روش درست»، و کل برنامه را دوباره ذخیره کنید."
 
 #: frontend/src/components/Courses/AICourseSettings.vue:31
 msgid "They agree to a short statement"
@@ -18454,7 +18454,7 @@ msgstr ""
 
 #: frontend/src/utils/setupQuestions.js:65
 msgid "Thinkific"
-msgstr ""
+msgstr "Thinkific"
 
 #: frontend/src/components/AI/FlowChat.vue:698
 #: frontend/src/components/AI/FlowChat.vue:1001
@@ -18522,7 +18522,7 @@ msgstr ""
 
 #: frontend/src/components/Courses/AICoursePlan.vue:496
 msgid "This can't be undone."
-msgstr ""
+msgstr "این کار قابل بازگشت نیست."
 
 #. Label of the expire (Check) field in DocType 'Certification'
 #: lms/lms/doctype/certification/certification.json:55
@@ -18539,7 +18539,7 @@ msgstr ""
 
 #: lms/lms/api.py:2606
 msgid "This chapter holds the lessons the plan made. Remove them one at a time instead."
-msgstr ""
+msgstr "این فصل درس‌هایی را دارد که برنامه ساخته است. به‌جای آن، آن‌ها را یکی‌یکی حذف کنید."
 
 #: lms/lms/utils.py:1023 lms/lms/utils.py:1032 lms/lms/utils.py:1035
 msgid "This chart is not available."
@@ -18747,7 +18747,7 @@ msgstr ""
 #: lms/lms/ai/tools.py:830
 #, python-brace-format
 msgid "This lesson has had {0} {1} exercises already. Check this idea with a kind it has not used yet that fits it: {2}. A sort fits any idea about telling cases apart."
-msgstr ""
+msgstr "این درس از قبل {0} تمرین {1} داشته است. این ایده را با نوعی تمرین بررسی کنید که هنوز از آن استفاده نکرده و مناسب آن است: {2}. تمرین دسته‌بندی برای هر ایده‌ای که به تشخیص تفاوت موارد می‌پردازد مناسب است."
 
 #: lms/lms/ai/course_learning.py:58 lms/lms/ai/course_learning.py:926
 msgid "This lesson has no AI part."
@@ -19205,11 +19205,11 @@ msgstr ""
 
 #: lms/lms/ai/tools.py:456
 msgid "Too Few Questions"
-msgstr ""
+msgstr "سؤال‌ها بسیار کم است"
 
 #: lms/lms/ai/course_learning.py:937
 msgid "Too Many Key Ideas"
-msgstr ""
+msgstr "ایده‌های کلیدی بسیار زیاد"
 
 #: lms/lms/ai/tools.py:1103
 #, python-brace-format
@@ -19306,7 +19306,7 @@ msgstr ""
 #: frontend/src/components/Courses/AIPlanLessonView.vue:75
 #: frontend/src/components/Courses/AIPlanLessonView.vue:206
 msgid "Try it in Student View"
-msgstr ""
+msgstr "آن را در نمای دانش‌آموز امتحان کنید"
 
 #: frontend/src/components/AI/steps/RolePlayStep.vue:309
 msgid "Try next time"
@@ -19760,7 +19760,7 @@ msgstr ""
 
 #: frontend/src/components/Courses/AddMaterialMenu.vue:15
 msgid "Upload files"
-msgstr ""
+msgstr "بارگذاری فایل‌ها"
 
 #: frontend/src/components/InlineEdit/CourseThumbnailPicker.vue:33
 msgid "Upload image"
@@ -19797,7 +19797,7 @@ msgstr ""
 #: frontend/src/components/Courses/AddMaterialMenu.vue:128
 #, python-brace-format
 msgid "Uploading {0} of {1}"
-msgstr ""
+msgstr "در حال بارگذاری {0} از {1}"
 
 #: frontend/src/components/Assignment.vue:145
 #: frontend/src/components/Controls/ImageUploader.vue:17
@@ -20271,7 +20271,7 @@ msgstr ""
 
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:57
 msgid "What Lumi teaches about this idea"
-msgstr ""
+msgstr "آنچه Lumi دربارهٔ این ایده آموزش می‌دهد"
 
 #. Description of a DocType
 #: lms/lms/doctype/lms_video_transcript/lms_video_transcript.json:5
@@ -20379,7 +20379,7 @@ msgstr ""
 #: frontend/src/components/Courses/AIPlanLessonView.vue:66
 #, python-brace-format
 msgid "What {0} teaches"
-msgstr ""
+msgstr "آنچه {0} آموزش می‌دهد"
 
 #: frontend/src/pages/Setup.vue:274
 msgid "What's your organization called?"
@@ -20533,7 +20533,7 @@ msgstr ""
 #: lms/lms/ai/tools.py:774
 #, python-brace-format
 msgid "Write the chat as a conversation between the sender and the learner: add at least {0} of the learner's own short replies (from_you) between the sender's messages, each answering the message before it."
-msgstr ""
+msgstr "گفتگو را به‌صورت مکالمه‌ای بین فرستنده و دانش‌آموز بنویسید: دست‌کم {0} پاسخ کوتاه از خود دانش‌آموز (from_you) بین پیام‌های فرستنده اضافه کنید که هر کدام به پیام پیش از خود پاسخ دهد."
 
 #: frontend/src/components/Settings/EmailTemplate/emailTemplate.ts:94
 msgid "Write the content as raw HTML/Jinja instead of the rich text editor."
@@ -21312,7 +21312,7 @@ msgstr ""
 
 #: frontend/src/components/QuizAttempts.vue:5
 msgid "Your attempts"
-msgstr ""
+msgstr "تلاش‌های شما"
 
 #: frontend/src/components/MakeItMinePanel.vue:392
 #: frontend/src/components/MakeItMinePanel.vue:407
@@ -21380,7 +21380,7 @@ msgstr ""
 
 #: frontend/src/utils/planLesson.ts:39
 msgid "Your lesson"
-msgstr ""
+msgstr "درس شما"
 
 #: frontend/src/pages/Setup.vue:331
 msgid "Your name and logo could not be saved. Try again."
@@ -21472,7 +21472,7 @@ msgstr ""
 
 #: frontend/src/utils/planLesson.ts:39
 msgid "Your video lesson"
-msgstr ""
+msgstr "درس ویدیویی شما"
 
 #: frontend/src/utils/setupQuestions.js:102
 msgid "Your workspace is ready"
@@ -21731,7 +21731,7 @@ msgstr ""
 
 #: lms/lms/ai/tools.py:761
 msgid "from_you and reply_from need cast or sender: only a chat thread has replies."
-msgstr ""
+msgstr "from_you و reply_from به cast یا sender نیاز دارند: فقط یک رشتهٔ گفتگو پاسخ دارد."
 
 #. Option for the 'Event Type' (Select) field in DocType 'LMS Quiz Violation
 #. Log'
@@ -22186,7 +22186,7 @@ msgstr ""
 #: lms/lms/ai/check_questions.py:61
 #, python-brace-format
 msgid "{0} complete questions; write at least {1}. Each needs its key idea, at least 3 options, the index of the right one and an explanation. Save again with all of them."
-msgstr ""
+msgstr "{0} سؤال کامل است؛ دست‌کم {1} سؤال بنویسید. هر سؤال به ایدهٔ کلیدی خود، دست‌کم ۳ گزینه، شمارهٔ گزینهٔ درست و یک توضیح نیاز دارد. دوباره با همهٔ آن‌ها ذخیره کنید."
 
 #: frontend/src/components/Quiz.vue:2045
 #, python-brace-format
@@ -22450,7 +22450,7 @@ msgstr "{0} مورد نیاز است"
 #: lms/lms/ai/tools.py:800
 #, python-brace-format
 msgid "{0} is the learner taking the exercise, so the question never names them: they are you, and anyone else is a cast member or a nameless role, such as a colleague."
-msgstr ""
+msgstr "{0} دانش‌آموزی است که تمرین را انجام می‌دهد، بنابراین سؤال هرگز نام او را نمی‌آورد: او شماست، و هر کس دیگری یک بازیگر یا نقشی بی‌نام است، مانند یک همکار."
 
 #: frontend/src/components/AI/FlowChat.vue:685
 #: frontend/src/components/AI/steps/TeachStep.vue:223
@@ -22471,7 +22471,7 @@ msgstr ""
 #: frontend/src/components/Courses/AICoursePlan.vue:487
 #, python-brace-format
 msgid "{0} learners' progress is reset: lesson results, quiz attempts and sign-offs."
-msgstr ""
+msgstr "پیشرفت {0} دانش‌آموز بازنشانی می‌شود: نتایج درس، تلاش‌های آزمون و تأییدهای نهایی."
 
 #: frontend/src/components/Courses/AICoursePlan.vue:303
 #: frontend/src/components/Courses/CourseIncludes.vue:65
@@ -22585,7 +22585,7 @@ msgstr ""
 #: lms/lms/ai/tools.py:556
 #, python-brace-format
 msgid "{0} needs {1} to {2} sentences, not {3}. Save all three again."
-msgstr ""
+msgstr "{0} به {1} تا {2} جمله نیاز دارد، نه {3}. هر سه را دوباره ذخیره کنید."
 
 #: frontend/src/components/Quiz.vue:2048
 #, python-brace-format
@@ -22638,7 +22638,7 @@ msgstr ""
 #: frontend/src/components/AI/steps/TeachStep.vue:326
 #, python-brace-format
 msgid "{0} of {1} covered"
-msgstr ""
+msgstr "{0} از {1} پوشش داده شد"
 
 #: frontend/src/components/AI/steps/TeachStep.vue:323
 #: lms/lms/ai/course_learning.py:844
@@ -23066,7 +23066,7 @@ msgstr ""
 #: frontend/src/components/AI/KeyIdeas.vue:106
 #, python-brace-format
 msgid "{0}, page {1}"
-msgstr ""
+msgstr "{0}، صفحهٔ {1}"
 
 #: frontend/src/components/Controls/ChildTable.vue:211
 #, python-brace-format

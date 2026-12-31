@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: frappe\n"
 "Report-Msgid-Bugs-To: jannat@frappe.io\n"
 "POT-Creation-Date: 2026-12-18 20:15+0000\n"
-"PO-Revision-Date: 2026-12-21 11:35\n"
+"PO-Revision-Date: 2026-12-31 11:38\n"
 "Last-Translator: jannat@frappe.io\n"
 "Language-Team: Bosnian\n"
 "MIME-Version: 1.0\n"
@@ -300,12 +300,12 @@ msgstr "Dobar odgovor pokriva"
 
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:86
 msgid "A lesson holds at most 12"
-msgstr ""
+msgstr "Lekcija može imati najviše 12"
 
 #: lms/lms/ai/more_ideas.py:32
 #, python-brace-format
 msgid "A lesson holds at most {0} key ideas."
-msgstr ""
+msgstr "Lekcija sadrži najviše {0} ključnih ideja."
 
 #: frontend/src/components/Settings/settings.ts:140
 msgid "A lesson is marked complete only once the selected items are done."
@@ -326,7 +326,7 @@ msgstr "Lekcija zahtijeva najmanje 3 ključne ideje."
 #: lms/lms/ai/course_learning.py:936
 #, python-brace-format
 msgid "A lesson with Lumi holds at most {0} key ideas."
-msgstr ""
+msgstr "Lekcija sa Lumi sadrži najviše {0} ključnih ideja."
 
 #: lms/lms/ai/course_learning.py:931
 #, python-brace-format
@@ -336,11 +336,11 @@ msgstr "Čas s Lumi zahtijeva najmanje {0} ključnih ideja."
 #: frontend/src/components/Courses/AIPlanLessonView.vue:315
 #, python-brace-format
 msgid "A lesson with {0} needs at least {1} key ideas"
-msgstr ""
+msgstr "Lekcija sa {0} zahtijeva najmanje {1} ključnih ideja"
 
 #: frontend/src/components/AI/moments/ReplyMoment.vue:32
 msgid "A line is enough"
-msgstr ""
+msgstr "Jedna rečenica je dovoljna"
 
 #: frontend/src/components/Settings/Members/MemberForm.vue:83
 msgid "A line or two about this person"
@@ -348,7 +348,7 @@ msgstr "Jedan ili dva reda o ovoj osobi"
 
 #: lms/lms/ai/tools.py:764
 msgid "A message is from the learner (from_you) or from another person (reply_from), never both."
-msgstr ""
+msgstr "Poruka je od učesnika (from_you) ili od druge osobe (reply_from), nikada od oboje."
 
 #: lms/lms/doctype/lms_batch/lms_batch.py:397
 #, python-brace-format
@@ -409,7 +409,7 @@ msgstr "Podsjetnik je već poslan ovom učesniku jučer."
 
 #: lms/lms/ai/tools.py:769
 msgid "A reply is never an issue: the learner taps only what the sender wrote."
-msgstr ""
+msgstr "Odgovor nikada nije problem: učesnik dodiruje samo ono što je pošiljalac napisao."
 
 #: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.py:144
 #, python-brace-format
@@ -905,7 +905,7 @@ msgstr "Dodaj instruktore"
 
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:66
 msgid "Add key idea"
-msgstr ""
+msgstr "Dodaj ključnu ideju"
 
 #: lms/lms/day1_email.py:112
 msgid "Add learners"
@@ -1062,7 +1062,7 @@ msgstr "Dodaj prvo pitanje i uredi ga upravo ovdje. Opcije, tačni odgovori i ob
 
 #: lms/lms/ai/more_ideas.py:37
 msgid "Add your material first, so the ideas come from it."
-msgstr ""
+msgstr "Prvo dodaj gradivo, da ideje iz njega proizilaze."
 
 #: lms/lms/ai/outcome.py:26
 msgid "Add your material first, so the suggestion comes from it."
@@ -2352,7 +2352,7 @@ msgstr "Iza"
 
 #: frontend/src/components/QuizAttempts.vue:22
 msgid "Best"
-msgstr ""
+msgstr "Najbolji"
 
 #: lms/templates/emails/batch_confirmation.html:33
 #: lms/templates/emails/batch_start_reminder.html:31
@@ -2366,7 +2366,7 @@ msgstr "Srdačan Pozdrav"
 #: frontend/src/components/QuizAttempts.vue:8
 #, python-brace-format
 msgid "Best score {0}"
-msgstr ""
+msgstr "Najbolji rezultat {0}"
 
 #: frontend/src/pages/Courses/components/CourseFunnelPanel.vue:238
 #, python-brace-format
@@ -2651,7 +2651,7 @@ msgstr "Možeš li mi pokazati stvarni primjer?"
 #: frontend/src/components/Courses/AddMaterialMenu.vue:141
 #, python-brace-format
 msgid "Can't read {0}. Add a PDF, Word, text or Markdown file."
-msgstr ""
+msgstr "{0} se ne može pročitati. Dodaj PDF, Word, tekst ili Markdown datoteku."
 
 #: frontend/src/utils/trialFeedback.ts:47
 msgid "Can't sell courses the way we need"
@@ -2691,7 +2691,7 @@ msgstr "Otkazano"
 
 #: lms/lms/api.py:2607
 msgid "Cannot Delete Chapter"
-msgstr ""
+msgstr "Ne može se izbrisati poglavlje"
 
 #: lms/lms/ai/course_learning.py:962
 msgid "Cannot Remove Lesson"
@@ -2980,7 +2980,7 @@ msgstr "Promjeni"
 
 #: frontend/src/components/Courses/AILessonBlockPreview.vue:14
 msgid "Change it from the Content tab"
-msgstr ""
+msgstr "Promijeni to na kartici Sadržaj"
 
 #: frontend/src/components/InlineEdit/PeopleGroup.vue:194
 #: frontend/src/components/InlineEdit/PeopleGroup.vue:200
@@ -3234,7 +3234,7 @@ msgstr "Odaberi pružatelja usluga za konfiguriranje njegovih podataka."
 
 #: lms/lms/utils.py:1069
 msgid "Choose a shorter date range, or show the chart by a longer period."
-msgstr "Odaberite kraći vremenski period ili prikažite grafikon za duži period."
+msgstr "Odaberi kraći vremenski period ili prikažite grafikon za duži period."
 
 #: frontend/src/components/Quiz.vue:2410
 msgid "Choose all answers that apply"
@@ -3259,7 +3259,7 @@ msgstr "Odaberi datoteku slike."
 #: frontend/src/components/Courses/AIPlanLessonView.vue:313
 #, python-brace-format
 msgid "Choose between 1 and {0} questions"
-msgstr ""
+msgstr "Odaberi između 1 i {0} pitanja"
 
 #: frontend/src/components/Dashboard/AnalyticsPreviewPane.vue:61
 msgid "Choose both days, in order, to see what the export will hold."
@@ -3863,7 +3863,7 @@ msgstr "Potvrdna adresa e-pošte"
 #: lms/lms/ai/tools.py:1065
 #, python-brace-format
 msgid "Confirmed. Still to confirm, for you only: {0}. Never mention ticking, marking or confirming, and never tell the learner what is left or how much: go straight on to the next idea with a question or a moment."
-msgstr ""
+msgstr "Potvrđeno. Još za potvrditi, samo za vas: {0}. Nikada ne spominjite označavanje kvačicama, označavanje ili potvrđivanje, i nikada ne govorite učesniku šta mu je preostalo ili koliko je toga: pređite direktno na sljedeću ideju s pitanjem ili na trenutak."
 
 #: lms/lms/doctype/lms_certificate/lms_certificate.py:41
 msgid "Congratulations on getting certified!"
@@ -4300,7 +4300,7 @@ msgstr "Nije moguće čitati ovu stranicu. Provjeri da li je otvorena za sve."
 #: frontend/src/components/Courses/AddMaterialMenu.vue:167
 #, python-brace-format
 msgid "Couldn't upload {0}. Try it again."
-msgstr ""
+msgstr "Nije moguće otpremiti {0}. Pokušaj ponovo."
 
 #. Label of the country (Link) field in DocType 'Job Opportunity'
 #. Label of the country (Link) field in DocType 'LMS Price'
@@ -4733,7 +4733,7 @@ msgstr "Kursevi u ovom programu"
 
 #: frontend/src/pages/Courses/Courses.vue:539
 msgid "Courses marked as upcoming show up here, so learners can see what is coming next."
-msgstr "Kursevi odabrani kao predstojeći prikazuju se ovdje, tako da polaznici mogu vidjeti šta slijedi."
+msgstr "Kursevi odabrani kao predstojeći prikazuju se ovdje, tako da učesnici mogu vidjeti šta slijedi."
 
 #: frontend/src/pages/Programs/ProgramDetail.vue:134
 msgid "Courses must be completed in order. You can only start the next course after completing the previous one."
@@ -5562,7 +5562,7 @@ msgstr "Greška u nacrtu"
 
 #: lms/lms/ai/api.py:498
 msgid "Draft in Progress"
-msgstr ""
+msgstr "Nacrt u izradi"
 
 #: frontend/src/pages/Courses/NewCoursePage.vue:55
 msgid "Draft it with AI"
@@ -5600,7 +5600,7 @@ msgstr "Sesija Izrade"
 
 #: frontend/src/components/Courses/AICoursePlan.vue:186
 msgid "Drafting goals from your material"
-msgstr ""
+msgstr "Izrada nacrta ciljeva na osnovu vašeg gradiva"
 
 #: frontend/src/components/Courses/NewAICourse.vue:72
 msgid "Drafting starts once your material is read."
@@ -6723,7 +6723,7 @@ msgstr "Događaji koje ova aplikacija izradi sinhronizuju se s Google kalendarom
 
 #: frontend/src/components/Courses/AICoursePlan.vue:479
 msgid "Every AI lesson is written again, and changes made to them are lost."
-msgstr ""
+msgstr "Svaka lekcija AI se ponovo piše, a promjene napravljene na njoj se gube."
 
 #: lms/lms/bulk_enrollment.py:111
 msgid "Every address value must be text."
@@ -6741,7 +6741,7 @@ msgstr "Svaka ključna ideja dobije barem jedno pitanje; ostala se odnose na sla
 
 #: lms/lms/ai/tools.py:537
 msgid "Every key point"
-msgstr ""
+msgstr "Svaka ključna tačka"
 
 #: frontend/src/components/Settings/Raven/WorkspaceMembers.vue:229
 msgid "Every member of this workspace was added by a rule."
@@ -7407,7 +7407,7 @@ msgstr "Na primjer, Posjetitelj"
 
 #: frontend/src/components/Courses/NewAICourse.vue:41
 msgid "For example: everyone leaves the building calmly when the fire alarm sounds"
-msgstr "Na primjer: svi mirno napuštaju zgradu kada se oglasi protivpožarni alarm"
+msgstr "Na primjer: svi mirno napuštaju zgradu kada se oglasi nasprampožarni alarm"
 
 #: frontend/src/components/Profile/ChangePasswordDialog.vue:47
 msgid "Forgot it? Email me a reset link"
@@ -7615,7 +7615,7 @@ msgstr "Izrađeno {0}"
 
 #: lms/lms/ai/tools.py:464
 msgid "Generic Titles"
-msgstr ""
+msgstr "Opći Naslovi"
 
 #: frontend/src/components/CourseCardOverlay.vue:104
 msgid "Get Certificate"
@@ -7663,7 +7663,7 @@ msgstr "Daj mi nagovještaj"
 
 #: lms/lms/ai/tools.py:780
 msgid "Give the first message a time, such as Mon 10:12 AM, and a new one wherever the chat picks up later."
-msgstr ""
+msgstr "Prvoj poruci dajte vrijeme, na primjer ponedjeljak 10:12, a novoj gdje god se kasnije nastavi razgovor."
 
 #: frontend/src/composables/raven/useChannelRules.ts:378
 msgid "Give this channel a name before saving"
@@ -7693,12 +7693,12 @@ msgstr "Idi na Profil"
 
 #: lms/lms/ai/tools.py:535
 msgid "Goal Does Not Split"
-msgstr ""
+msgstr "Cilj se ne dijeli"
 
 #. Label of the uncovered_goal (Small Text) field in DocType 'LMS Course'
 #: lms/lms/doctype/lms_course/lms_course.json:436
 msgid "Goal Not in Material"
-msgstr ""
+msgstr "Cilj nije u Gradivu"
 
 #: frontend/src/pages/Home/greeting.ts:12
 msgid "Good afternoon"
@@ -7750,7 +7750,7 @@ msgstr "Google Kalendar nije prihvatio novo ime. Pokušaj ponovo za nekoliko min
 
 #: lms/lms/doctype/lms_live_class/lms_live_class.py:417
 msgid "Google Calendar didn't take their invites. Open the class and select Retry to send them."
-msgstr "Google Kalendar nije prihvatio njihove pozivnice. Otvorite čas i odaberite Ponovo pokušaj da im pošaljete."
+msgstr "Google Kalendar nije prihvatio njihove pozivnice. Otvorite čas i odaberi Ponovo pokušaj da im pošaljete."
 
 #: frontend/src/components/Profile/ProfileEvaluatorCalendar.vue:336
 msgid "Google Calendar disabled"
@@ -7944,7 +7944,7 @@ msgstr "Grupiraj kurseve u program"
 
 #: frontend/src/components/AI/moments/MomentBlock.vue:91
 msgid "Group them"
-msgstr ""
+msgstr "Grupiraj ih"
 
 #: frontend/src/pages/Courses/components/CourseFunnelPanel.vue:144
 #: lms/lms/dashboard/course.py:435
@@ -8073,7 +8073,7 @@ msgstr "Sakrij to iz kataloga. Upisani učesnici zadržavaju pristup i napredak.
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:35
 #, python-brace-format
 msgid "Hide notes for key idea {0}"
-msgstr ""
+msgstr "Sakrij bilješke za ključnu ideju {0}"
 
 #: frontend/src/components/AI/steps/RolePlayStep.vue:335
 msgid "Hide what you said"
@@ -8448,7 +8448,7 @@ msgstr "U {0} lekcija"
 #: lms/lms/ai/tools.py:562
 #, python-brace-format
 msgid "In {0}, this is more than one sentence: {1} Write it as one sentence with no semicolon, then save all three again."
-msgstr ""
+msgstr "U {0}, ovo je više od jedne rečenice: {1} Napišite to kao jednu rečenicu bez tačke i zareza, a zatim ponovo spremi sve tri."
 
 #. Option for the 'Send Notification for Published Courses' (Select) field in
 #. DocType 'LMS Settings'
@@ -8532,7 +8532,7 @@ msgstr "Industrija"
 
 #: frontend/src/utils/inline/InlineCode.js:6
 msgid "Inline code"
-msgstr ""
+msgstr "Ugrađeni kod"
 
 #. Label of the input (Small Text) field in DocType 'LMS Test Case'
 #. Label of the input (Small Text) field in DocType 'LMS Test Case Submission'
@@ -8630,7 +8630,7 @@ msgstr "Nevažeći Odgovor"
 
 #: lms/lms/ai/api.py:631
 msgid "Invalid Key Ideas"
-msgstr ""
+msgstr "Nevažeće Ključne Ideje"
 
 #: lms/lms/onboarding.py:82
 msgid "Invalid Password"
@@ -8994,7 +8994,7 @@ msgstr "Njegov sadržaj je pohranjen u obliku koji ne možemo pročitati. Ponovo
 
 #: frontend/src/components/Courses/AIPlanLessonView.vue:153
 msgid "Its questions are changed in the quiz itself."
-msgstr ""
+msgstr "Njegova pitanja se mijenjaju u samom kvizu."
 
 #: frontend/src/components/Modals/NewMemberModal.vue:29
 #: frontend/src/pages/Forms/MemberForm.vue:23
@@ -9152,7 +9152,7 @@ msgstr "Držite kameru povezanu"
 
 #: lms/lms/ai/tools.py:784
 msgid "Keep each time short, as a chat shows it: Mon 10:12 AM, or Yesterday, 6:40 PM."
-msgstr ""
+msgstr "Neka svako vrijeme bude kratko, kao što pokazuje razgovor: ponedjeljak 10:12 ili jučer, 18:40."
 
 #: frontend/src/pages/Forms/QuizForm.vue:869
 msgid "Keep editing"
@@ -9213,11 +9213,11 @@ msgstr "Ključne Ideje"
 #: lms/lms/ai/more_ideas.py:42
 #, python-brace-format
 msgid "Key ideas for {0}"
-msgstr ""
+msgstr "Ključne ideje za {0}"
 
 #: lms/lms/ai/api.py:631
 msgid "Key ideas must be a list."
-msgstr ""
+msgstr "Ključne ideje moraju biti lista."
 
 #: lms/lms/api.py:666
 msgid "Keyword must be a string."
@@ -9704,7 +9704,7 @@ msgstr "Učesnici se mogu upisati do posljednjeg datuma za upis."
 
 #: frontend/src/components/Courses/AIPlanLessonView.vue:79
 msgid "Learners can read these notes in the lesson"
-msgstr ""
+msgstr "Učesnici mogu pročitati ove bilješke tokom lekcije"
 
 #: frontend/src/pages/ProfileEvaluator.vue:220
 msgid "Learners can't book this evaluator during time off."
@@ -9732,7 +9732,7 @@ msgstr "Učesnici dobiju kada završe kurs."
 
 #: lms/lms/ai/course_plan.py:445
 msgid "Learners have started this course. Rebuilding resets their progress, so confirm that to rebuild it."
-msgstr ""
+msgstr "Učesnici su započeli ovaj kurs. Ponovna izrada poništava njihov napredak, zato to potvrdite da biste ga ponovo izradili."
 
 #: lms/lms/doctype/lms_live_class/lms_live_class.py:415
 #, python-brace-format
@@ -9775,7 +9775,7 @@ msgstr "Učesnici ih uzimaju sa grupne nadzorna table"
 
 #: frontend/src/pages/CertifiedParticipants.vue:158
 msgid "Learners who finish a course with a certificate show up here. Add one to a course to begin."
-msgstr "Polaznici koji završe kurs sa certifikatom pojavljuju se ovdje. Dodaj jednog na kurs da biste počeli."
+msgstr "Učesnici koji završe kurs sa certifikatom pojavljuju se ovdje. Dodaj jednog na kurs da biste počeli."
 
 #: frontend/src/pages/ProgrammingExercises/ProgrammingExercises.vue:135
 msgid "Learners write and run code in the browser, and test cases check their answers."
@@ -9894,7 +9894,7 @@ msgstr "Ugradnje Lekcije"
 
 #: lms/lms/ai/more_ideas.py:32
 msgid "Lesson Is Full"
-msgstr ""
+msgstr "Lekcija je puna"
 
 #. Name of a DocType
 #: lms/lms/doctype/lesson_reference/lesson_reference.json:27
@@ -10356,7 +10356,7 @@ msgstr "Napravljeno pomoću prepoznavanja govora, a ne napisano od strane osobe.
 #: frontend/src/components/Courses/AIPlanLessonView.vue:200
 #, python-brace-format
 msgid "Made by {0}."
-msgstr ""
+msgstr "Izradio/la {0}."
 
 #: frontend/src/components/Sidebar/AppSidebar.vue:5
 msgid "Main"
@@ -11376,7 +11376,7 @@ msgstr "Nove evaluacije će biti zakazane bez događaja u kalendaru ili linka za
 
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:16
 msgid "New key idea"
-msgstr ""
+msgstr "Nova ključna ideja"
 
 #: frontend/src/components/ChapterRow.vue:215
 msgid "New lesson"
@@ -11419,7 +11419,7 @@ msgstr "Nove korisnike će morati ručno registrovati Administratori."
 #: frontend/src/components/Discussions.vue:120
 #, python-brace-format
 msgid "New {0}"
-msgstr "Novi {0}"
+msgstr "Novi/a {0}"
 
 #: frontend/src/pages/Courses/Courses.vue:213
 msgid "Newest"
@@ -11488,7 +11488,7 @@ msgstr "Nema Primjera"
 
 #: lms/lms/ai/api.py:120
 msgid "No File"
-msgstr ""
+msgstr "Nema datoteke"
 
 #: lms/lms/ai/check_questions.py:26
 msgid "No Key Ideas"
@@ -11706,11 +11706,11 @@ msgstr "Nema Uvoda"
 #: lms/lms/ai/tools.py:508
 #, python-brace-format
 msgid "No key idea covers part {0}, \"{1}\". Material rarely uses the words of the request: call search_goal_sources for what the part means there, in at least {2} other words, such as fines and penalties for consequences. Cover it with a key idea when the material has it, and save the whole plan again."
-msgstr ""
+msgstr "Nijedna ključna ideja ne pokriva dio {0}, \"{1}\". Gradivo rijetko koristi riječi zahtjeva: pozovite search_goal_sources da biste saznali šta taj dio znači, barem {2} drugim riječima, kao što su novčane kazne i sankcije za posljedice. Pokrij to ključnom idejom kada je gradivo sadrži i ponovo spremi cijeli plan."
 
 #: lms/lms/ai/more_ideas.py:85
 msgid "No key ideas came through. Try again."
-msgstr ""
+msgstr "Nijedna ključna ideja nije prošla. Pokušaj ponovo."
 
 #: frontend/src/utils/aiCourse.ts:38
 msgid "No lesson text to read yet"
@@ -12035,7 +12035,7 @@ msgstr "Nije Izrađena Provjera"
 
 #: lms/lms/ai/more_ideas.py:22
 msgid "Not a Lesson with Lumi"
-msgstr ""
+msgstr "Nije lekcija sa Lumi"
 
 #: lms/lms/ai/find_material.py:106
 msgid "Not a public web page"
@@ -12112,7 +12112,7 @@ msgstr "Nije pronađen."
 
 #: frontend/src/components/Courses/AICoursePlan.vue:238
 msgid "Not in your material"
-msgstr ""
+msgstr "Nije u vašem gradivu"
 
 #: frontend/src/components/Settings/Raven/RavenSettings.vue:42
 msgid "Not installed"
@@ -12126,7 +12126,7 @@ msgstr "Nije povezano"
 
 #: frontend/src/components/QuizAttempts.vue:30
 msgid "Not passed"
-msgstr ""
+msgstr "Nije položeno"
 
 #: frontend/src/components/Quiz.vue:2062
 msgid "Not passed yet"
@@ -12216,12 +12216,12 @@ msgstr "Još ne"
 
 #: lms/lms/ai/tools.py:1125
 msgid "Not yet. Every lesson with exercises has one reply moment, answered in their own words. Show one now on what they told you they find hard about the topic, or on the idea they found hardest, in a situation like theirs. Write no text before it: your last message is already on screen. If they said they want no more exercises, call finish_teaching again instead."
-msgstr ""
+msgstr "Još ne. Svaka lekcija sa vježbama ima jedan trenutak za odgovor, odgovoren njihovim vlastitim riječima. Pokažite sada jedan o tome šta su vam rekli da im je teško u vezi s temom ili o ideji koja im je bila najteža, u situaciji poput njihove. Ne pišite tekst prije toga: vaša posljednja poruka je već na ekranu. Ako su rekli da ne žele više vježbi, umjesto toga ponovo pozovite finish_teaching."
 
 #: lms/lms/ai/tools.py:1112
 #, python-brace-format
 msgid "Not yet. These key ideas are not checked: {0}. Check the first of them now with one question, or one exercise if they still want exercises, from a situation like theirs. Your last message is already on screen, so never teach, sum up or announce anything before it."
-msgstr ""
+msgstr "Još ne. Ove ključne ideje nisu provjerene: {0}. Provjerite prvu od njih sada s jednim pitanjem ili jednom vježbom ako i dalje žele vježbe, iz situacije poput njihove. Vaša posljednja poruka je već na ekranu, stoga nikada nemojte ništa podučavati, sažimati ili najavljivati prije nje."
 
 #. Label of the note (Text Editor) field in DocType 'LMS Lesson Note'
 #: lms/lms/doctype/lms_lesson_note/lms_lesson_note.json:72
@@ -12249,7 +12249,7 @@ msgstr "Napomene"
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:56
 #, python-brace-format
 msgid "Notes for key idea {0}"
-msgstr ""
+msgstr "Bilješke za ključnu ideju {0}"
 
 #. Label of the ai_notes (Small Text) field in DocType 'LMS Course'
 #: lms/lms/doctype/lms_course/lms_course.json:405
@@ -12442,7 +12442,7 @@ msgstr "Jedan ključ je dovoljan. Lumi ga koristi za izradu vaših planova, podu
 
 #: frontend/src/components/Courses/AICoursePlan.vue:484
 msgid "One learner's progress is reset: lesson results, quiz attempts and sign-offs."
-msgstr ""
+msgstr "Napredak jednog učesnika se poništava: rezultati lekcije, pokušaji kviza i odjave."
 
 #: frontend/src/components/Courses/AICoursePlan.vue:22
 msgid "One line on what learners get out of it"
@@ -12519,7 +12519,7 @@ msgstr "Samo kurs izgrađen pomoću AI može biti u nacrtu."
 
 #: lms/lms/ai/more_ideas.py:22
 msgid "Only a lesson with Lumi has key ideas."
-msgstr ""
+msgstr "Samo lekcija sa Lumi ima ključne ideje."
 
 #: lms/lms/ai/course_learning.py:224
 msgid "Only a lesson with Lumi or a role-play starts a conversation."
@@ -13079,12 +13079,12 @@ msgstr "Honorarno"
 
 #: lms/lms/uploads.py:87
 msgid "Part of the upload is missing. Please upload the file again."
-msgstr ""
+msgstr "Nedostaje dio otpremljene datoteke. Molimo vas da ponovo otpremite datoteku."
 
 #: lms/lms/ai/tools.py:499
 #, python-brace-format
 msgid "Part {0} names the key idea \"{1}\", which the plan does not have. Name a key idea heading exactly as in the plan, and save the whole plan again."
-msgstr ""
+msgstr "Dio {0} imenuje ključnu ideju \"{1}\", koju plan nema. Navedite naslov ključne ideje tačno kao u planu i ponovo spremi cijeli plan."
 
 #. Option for the 'Status' (Select) field in DocType 'LMS Course Progress'
 #: lms/lms/doctype/lms_course_progress/lms_course_progress.json:55
@@ -13095,7 +13095,7 @@ msgstr "Djelomično Završeno"
 #. Course'
 #: lms/lms/doctype/lms_course/lms_course.json:432
 msgid "Parts of the goal the material says nothing about, from the last plan"
-msgstr ""
+msgstr "Dijelovi cilja o kojima gradivo ništa ne govori, iz posljednjeg plana"
 
 #. Option for the 'Status' (Select) field in DocType 'LMS Assignment
 #. Submission'
@@ -13523,7 +13523,7 @@ msgstr "Odaberi JPG ili PNG sliku."
 
 #: frontend/src/components/Dashboard/ExportAnalyticsDialog.vue:230
 msgid "Pick a date on or after the from date."
-msgstr "Odaberite datum na ili nakon datuma od."
+msgstr "Odaberi datum na ili nakon datuma od."
 
 #: frontend/src/components/Dashboard/AnalyticsPreviewPane.vue:59
 msgid "Pick a date range"
@@ -13531,11 +13531,11 @@ msgstr "Odaberi raspon datuma"
 
 #: lms/lms/ai/api.py:120
 msgid "Pick a file to add."
-msgstr ""
+msgstr "Odaberi datoteku koju želite dodati."
 
 #: frontend/src/components/AI/moments/SortMoment.vue:38
 msgid "Pick a group for each one, then check"
-msgstr ""
+msgstr "Odaberi grupu za svaki, pa provjeri."
 
 #: frontend/src/components/CourseEditorEmptyState.vue:161
 msgid "Pick a lesson to edit"
@@ -13556,7 +13556,7 @@ msgstr "Izaberi između 1 i {0} pitanja."
 
 #: frontend/src/components/Courses/RelatedCoursesEditor.vue:59
 msgid "Pick more courses learners should take next."
-msgstr "Odaberite još kurseva koje bi učesnici trebali sljedeće pohađati."
+msgstr "Odaberi još kurseva koje bi učesnici trebali sljedeće pohađati."
 
 #: lms/lms/ai/course_learning.py:193
 msgid "Pick one of the choices."
@@ -13630,7 +13630,7 @@ msgstr "Priložite SCORM paket prije spremanja ovog poglavlja."
 
 #: lms/lms/uploads.py:37
 msgid "Please choose a file to upload."
-msgstr ""
+msgstr "Molimo odaberi datoteku za otpremanje."
 
 #: lms/templates/emails/community_course_membership.html:7
 msgid "Please click on the following button to set your new password"
@@ -14513,7 +14513,7 @@ msgstr "Pitanja prijavljena za pregled"
 
 #: lms/lms/ai/tools.py:539
 msgid "Quick refresher"
-msgstr ""
+msgstr "Kratki podsjetnik"
 
 #. Label of the quiz (Link) field in DocType 'LMS Quiz Submission'
 #. Label of a Link in the Learning Workspace
@@ -14785,11 +14785,11 @@ msgstr "Obnovi"
 
 #: frontend/src/components/Courses/AICoursePlan.vue:502
 msgid "Rebuild and reset progress"
-msgstr ""
+msgstr "Obnovi i poništi napredak"
 
 #: frontend/src/components/Courses/AICoursePlan.vue:476
 msgid "Rebuild and reset progress?"
-msgstr ""
+msgstr "Obnovi i poništi napredak?"
 
 #: frontend/src/components/Courses/AICoursePlan.vue:225
 msgid "Rebuild the plan"
@@ -15186,7 +15186,7 @@ msgstr "Zatraži Poziv"
 
 #: lms/lms/ai/tools.py:469
 msgid "Request Not Covered"
-msgstr ""
+msgstr "Zahtjev nije pokriven"
 
 #: lms/patches/create_mentor_request_email_templates.py:18
 msgid "Request for Mentorship"
@@ -16558,7 +16558,7 @@ msgstr "Prikaži čas uživo"
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:36
 #, python-brace-format
 msgid "Show notes for key idea {0}"
-msgstr ""
+msgstr "Prikaži bilješke za ključnu ideju {0}"
 
 #: frontend/src/components/AI/FlowChat.vue:145
 msgid "Show source"
@@ -17242,7 +17242,7 @@ msgstr "Ostani"
 
 #: frontend/src/pages/Home/AdminWelcome.vue:40
 msgid "Stay calm and get everyone out safely when the fire alarm rings"
-msgstr "Ostanite mirni i sigurno izvedite sve napolje kada se oglasi protivpožarni alarm"
+msgstr "Ostanite mirni i sigurno izvedite sve napolje kada se oglasi nasprampožarni alarm"
 
 #: frontend/src/components/Quiz.vue:1702
 msgid "Stay on this tab"
@@ -17548,7 +17548,7 @@ msgstr "Predloži iz mog gradiva"
 
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:76
 msgid "Suggest more"
-msgstr ""
+msgstr "Predloži još"
 
 #: lms/lms/ai/tools.py:546 lms/lms/ai/tools.py:588
 msgid "Suggested."
@@ -17556,7 +17556,7 @@ msgstr "Predloženo."
 
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:76
 msgid "Suggesting"
-msgstr ""
+msgstr "Predlaganje"
 
 #. Label of the summary (Small Text) field in DocType 'LMS Certificate
 #. Evaluation'
@@ -17915,7 +17915,7 @@ msgstr "AI pružatelj usluga je odbio ključ. Provjeri ključ u Pružatelju Uslu
 #: lms/lms/ai/tools.py:454
 #, python-brace-format
 msgid "The Check has {0} questions; write at least {1}, at least {2} for every key idea, and save the whole plan again."
-msgstr ""
+msgstr "Provjera ima {0} pitanja; napiši najmanje {1}, najmanje {2} za svaku ključnu ideju i ponovo spremi cijeli plan."
 
 #: frontend/src/utils/trialFeedback.ts:67
 msgid "The Learning team reads every note."
@@ -18049,7 +18049,7 @@ msgstr "Rok za zakazivanje evaluacija je istekao. Molimo kontaktirajte instrukto
 
 #: lms/lms/ai/tools.py:538
 msgid "The essentials"
-msgstr ""
+msgstr "Osnove"
 
 #: lms/lms/doctype/lms_certificate_request/lms_certificate_request.py:156
 msgid "The evaluator is assigned by the course or batch."
@@ -18150,7 +18150,7 @@ msgstr "Lekcija ne postoji."
 
 #: frontend/src/components/Courses/AICoursePlan.vue:492
 msgid "The lesson you added stays."
-msgstr ""
+msgstr "Lekcija koju ste dodali ostaje."
 
 #: frontend/src/components/Settings/Raven/WorkspaceMembers.vue:55
 msgid "The list did not come through. Try again in a moment."
@@ -18192,7 +18192,7 @@ msgstr "Plan nije uspio. Ponovo pritisni Izradi."
 
 #: lms/lms/ai/api.py:497
 msgid "The plan is being drafted from this goal. Change it once the draft is done."
-msgstr ""
+msgstr "Plan se izrađuje na osnovu ovog cilja. Promijeni ga kada nacrt bude završen."
 
 #: lms/lms/ai/tools.py:440
 #, python-brace-format
@@ -18202,7 +18202,7 @@ msgstr "Plan je nepotpun. Ispunite svaki dio svake aktivnosti i ponovo spremite:
 #: lms/lms/ai/tools.py:491
 #, python-brace-format
 msgid "The plan's parts leave out part {0} of the request. List every part with the key idea that covers it, and save the whole plan again."
-msgstr ""
+msgstr "Dijelovi plana izostavljaju dio {0} zahtjeva. Navedi svaki dio s ključnom idejom koja ga pokriva i ponovo spremi cijeli plan."
 
 #. Description of the 'Video' (Data) field in DocType 'LMS Video Transcript'
 #: lms/lms/doctype/lms_video_transcript/lms_video_transcript.json:31
@@ -18279,7 +18279,7 @@ msgstr "Odabrani predmeti moraju biti položeni, a ne samo pokušani."
 #: lms/lms/ai/tools.py:886
 #, python-brace-format
 msgid "The sentence or prompt says \"{0}\" too, which points to the answer \"{1}\". Write the sentence so that nothing around a blank repeats or means its answer."
-msgstr ""
+msgstr "Rečenica ili upit također kaže \"{0}\", što ukazuje na odgovor \"{1}\". Napiši rečenicu tako da ništa oko praznine ne ponavlja ili ne znači njen odgovor."
 
 #: frontend/src/utils/dashboard/export.ts:82
 #, python-brace-format
@@ -18342,7 +18342,7 @@ msgstr "Riječi koje biste mogli odabrati"
 #: frontend/src/components/Courses/AICoursePlan.vue:494
 #, python-brace-format
 msgid "The {0} lessons you added stay."
-msgstr ""
+msgstr "{0} lekcije koje ste dodali ostaju."
 
 #: lms/lms/ai/tools.py:1038
 msgid "Their answer now shows as right. Do not mention fixing it; carry on with the lesson."
@@ -18441,7 +18441,7 @@ msgstr "Ovi kvizovi nemaju pitanja, pa ih učenici preskaču: {0}"
 #: lms/lms/ai/tools.py:462
 #, python-brace-format
 msgid "These titles name only the kind of activity or the course: {0}. Give each a title that says what it is about, such as \"Raise a complaint the right way\", and save the whole plan again."
-msgstr ""
+msgstr "Ovi naslovi imenuju samo vrstu aktivnosti ili kursa: {0}. Dajte svakom naslov koji govori o čemu se radi, kao što je \"Podnesi žalbu na pravi način\" i ponovo spremi cijeli plan."
 
 #: frontend/src/components/Courses/AICourseSettings.vue:31
 msgid "They agree to a short statement"
@@ -18522,7 +18522,7 @@ msgstr "Ovaj kalendar nije vaš."
 
 #: frontend/src/components/Courses/AICoursePlan.vue:496
 msgid "This can't be undone."
-msgstr ""
+msgstr "Ovo se ne može poništiti."
 
 #. Label of the expire (Check) field in DocType 'Certification'
 #: lms/lms/doctype/certification/certification.json:55
@@ -18539,7 +18539,7 @@ msgstr "Ovo poglavlje još nema lekciju za odigrati."
 
 #: lms/lms/api.py:2606
 msgid "This chapter holds the lessons the plan made. Remove them one at a time instead."
-msgstr ""
+msgstr "Ovo poglavlje sadrži lekcije koje je plan izvukao. Umjesto toga, uklanjaj ih jednu po jednu."
 
 #: lms/lms/utils.py:1023 lms/lms/utils.py:1032 lms/lms/utils.py:1035
 msgid "This chart is not available."
@@ -18747,7 +18747,7 @@ msgstr "Ova lekcija ne reproducira SCORM paket."
 #: lms/lms/ai/tools.py:830
 #, python-brace-format
 msgid "This lesson has had {0} {1} exercises already. Check this idea with a kind it has not used yet that fits it: {2}. A sort fits any idea about telling cases apart."
-msgstr ""
+msgstr "Ova lekcija je već imala {0} {1} vježbi. Provjeri ovu ideju s vrstom koju još nije koristila, a koja joj odgovara: {2}. Vrsta odgovara bilo kojoj ideji o razlikovanju slučajeva."
 
 #: lms/lms/ai/course_learning.py:58 lms/lms/ai/course_learning.py:926
 msgid "This lesson has no AI part."
@@ -19185,7 +19185,7 @@ msgstr "Za recenziju"
 
 #: frontend/src/components/LessonHelp.vue:77
 msgid "To upload Image, Video, Audio or PDF from your system, click on the add icon and select upload from the menu. Then choose the file you want to add to the lesson and it gets added to your lesson."
-msgstr "Da biste učitali sliku, video, audio ili PDF sa svog sistema, klikni na ikonu za dodavanje i izaberite učitaj iz menija. Zatim odaberite datoteku koju želite dodati lekciji i ona će se dodati vašoj lekciji."
+msgstr "Da biste učitali sliku, video, audio ili PDF sa svog sistema, klikni na ikonu za dodavanje i izaberite učitaj iz menija. Zatim odaberi datoteku koju želite dodati lekciji i ona će se dodati vašoj lekciji."
 
 #: frontend/src/components/CourseReviews.vue:253
 msgid "Today"
@@ -19205,11 +19205,11 @@ msgstr "Premalo ključnih ideja"
 
 #: lms/lms/ai/tools.py:456
 msgid "Too Few Questions"
-msgstr ""
+msgstr "Premalo pitanja"
 
 #: lms/lms/ai/course_learning.py:937
 msgid "Too Many Key Ideas"
-msgstr ""
+msgstr "Previše ključnih ideja"
 
 #: lms/lms/ai/tools.py:1103
 #, python-brace-format
@@ -19306,7 +19306,7 @@ msgstr "Pokušaj ponovo"
 #: frontend/src/components/Courses/AIPlanLessonView.vue:75
 #: frontend/src/components/Courses/AIPlanLessonView.vue:206
 msgid "Try it in Student View"
-msgstr ""
+msgstr "Isprobaj u Učeničkom Prikazu"
 
 #: frontend/src/components/AI/steps/RolePlayStep.vue:309
 msgid "Try next time"
@@ -19760,7 +19760,7 @@ msgstr "Otpremanje Neuspješno"
 
 #: frontend/src/components/Courses/AddMaterialMenu.vue:15
 msgid "Upload files"
-msgstr ""
+msgstr "Otpremi datoteke"
 
 #: frontend/src/components/InlineEdit/CourseThumbnailPicker.vue:33
 msgid "Upload image"
@@ -19797,7 +19797,7 @@ msgstr "Otprema se datoteke"
 #: frontend/src/components/Courses/AddMaterialMenu.vue:128
 #, python-brace-format
 msgid "Uploading {0} of {1}"
-msgstr ""
+msgstr "Otpremanje {0} od {1}"
 
 #: frontend/src/components/Assignment.vue:145
 #: frontend/src/components/Controls/ImageUploader.vue:17
@@ -20195,7 +20195,7 @@ msgstr "Nismo mogli to transkribovati. Pokušaj ponovo."
 #: frontend/src/composables/useVoice.ts:250
 #, python-brace-format
 msgid "We couldn't make out any words. The browser recorded from '{0}'. If that's not your mic, pick another in the address bar and try again."
-msgstr "Nismo mogli razaznati nijednu riječ. Preglednik je snimio sa '{0}'. Ako to nije vaš mikrofon, odaberite drugi u adresnoj traci i pokušaj ponovo."
+msgstr "Nismo mogli razaznati nijednu riječ. Preglednik je snimio sa '{0}'. Ako to nije vaš mikrofon, odaberi drugi u adresnoj traci i pokušaj ponovo."
 
 #: lms/templates/emails/payment_reminder.html:7
 msgid "We have a limited number of seats, and they won't be available for long!"
@@ -20271,7 +20271,7 @@ msgstr "Šta bi Učesnici Trebali Biti u Stanju Uraditi"
 
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:57
 msgid "What Lumi teaches about this idea"
-msgstr ""
+msgstr "Šta Lumi podučava o ovoj ideji"
 
 #. Description of a DocType
 #: lms/lms/doctype/lms_video_transcript/lms_video_transcript.json:5
@@ -20379,7 +20379,7 @@ msgstr "Šta {0} pamti"
 #: frontend/src/components/Courses/AIPlanLessonView.vue:66
 #, python-brace-format
 msgid "What {0} teaches"
-msgstr ""
+msgstr "Šta {0} podučava"
 
 #: frontend/src/pages/Setup.vue:274
 msgid "What's your organization called?"
@@ -20396,7 +20396,7 @@ msgstr "Kada je ispunjen svaki prolazni uslov koji je kurs postavio"
 
 #: frontend/src/pages/Statistics.vue:118
 msgid "When learners finish a course, you will see how many completed out of everyone enrolled."
-msgstr "Kada polaznici završe kurs, vidjet ćete koliko ih je završilo od svih upisanih."
+msgstr "Kada učesnici završe kurs, vidjet ćete koliko ih je završilo od svih upisanih."
 
 #: frontend/src/pages/LessonForm.vue:26 frontend/src/pages/LessonForm.vue:46
 msgid "When on, anyone can preview this lesson without enrolling. Otherwise it is visible only to enrolled students."
@@ -20533,7 +20533,7 @@ msgstr "Napiši to lično"
 #: lms/lms/ai/tools.py:774
 #, python-brace-format
 msgid "Write the chat as a conversation between the sender and the learner: add at least {0} of the learner's own short replies (from_you) between the sender's messages, each answering the message before it."
-msgstr ""
+msgstr "Napiši razgovor kao razgovor između pošiljatelja i učesnika: dodaj najmanje {0} kratkih odgovora učesnika (from_you) između poruka pošiljatelja, pri čemu svaki odgovor odgovara na prethodnu poruku."
 
 #: frontend/src/components/Settings/EmailTemplate/emailTemplate.ts:94
 msgid "Write the content as raw HTML/Jinja instead of the rich text editor."
@@ -20665,7 +20665,7 @@ msgstr "Nemate ovlaštenje za pregled odgovora u diskusiji za ovu temu."
 
 #: lms/lms/utils.py:3214
 msgid "You are not authorized to view the discussion topics for this item."
-msgstr "Niste ovlašteni za pregled tema diskusije za ovu stavku."
+msgstr "Niste ovlašteni za pregled tema diskusije za ovu artikal."
 
 #: lms/lms/utils.py:2932
 msgid "You are not authorized to view the students of this batch."
@@ -21312,7 +21312,7 @@ msgstr "Vaša prijava je uspješno poslana"
 
 #: frontend/src/components/QuizAttempts.vue:5
 msgid "Your attempts"
-msgstr ""
+msgstr "Vaši pokušaji"
 
 #: frontend/src/components/MakeItMinePanel.vue:392
 #: frontend/src/components/MakeItMinePanel.vue:407
@@ -21380,7 +21380,7 @@ msgstr "Vaš period učenja broji broj dana zaredom tokom kojih ste nastavili ob
 
 #: frontend/src/utils/planLesson.ts:39
 msgid "Your lesson"
-msgstr ""
+msgstr "Vaša lekcija"
 
 #: frontend/src/pages/Setup.vue:331
 msgid "Your name and logo could not be saved. Try again."
@@ -21437,7 +21437,7 @@ msgstr "Vaš rezultat"
 #: frontend/src/utils/trialCard.ts:25
 #, python-brace-format
 msgid "Your site will be deleted on {0}. Choose a plan to keep it."
-msgstr "Vaša stranica će biti izbrisana {0}. Odaberite plan da je zadržite."
+msgstr "Vaša stranica će biti izbrisana {0}. Odaberi plan da je zadržite."
 
 #: frontend/src/components/Quiz.vue:600
 msgid "Your submission has been successfully saved. The instructor will review and grade it shortly, and you'll be notified of your final result."
@@ -21472,7 +21472,7 @@ msgstr "Vaš probni period je završen"
 
 #: frontend/src/utils/planLesson.ts:39
 msgid "Your video lesson"
-msgstr ""
+msgstr "Vaša video lekcija"
 
 #: frontend/src/utils/setupQuestions.js:102
 msgid "Your workspace is ready"
@@ -21731,7 +21731,7 @@ msgstr "focus_loss"
 
 #: lms/lms/ai/tools.py:761
 msgid "from_you and reply_from need cast or sender: only a chat thread has replies."
-msgstr ""
+msgstr "Od i Odgovor od trebaju ulogu lika ili pošiljaoca: samo nit razgovora ima odgovore."
 
 #. Option for the 'Event Type' (Select) field in DocType 'LMS Quiz Violation
 #. Log'
@@ -22186,7 +22186,7 @@ msgstr "{0} zakazanih lekcija"
 #: lms/lms/ai/check_questions.py:61
 #, python-brace-format
 msgid "{0} complete questions; write at least {1}. Each needs its key idea, at least 3 options, the index of the right one and an explanation. Save again with all of them."
-msgstr ""
+msgstr "{0} kompletnih pitanja; napiši najmanje {1}. Svako pitanje treba imati ključnu ideju, najmanje 3 opcije, indeks ispravne opcije i objašnjenje. Spremi ponovo sa svim opcijama."
 
 #: frontend/src/components/Quiz.vue:2045
 #, python-brace-format
@@ -22450,7 +22450,7 @@ msgstr "{0} je obavezan"
 #: lms/lms/ai/tools.py:800
 #, python-brace-format
 msgid "{0} is the learner taking the exercise, so the question never names them: they are you, and anyone else is a cast member or a nameless role, such as a colleague."
-msgstr ""
+msgstr "{0} je učesnik koji radi vježbu, tako da pitanje nikada ne imenuje tu osobu: to ste vi, a bilo ko drugi je ulogq lika ili neimenovana uloga, poput kolege."
 
 #: frontend/src/components/AI/FlowChat.vue:685
 #: frontend/src/components/AI/steps/TeachStep.vue:223
@@ -22471,7 +22471,7 @@ msgstr "{0} ključne ideje"
 #: frontend/src/components/Courses/AICoursePlan.vue:487
 #, python-brace-format
 msgid "{0} learners' progress is reset: lesson results, quiz attempts and sign-offs."
-msgstr ""
+msgstr "{0} napredak učesnika se poništava: rezultati lekcija, pokušaji kviza i odjave."
 
 #: frontend/src/components/Courses/AICoursePlan.vue:303
 #: frontend/src/components/Courses/CourseIncludes.vue:65
@@ -22585,7 +22585,7 @@ msgstr "{0} imenuje adresu koja ne postoji. Odaberi postojeću adresu."
 #: lms/lms/ai/tools.py:556
 #, python-brace-format
 msgid "{0} needs {1} to {2} sentences, not {3}. Save all three again."
-msgstr ""
+msgstr "{0} treba {1} za {2} rečenice, a ne {3}. Spremi sva tri ponovo."
 
 #: frontend/src/components/Quiz.vue:2048
 #, python-brace-format
@@ -22638,7 +22638,7 @@ msgstr "{0} od {1} lekcija"
 #: frontend/src/components/AI/steps/TeachStep.vue:326
 #, python-brace-format
 msgid "{0} of {1} covered"
-msgstr ""
+msgstr "{0} od {1} pokriveno"
 
 #: frontend/src/components/AI/steps/TeachStep.vue:323
 #: lms/lms/ai/course_learning.py:844
@@ -23066,7 +23066,7 @@ msgstr "{0}, ili upiši / za naredbe"
 #: frontend/src/components/AI/KeyIdeas.vue:106
 #, python-brace-format
 msgid "{0}, page {1}"
-msgstr ""
+msgstr "{0}, stranica {1}"
 
 #: frontend/src/components/Controls/ChildTable.vue:211
 #, python-brace-format

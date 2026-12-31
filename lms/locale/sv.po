@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: frappe\n"
 "Report-Msgid-Bugs-To: jannat@frappe.io\n"
 "POT-Creation-Date: 2026-12-18 20:15+0000\n"
-"PO-Revision-Date: 2026-12-21 11:35\n"
+"PO-Revision-Date: 2026-12-31 11:38\n"
 "Last-Translator: jannat@frappe.io\n"
 "Language-Team: Swedish\n"
 "MIME-Version: 1.0\n"
@@ -300,12 +300,12 @@ msgstr "Bra svar omfattar"
 
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:86
 msgid "A lesson holds at most 12"
-msgstr ""
+msgstr "Lektion rymmer högst 12"
 
 #: lms/lms/ai/more_ideas.py:32
 #, python-brace-format
 msgid "A lesson holds at most {0} key ideas."
-msgstr ""
+msgstr "Lektion innehåller högst {0} nyckel idéer."
 
 #: frontend/src/components/Settings/settings.ts:140
 msgid "A lesson is marked complete only once the selected items are done."
@@ -326,7 +326,7 @@ msgstr "Lektion behöver minst 3 nyckel idéer."
 #: lms/lms/ai/course_learning.py:936
 #, python-brace-format
 msgid "A lesson with Lumi holds at most {0} key ideas."
-msgstr ""
+msgstr "Lektion med Lumi innehåller högst {0} nyckel idéer."
 
 #: lms/lms/ai/course_learning.py:931
 #, python-brace-format
@@ -336,11 +336,11 @@ msgstr "Lektion med Lumi behöver åtminstone {0} nyckel idéer."
 #: frontend/src/components/Courses/AIPlanLessonView.vue:315
 #, python-brace-format
 msgid "A lesson with {0} needs at least {1} key ideas"
-msgstr ""
+msgstr "Lektion med {0} måste innehålla minst {1} nyckel idéer"
 
 #: frontend/src/components/AI/moments/ReplyMoment.vue:32
 msgid "A line is enough"
-msgstr ""
+msgstr "En rad räcker"
 
 #: frontend/src/components/Settings/Members/MemberForm.vue:83
 msgid "A line or two about this person"
@@ -348,7 +348,7 @@ msgstr "En eller två rader om denna person"
 
 #: lms/lms/ai/tools.py:764
 msgid "A message is from the learner (from_you) or from another person (reply_from), never both."
-msgstr ""
+msgstr "Meddelande kommer antingen från deltagare (from_you) eller från en annan person (reply_from), aldrig från båda."
 
 #: lms/lms/doctype/lms_batch/lms_batch.py:397
 #, python-brace-format
@@ -409,7 +409,7 @@ msgstr "Påminnelse har redan skickats till denna deltagare under senaste dygnet
 
 #: lms/lms/ai/tools.py:769
 msgid "A reply is never an issue: the learner taps only what the sender wrote."
-msgstr ""
+msgstr "Svar är aldrig problem: deltagare trycker bara på det som avsändaren skrev."
 
 #: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.py:144
 #, python-brace-format
@@ -905,7 +905,7 @@ msgstr "Lägg till lärare"
 
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:66
 msgid "Add key idea"
-msgstr ""
+msgstr "Lägg till nyckel idé"
 
 #: lms/lms/day1_email.py:112
 msgid "Add learners"
@@ -1062,7 +1062,7 @@ msgstr "Lägg till din första fråga och redigera den direkt här. Svarsalterna
 
 #: lms/lms/ai/more_ideas.py:37
 msgid "Add your material first, so the ideas come from it."
-msgstr ""
+msgstr "Lägg till ditt material först, så att idéerna växer fram ur det."
 
 #: lms/lms/ai/outcome.py:26
 msgid "Add your material first, so the suggestion comes from it."
@@ -2352,7 +2352,7 @@ msgstr "Bakom"
 
 #: frontend/src/components/QuizAttempts.vue:22
 msgid "Best"
-msgstr ""
+msgstr "Bäst"
 
 #: lms/templates/emails/batch_confirmation.html:33
 #: lms/templates/emails/batch_start_reminder.html:31
@@ -2366,7 +2366,7 @@ msgstr "Vänliga hälsningar,"
 #: frontend/src/components/QuizAttempts.vue:8
 #, python-brace-format
 msgid "Best score {0}"
-msgstr ""
+msgstr "Bästa resultat {0}"
 
 #: frontend/src/pages/Courses/components/CourseFunnelPanel.vue:238
 #, python-brace-format
@@ -2651,7 +2651,7 @@ msgstr "Kan du visa riktigt exempel?"
 #: frontend/src/components/Courses/AddMaterialMenu.vue:141
 #, python-brace-format
 msgid "Can't read {0}. Add a PDF, Word, text or Markdown file."
-msgstr ""
+msgstr "Kan inte läsa {0}. Lägg till PDF, Word, text eller Markdown fil."
 
 #: frontend/src/utils/trialFeedback.ts:47
 msgid "Can't sell courses the way we need"
@@ -2691,7 +2691,7 @@ msgstr "Annullerad"
 
 #: lms/lms/api.py:2607
 msgid "Cannot Delete Chapter"
-msgstr ""
+msgstr "Kan inte ta bort Kapitel"
 
 #: lms/lms/ai/course_learning.py:962
 msgid "Cannot Remove Lesson"
@@ -2980,7 +2980,7 @@ msgstr "Ändra"
 
 #: frontend/src/components/Courses/AILessonBlockPreview.vue:14
 msgid "Change it from the Content tab"
-msgstr ""
+msgstr "Ändra det från Innehåll flik"
 
 #: frontend/src/components/InlineEdit/PeopleGroup.vue:194
 #: frontend/src/components/InlineEdit/PeopleGroup.vue:200
@@ -3121,7 +3121,7 @@ msgstr "Karaktär"
 #: frontend/src/components/Courses/LearnerProgressDialog.vue:219
 #: frontend/src/components/Quiz.vue:561 frontend/src/utils/lessonKind.ts:11
 msgid "Check"
-msgstr "Markera"
+msgstr "Check"
 
 #: lms/templates/emails/mention_template.html:10
 msgid "Check Discussion"
@@ -3259,7 +3259,7 @@ msgstr "Välj bild fil."
 #: frontend/src/components/Courses/AIPlanLessonView.vue:313
 #, python-brace-format
 msgid "Choose between 1 and {0} questions"
-msgstr ""
+msgstr "Välj mellan 1 och {0} frågor"
 
 #: frontend/src/components/Dashboard/AnalyticsPreviewPane.vue:61
 msgid "Choose both days, in order, to see what the export will hold."
@@ -3863,7 +3863,7 @@ msgstr "Bekräftelse e-post"
 #: lms/lms/ai/tools.py:1065
 #, python-brace-format
 msgid "Confirmed. Still to confirm, for you only: {0}. Never mention ticking, marking or confirming, and never tell the learner what is left or how much: go straight on to the next idea with a question or a moment."
-msgstr ""
+msgstr "Bekräftad. Återstår att bekräfta, endast för dig: {0}. Nämn aldrig att du bockar av, markerar eller bekräftar, och berätta aldrig för deltagare vad som återstår eller hur mycket: gå direkt vidare till nästa punkt med en fråga eller en kort paus."
 
 #: lms/lms/doctype/lms_certificate/lms_certificate.py:41
 msgid "Congratulations on getting certified!"
@@ -4300,7 +4300,7 @@ msgstr "Kunde inte läsa denna sida. Kontrollera att den öppnas för alla."
 #: frontend/src/components/Courses/AddMaterialMenu.vue:167
 #, python-brace-format
 msgid "Couldn't upload {0}. Try it again."
-msgstr ""
+msgstr "Kunde inte ladda upp {0}. Försök igen."
 
 #. Label of the country (Link) field in DocType 'Job Opportunity'
 #. Label of the country (Link) field in DocType 'LMS Price'
@@ -4749,7 +4749,7 @@ msgstr "Omslagsbild alternativ"
 
 #: frontend/src/components/AI/steps/RolePlayStep.vue:110
 msgid "Covered"
-msgstr "Täckt"
+msgstr "Omfattas"
 
 #: lms/lms/dashboard/common.py:233
 msgid "Covers every enrolled student. Progress, activity and certificates are as of today."
@@ -5503,7 +5503,7 @@ msgstr "Dokument namn"
 
 #: frontend/src/components/Settings/Coupons/CouponForm.vue:119
 msgid "Document type"
-msgstr "Dokumenttyp"
+msgstr "Dokument Typ"
 
 #: frontend/src/utils/aiCourse.ts:54
 msgid "Document · 1 page"
@@ -5562,7 +5562,7 @@ msgstr "Utkast fel"
 
 #: lms/lms/ai/api.py:498
 msgid "Draft in Progress"
-msgstr ""
+msgstr "Utkast under arbete"
 
 #: frontend/src/pages/Courses/NewCoursePage.vue:55
 msgid "Draft it with AI"
@@ -5591,24 +5591,24 @@ msgstr "Utarbetat från ditt material"
 #. Option for the 'AI Status' (Select) field in DocType 'LMS Course'
 #: lms/lms/doctype/lms_course/lms_course.json:392
 msgid "Drafting"
-msgstr "Utarbetar"
+msgstr "Formulerar"
 
 #. Label of the drafting_session (Link) field in DocType 'LMS Course'
 #: lms/lms/doctype/lms_course/lms_course.json:421
 msgid "Drafting Session"
-msgstr "Utarbetande Session"
+msgstr "Formulerande Session"
 
 #: frontend/src/components/Courses/AICoursePlan.vue:186
 msgid "Drafting goals from your material"
-msgstr ""
+msgstr "Formulerar mål utifrån ditt material"
 
 #: frontend/src/components/Courses/NewAICourse.vue:72
 msgid "Drafting starts once your material is read."
-msgstr "Utarbetande börjar när ditt material är läst."
+msgstr "Formulerande börjar när ditt material är läst."
 
 #: frontend/src/components/Courses/AICoursePlan.vue:66
 msgid "Drafting your lessons. About a minute."
-msgstr "Utarbetar dina lektioner. Tar ungefär en minut."
+msgstr "Formulerar dina lektioner. Tar ungefär en minut."
 
 #: frontend/src/pages/Batches/Batches.vue:401
 #: frontend/src/pages/Courses/Courses.vue:509
@@ -6723,7 +6723,7 @@ msgstr "Händelser som denna app skapar synkroniseras bara med Google Kalender n
 
 #: frontend/src/components/Courses/AICoursePlan.vue:479
 msgid "Every AI lesson is written again, and changes made to them are lost."
-msgstr ""
+msgstr "Varje AI lektion skrivs igen, och förändringar som gjorts till dem förloras."
 
 #: lms/lms/bulk_enrollment.py:111
 msgid "Every address value must be text."
@@ -6741,7 +6741,7 @@ msgstr "Varje nyckel idé får minst en fråga; resten går till varje deltagare
 
 #: lms/lms/ai/tools.py:537
 msgid "Every key point"
-msgstr ""
+msgstr "Varje viktig punkt"
 
 #: frontend/src/components/Settings/Raven/WorkspaceMembers.vue:229
 msgid "Every member of this workspace was added by a rule."
@@ -7615,7 +7615,7 @@ msgstr "Skapad {0}"
 
 #: lms/lms/ai/tools.py:464
 msgid "Generic Titles"
-msgstr ""
+msgstr "Allmänna Titlar"
 
 #: frontend/src/components/CourseCardOverlay.vue:104
 msgid "Get Certificate"
@@ -7663,7 +7663,7 @@ msgstr "Ge mig ledtråd"
 
 #: lms/lms/ai/tools.py:780
 msgid "Give the first message a time, such as Mon 10:12 AM, and a new one wherever the chat picks up later."
-msgstr ""
+msgstr "Ange tid för första meddelande, till exempel måndag kl. 10.12, och ny tid när konversation återupptas senare."
 
 #: frontend/src/composables/raven/useChannelRules.ts:378
 msgid "Give this channel a name before saving"
@@ -7693,12 +7693,12 @@ msgstr "Gå till Profil"
 
 #: lms/lms/ai/tools.py:535
 msgid "Goal Does Not Split"
-msgstr ""
+msgstr "Mål delas inte"
 
 #. Label of the uncovered_goal (Small Text) field in DocType 'LMS Course'
 #: lms/lms/doctype/lms_course/lms_course.json:436
 msgid "Goal Not in Material"
-msgstr ""
+msgstr "Mål Inte i Material"
 
 #: frontend/src/pages/Home/greeting.ts:12
 msgid "Good afternoon"
@@ -7714,7 +7714,7 @@ msgstr "God morgon"
 
 #: frontend/src/components/AI/steps/RolePlayStep.vue:268
 msgid "Good practice, one more go?"
-msgstr "Bra praxis, ännu en gång?"
+msgstr "Bra praxis, än en gång?"
 
 #: frontend/src/components/Settings/Services/Services.vue:55
 msgid "Google API"
@@ -7766,7 +7766,7 @@ msgstr "Google Kalender aktiverad"
 
 #: lms/lms/api.py:803
 msgid "Google Calendar is not set up on this site yet. Ask your site administrator to turn it on."
-msgstr "Google Kalender är inte konfigurerad på denna webbplats ännu. Be webbplats administratör att aktivera den."
+msgstr "Google Kalender är inte konfigurerad på denna webbplats än. Be webbplats administratör att aktivera den."
 
 #: frontend/src/components/Profile/ProfileEvaluatorCalendar.vue:261
 msgid "Google Calendar isn't set up on this site"
@@ -7944,7 +7944,7 @@ msgstr "Gruppera kurser till program"
 
 #: frontend/src/components/AI/moments/MomentBlock.vue:91
 msgid "Group them"
-msgstr ""
+msgstr "Gruppera dem"
 
 #: frontend/src/pages/Courses/components/CourseFunnelPanel.vue:144
 #: lms/lms/dashboard/course.py:435
@@ -8073,7 +8073,7 @@ msgstr "Dölj det från katalog. Registrerade deltagare behåller åtkomst och f
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:35
 #, python-brace-format
 msgid "Hide notes for key idea {0}"
-msgstr ""
+msgstr "Dölj anteckningar för Nyckel Idé {0}"
 
 #: frontend/src/components/AI/steps/RolePlayStep.vue:335
 msgid "Hide what you said"
@@ -8448,7 +8448,7 @@ msgstr "Under {0} lektioner"
 #: lms/lms/ai/tools.py:562
 #, python-brace-format
 msgid "In {0}, this is more than one sentence: {1} Write it as one sentence with no semicolon, then save all three again."
-msgstr ""
+msgstr "I {0} är detta mer än en mening: {1} Skriv det som en mening utan semikolon, och spara sedan alla tre igen."
 
 #. Option for the 'Send Notification for Published Courses' (Select) field in
 #. DocType 'LMS Settings'
@@ -8532,7 +8532,7 @@ msgstr "Branch"
 
 #: frontend/src/utils/inline/InlineCode.js:6
 msgid "Inline code"
-msgstr ""
+msgstr "Inline kod"
 
 #. Label of the input (Small Text) field in DocType 'LMS Test Case'
 #. Label of the input (Small Text) field in DocType 'LMS Test Case Submission'
@@ -8630,7 +8630,7 @@ msgstr "Ogiltig Svar"
 
 #: lms/lms/ai/api.py:631
 msgid "Invalid Key Ideas"
-msgstr ""
+msgstr "Ogiltiga Nyckel Idéer"
 
 #: lms/lms/onboarding.py:82
 msgid "Invalid Password"
@@ -8698,7 +8698,7 @@ msgstr "Ogiltig kurs."
 
 #: lms/lms/people.py:278 lms/lms/people.py:296
 msgid "Invalid doctype."
-msgstr "Ogiltig dokumenttyp."
+msgstr "Ogiltig Dokument Typ."
 
 #: lms/lms/api.py:2066
 msgid "Invalid document name"
@@ -8994,7 +8994,7 @@ msgstr "Dess innehåll lagras i ett format som vi inte kan läsa. Ladda om sida 
 
 #: frontend/src/components/Courses/AIPlanLessonView.vue:153
 msgid "Its questions are changed in the quiz itself."
-msgstr ""
+msgstr "Frågor ändras i själva frågesport."
 
 #: frontend/src/components/Modals/NewMemberModal.vue:29
 #: frontend/src/pages/Forms/MemberForm.vue:23
@@ -9152,7 +9152,7 @@ msgstr "Håll kameran ansluten"
 
 #: lms/lms/ai/tools.py:784
 msgid "Keep each time short, as a chat shows it: Mon 10:12 AM, or Yesterday, 6:40 PM."
-msgstr ""
+msgstr "Håll varje tid kort, som konversation visar: mån 10:12 eller igår 18:40."
 
 #: frontend/src/pages/Forms/QuizForm.vue:869
 msgid "Keep editing"
@@ -9213,11 +9213,11 @@ msgstr "Nyckel idéer"
 #: lms/lms/ai/more_ideas.py:42
 #, python-brace-format
 msgid "Key ideas for {0}"
-msgstr ""
+msgstr "Nyckel idéer för {0}"
 
 #: lms/lms/ai/api.py:631
 msgid "Key ideas must be a list."
-msgstr ""
+msgstr "Nyckel idéer måste vara lista."
 
 #: lms/lms/api.py:666
 msgid "Keyword must be a string."
@@ -9704,7 +9704,7 @@ msgstr "Deltagare kan registrera sig fram till sista registrering datum."
 
 #: frontend/src/components/Courses/AIPlanLessonView.vue:79
 msgid "Learners can read these notes in the lesson"
-msgstr ""
+msgstr "Deltagare kan läsa dessa anteckningar under lektion"
 
 #: frontend/src/pages/ProfileEvaluator.vue:220
 msgid "Learners can't book this evaluator during time off."
@@ -9732,7 +9732,7 @@ msgstr "Deltagare får det när de slutför kurs."
 
 #: lms/lms/ai/course_plan.py:445
 msgid "Learners have started this course. Rebuilding resets their progress, so confirm that to rebuild it."
-msgstr ""
+msgstr "Deltagarna har påbörjat denna kurs. Återskapande återställer deras framsteg, så bekräfta det för att återskapa den."
 
 #: lms/lms/doctype/lms_live_class/lms_live_class.py:415
 #, python-brace-format
@@ -9894,7 +9894,7 @@ msgstr "Lektion Inbäddningar"
 
 #: lms/lms/ai/more_ideas.py:32
 msgid "Lesson Is Full"
-msgstr ""
+msgstr "Lektion är Full"
 
 #. Name of a DocType
 #: lms/lms/doctype/lesson_reference/lesson_reference.json:27
@@ -10356,7 +10356,7 @@ msgstr "Skapad med hjälp av taligenkänning snarare än skriven av en person."
 #: frontend/src/components/Courses/AIPlanLessonView.vue:200
 #, python-brace-format
 msgid "Made by {0}."
-msgstr ""
+msgstr "Skapad av {0}."
 
 #: frontend/src/components/Sidebar/AppSidebar.vue:5
 msgid "Main"
@@ -11376,7 +11376,7 @@ msgstr "Nya utvärderingar kommer att bokas utan kalenderhändelse eller Google 
 
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:16
 msgid "New key idea"
-msgstr ""
+msgstr "Ny nyckel idé"
 
 #: frontend/src/components/ChapterRow.vue:215
 msgid "New lesson"
@@ -11488,7 +11488,7 @@ msgstr "Inget Exempel"
 
 #: lms/lms/ai/api.py:120
 msgid "No File"
-msgstr ""
+msgstr "Ingen Fil"
 
 #: lms/lms/ai/check_questions.py:26
 msgid "No Key Ideas"
@@ -11496,7 +11496,7 @@ msgstr "Inga Nyckel Idéer"
 
 #: frontend/src/utils/setupQuestions.js:92
 msgid "No LMS yet"
-msgstr "Inget Lärplattform ännu"
+msgstr "Inget Lärplattform än"
 
 #: lms/lms/ai/more_ideas.py:37 lms/lms/ai/outcome.py:26
 msgid "No Material Yet"
@@ -11526,7 +11526,7 @@ msgstr "Inget konto anslutet, så lektioner har inga länkar för att gå med."
 
 #: frontend/src/pages/Batches/components/Announcements.vue:66
 msgid "No announcements yet"
-msgstr "Inga tillkännagivanden ännu"
+msgstr "Inga tillkännagivanden än"
 
 #: lms/lms/ai/tools.py:1033
 msgid "No answer key marked that exercise wrong, so nothing changed."
@@ -11539,7 +11539,7 @@ msgstr "Ingen besvarad övning har id {0}, så ingenting ändrats. Använd id i 
 
 #: frontend/src/pages/JobApplications.vue:303
 msgid "No applications yet"
-msgstr "Inga ansökningar ännu"
+msgstr "Inga ansökningar än"
 
 #: frontend/src/pages/Batches/components/overview/BatchAssessmentList.vue:18
 msgid "No assessments yet"
@@ -11547,7 +11547,7 @@ msgstr "Inga bedömningar än"
 
 #: frontend/src/pages/AssignmentSubmissions.vue:117
 msgid "No assignment submissions yet"
-msgstr "Inga inlämningar av uppgifter ännu"
+msgstr "Inga inlämningar av uppgifter än"
 
 #: frontend/src/components/Quiz.vue:2114
 msgid "No attempts left."
@@ -11584,7 +11584,7 @@ msgstr "Inga ändringar att spara"
 
 #: lms/lms/home.py:312
 msgid "No chapters yet"
-msgstr "Inga kapitel ännu"
+msgstr "Inga kapitel än"
 
 #: frontend/src/pages/Batches/components/overview/BatchSchedule.vue:156
 msgid "No classes scheduled"
@@ -11651,7 +11651,7 @@ msgstr "Ingen utvärdering än"
 
 #: frontend/src/pages/ProfileEvaluationSchedule.vue:35
 msgid "No evaluations yet"
-msgstr "Inga utvärderingar ännu"
+msgstr "Inga utvärderingar än"
 
 #: frontend/src/components/Courses/CourseCertificateBox.vue:110
 msgid "No evaluator yet"
@@ -11668,7 +11668,7 @@ msgstr "Inget ansikte detekterat – titta in i kameran"
 #: frontend/src/pages/Batches/components/BatchFeedback.vue:61
 #: frontend/src/utils/dashboard/feedback.ts:35
 msgid "No feedback received yet."
-msgstr "Ingen återkoppling mottagen ännu."
+msgstr "Ingen återkoppling mottagen än."
 
 #: frontend/src/pages/Batches/components/BatchFeedbackPanel.vue:24
 msgid "No feedback yet"
@@ -11684,7 +11684,7 @@ msgstr "Inga tider angivna"
 
 #: frontend/src/components/Profile/ProfileEvaluatorHours.vue:125
 msgid "No hours yet"
-msgstr "Inga tider ännu"
+msgstr "Inga tider än"
 
 #: frontend/src/components/InlineEdit/CourseIconPicker.vue:47
 msgid "No icons match"
@@ -11697,7 +11697,7 @@ msgstr "Inga bilder hittades för \"{0}\"."
 
 #: frontend/src/pages/DataImports.vue:190
 msgid "No imports yet"
-msgstr "Ingen import ännu"
+msgstr "Ingen import än"
 
 #: frontend/src/pages/ProfileAbout.vue:12
 msgid "No introduction"
@@ -11706,11 +11706,11 @@ msgstr "Ingen introduktion"
 #: lms/lms/ai/tools.py:508
 #, python-brace-format
 msgid "No key idea covers part {0}, \"{1}\". Material rarely uses the words of the request: call search_goal_sources for what the part means there, in at least {2} other words, such as fines and penalties for consequences. Cover it with a key idea when the material has it, and save the whole plan again."
-msgstr ""
+msgstr "Ingen nyckelidé täcker del {0}, ”{1}”. Material använder sällan ord som anges i begäran: använd sökfunktion search_goal_sources för att ta reda på vad del avser där, åtminstone i {2} andra ord, till exempel böter och straff som konsekvenser. Ta med det som nyckel idé om material innehåller det, och spara hela plan igen."
 
 #: lms/lms/ai/more_ideas.py:85
 msgid "No key ideas came through. Try again."
-msgstr ""
+msgstr "Inga nyckel idéer kom fram. Försök igen."
 
 #: frontend/src/utils/aiCourse.ts:38
 msgid "No lesson text to read yet"
@@ -11723,12 +11723,12 @@ msgstr "Ingen gräns"
 
 #: lms/templates/analytics_report.html:68
 msgid "No live classes have been held yet."
-msgstr "Inga realtid lektioner har hållits ännu."
+msgstr "Inga realtid lektioner har hållits än."
 
 #: frontend/src/pages/Batches/components/LiveClass.vue:325
 #: frontend/src/pages/Batches/components/LiveClass.vue:332
 msgid "No live classes yet"
-msgstr "Inga realtid lektioner ännu"
+msgstr "Inga realtid lektioner än"
 
 #: frontend/src/components/Modals/FeedbackModal.vue:89
 msgid "No low ratings yet."
@@ -11761,7 +11761,7 @@ msgstr "Ingen är certifierad än"
 
 #: frontend/src/pages/Batches/components/Announcements.vue:44
 msgid "No one to announce to yet"
-msgstr "Ingen att tillkännage ännu"
+msgstr "Ingen att tillkännage än"
 
 #: frontend/src/components/ProgrammingExercises/ExerciseTestCases.vue:87
 msgid "No output"
@@ -11794,15 +11794,15 @@ msgstr "Inga frågor försöktes i denna inlämning."
 
 #: frontend/src/pages/Forms/QuizForm.vue:153
 msgid "No questions yet"
-msgstr "Inga frågor ännu"
+msgstr "Inga frågor än"
 
 #: frontend/src/pages/QuizSubmissions.vue:242
 msgid "No quiz attempts yet"
-msgstr "Inga frågesport försök ännu"
+msgstr "Inga frågesport försök än"
 
 #: frontend/src/components/Modals/QuizInVideo.vue:63
 msgid "No quizzes added yet."
-msgstr "Inga frågesporter har lagts till ännu."
+msgstr "Inga frågesporter har lagts till än."
 
 #: frontend/src/components/Notifications/NotificationPanel.vue:151
 msgid "No read notifications"
@@ -11848,7 +11848,7 @@ msgstr "Ingen statistik tillgänglig för denna video."
 
 #: frontend/src/components/Enrollment/StudentPicker.vue:68
 msgid "No students added"
-msgstr "Inga deltagare tillagda"
+msgstr "Inga deltagare upplagda"
 
 #: lms/templates/analytics_report.html:114
 msgid "No students enrolled in this time frame."
@@ -11877,7 +11877,7 @@ msgstr "Inga deltagare än"
 
 #: frontend/src/pages/ProgrammingExercises/ProgrammingExerciseSubmissions.vue:131
 msgid "No submissions yet"
-msgstr "Inga inlämningar ännu"
+msgstr "Inga inlämningar än"
 
 #: lms/lms/ai/outcome.py:69
 msgid "No suggestion came through. Try again."
@@ -11956,11 +11956,11 @@ msgstr "Ingen {0} stämmer med {1}"
 #: frontend/src/components/Discussions.vue:107
 #, python-brace-format
 msgid "No {0} yet"
-msgstr "Ingen {0} ännu"
+msgstr "Ingen {0} än"
 
 #: frontend/src/components/Settings/Raven/WorkspaceMembers.vue:69
 msgid "Nobody is in a channel of this workspace yet."
-msgstr "Ingen är i kanal för denna arbetsyta ännu."
+msgstr "Ingen är i kanal för denna arbetsyta än."
 
 #: frontend/src/components/Settings/Raven/WorkspaceMembers.vue:231
 #, python-brace-format
@@ -12035,7 +12035,7 @@ msgstr "Inte Utarbetad Kontroll"
 
 #: lms/lms/ai/more_ideas.py:22
 msgid "Not a Lesson with Lumi"
-msgstr ""
+msgstr "Inte lektion med Lumi"
 
 #: lms/lms/ai/find_material.py:106
 msgid "Not a public web page"
@@ -12112,7 +12112,7 @@ msgstr "Hittade inte."
 
 #: frontend/src/components/Courses/AICoursePlan.vue:238
 msgid "Not in your material"
-msgstr ""
+msgstr "Finns inte i ditt material"
 
 #: frontend/src/components/Settings/Raven/RavenSettings.vue:42
 msgid "Not installed"
@@ -12126,7 +12126,7 @@ msgstr "Ej länkad"
 
 #: frontend/src/components/QuizAttempts.vue:30
 msgid "Not passed"
-msgstr ""
+msgstr "Ej godkänd"
 
 #: frontend/src/components/Quiz.vue:2062
 msgid "Not passed yet"
@@ -12216,12 +12216,12 @@ msgstr "Inte än"
 
 #: lms/lms/ai/tools.py:1125
 msgid "Not yet. Every lesson with exercises has one reply moment, answered in their own words. Show one now on what they told you they find hard about the topic, or on the idea they found hardest, in a situation like theirs. Write no text before it: your last message is already on screen. If they said they want no more exercises, call finish_teaching again instead."
-msgstr ""
+msgstr "Inte än. Varje lektion med övningar har ett svarstillfälle, där de ska svara med egna ord. Visa ett nu om vad de har sagt att de tycker är svårt med ämne, eller om idé de tyckte var svårast, i situation som deras. Skriv ingen text före det: senaste meddelande finns redan på skärm. Om de sa att de inte vill ha fler övningar, anropa istället finish_teaching igen."
 
 #: lms/lms/ai/tools.py:1112
 #, python-brace-format
 msgid "Not yet. These key ideas are not checked: {0}. Check the first of them now with one question, or one exercise if they still want exercises, from a situation like theirs. Your last message is already on screen, so never teach, sum up or announce anything before it."
-msgstr ""
+msgstr "Inte än. Dessa nyckelidéer är inte kontrollerade: {0}. Kontrollera den första av dem nu med en fråga, eller en övning om de fortfarande vill ha övningar, från en situation som deras. Sista meddelande finns redan på skärm, så lär aldrig ut, sammanfatta eller tillkännage något innan det."
 
 #. Label of the note (Text Editor) field in DocType 'LMS Lesson Note'
 #: lms/lms/doctype/lms_lesson_note/lms_lesson_note.json:72
@@ -12249,7 +12249,7 @@ msgstr "Anteckningar"
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:56
 #, python-brace-format
 msgid "Notes for key idea {0}"
-msgstr ""
+msgstr "Anteckningar för nyckel idé {0}"
 
 #. Label of the ai_notes (Small Text) field in DocType 'LMS Course'
 #: lms/lms/doctype/lms_course/lms_course.json:405
@@ -12299,7 +12299,7 @@ msgstr "Inget att säga."
 
 #: frontend/src/components/ProgrammingExercises/ExerciseConsole.vue:61
 msgid "Nothing to show yet — run your code"
-msgstr "Inget att visa ännu — exekvera din kod"
+msgstr "Inget att visa än — exekvera din kod"
 
 #: frontend/src/pages/Home/LearnerWelcome.vue:11
 msgid "Nothing to start yet. When someone shares a course with you, it shows up here."
@@ -12442,7 +12442,7 @@ msgstr "En nyckel räcker. Lumi använder den för att utarbeta dina planer, han
 
 #: frontend/src/components/Courses/AICoursePlan.vue:484
 msgid "One learner's progress is reset: lesson results, quiz attempts and sign-offs."
-msgstr ""
+msgstr "Deltagare framsteg nollställs: lektion resultat, frågesport försök och inloggningar."
 
 #: frontend/src/components/Courses/AICoursePlan.vue:22
 msgid "One line on what learners get out of it"
@@ -12519,7 +12519,7 @@ msgstr "Endast kurs byggd med AI kan utarbetas."
 
 #: lms/lms/ai/more_ideas.py:22
 msgid "Only a lesson with Lumi has key ideas."
-msgstr ""
+msgstr "Endast lektion med Lumi har nyckel idéer."
 
 #: lms/lms/ai/course_learning.py:224
 msgid "Only a lesson with Lumi or a role-play starts a conversation."
@@ -13079,12 +13079,12 @@ msgstr "Deltid"
 
 #: lms/lms/uploads.py:87
 msgid "Part of the upload is missing. Please upload the file again."
-msgstr ""
+msgstr "En del av uppladdning saknas. Ladda upp fil igen."
 
 #: lms/lms/ai/tools.py:499
 #, python-brace-format
 msgid "Part {0} names the key idea \"{1}\", which the plan does not have. Name a key idea heading exactly as in the plan, and save the whole plan again."
-msgstr ""
+msgstr "Del {0} namnger nyckel idé \"{1}\", vilket plan inte har. Namnge nyckel idé rubrik exakt som i plan och spara hela plan igen."
 
 #. Option for the 'Status' (Select) field in DocType 'LMS Course Progress'
 #: lms/lms/doctype/lms_course_progress/lms_course_progress.json:55
@@ -13095,7 +13095,7 @@ msgstr "Delvis Klar"
 #. Course'
 #: lms/lms/doctype/lms_course/lms_course.json:432
 msgid "Parts of the goal the material says nothing about, from the last plan"
-msgstr ""
+msgstr "Delar av mål som inte nämns alls i material, från senaste plan"
 
 #. Option for the 'Status' (Select) field in DocType 'LMS Assignment
 #. Submission'
@@ -13348,7 +13348,7 @@ msgstr "Betalning för Dokument"
 #. Payment'
 #: lms/lms/doctype/lms_payment/lms_payment.json:141
 msgid "Payment for Document Type"
-msgstr "Betalning för DokumentTyp Typ"
+msgstr "Betalning för Dokument Typ Typ"
 
 #: frontend/src/pages/Billing.vue:307
 msgid "Payment for batch:"
@@ -13400,7 +13400,7 @@ msgstr "Betalning {0} kan inte länkas till {1} för {2}. Länka mottagen betaln
 #: lms/lms/bulk_enrollment.py:401
 #, python-brace-format
 msgid "Payment {0} is already used by an enrollment. Link a payment that is not yet used."
-msgstr "Betalning {0} används redan av registrering. Länka betalning som ännu inte används."
+msgstr "Betalning {0} används redan av registrering. Länka betalning som än inte används."
 
 #. Label of the payments_app_is_not_installed (HTML) field in DocType 'LMS
 #. Settings'
@@ -13531,11 +13531,11 @@ msgstr "Välj datum intervall"
 
 #: lms/lms/ai/api.py:120
 msgid "Pick a file to add."
-msgstr ""
+msgstr "Välj fil att lägga till."
 
 #: frontend/src/components/AI/moments/SortMoment.vue:38
 msgid "Pick a group for each one, then check"
-msgstr ""
+msgstr "Välj grupp för var och en, och kontrollera sedan"
 
 #: frontend/src/components/CourseEditorEmptyState.vue:161
 msgid "Pick a lesson to edit"
@@ -13630,7 +13630,7 @@ msgstr "Bifoga ett SCORM paket innan detta kapitel sparas."
 
 #: lms/lms/uploads.py:37
 msgid "Please choose a file to upload."
-msgstr ""
+msgstr "Välj fil att ladda upp."
 
 #: lms/templates/emails/community_course_membership.html:7
 msgid "Please click on the following button to set your new password"
@@ -14513,7 +14513,7 @@ msgstr "Frågor angivna för granskning"
 
 #: lms/lms/ai/tools.py:539
 msgid "Quick refresher"
-msgstr ""
+msgstr "Snabb uppdatering"
 
 #. Label of the quiz (Link) field in DocType 'LMS Quiz Submission'
 #. Label of a Link in the Learning Workspace
@@ -14785,11 +14785,11 @@ msgstr "Uppdatera"
 
 #: frontend/src/components/Courses/AICoursePlan.vue:502
 msgid "Rebuild and reset progress"
-msgstr ""
+msgstr "Återskapa och återställ framsteg"
 
 #: frontend/src/components/Courses/AICoursePlan.vue:476
 msgid "Rebuild and reset progress?"
-msgstr ""
+msgstr "Återskapa och återställ framsteg?"
 
 #: frontend/src/components/Courses/AICoursePlan.vue:225
 msgid "Rebuild the plan"
@@ -14859,7 +14859,7 @@ msgstr "Referens Dokument Namn"
 #: lms/lms/doctype/lms_coupon_item/lms_coupon_item.json:17
 #: lms/lms/doctype/lms_timetable_legend/lms_timetable_legend.json:20
 msgid "Reference DocType"
-msgstr "Referens DokumentTyp"
+msgstr "Referens Dokument Typ"
 
 #. Label of the reference_doctype (Link) field in DocType 'LMS Badge'
 #: lms/lms/doctype/lms_badge/lms_badge.json:46
@@ -15186,7 +15186,7 @@ msgstr "Begär Inbjudan"
 
 #: lms/lms/ai/tools.py:469
 msgid "Request Not Covered"
-msgstr ""
+msgstr "Begäran Omfattas Inte"
 
 #: lms/patches/create_mentor_request_email_templates.py:18
 msgid "Request for Mentorship"
@@ -16375,7 +16375,7 @@ msgstr "Konfigurera din första kurs och lektioner."
 #. Class'
 #: lms/lms/doctype/lms_live_class/lms_live_class.json:197
 msgid "Set when Google Calendar has not taken the learners' invites yet."
-msgstr "Ange detta när Google Kalender inte har tagit deltagarnas inbjudningar ännu."
+msgstr "Ange detta när Google Kalender inte har tagit deltagarnas inbjudningar än."
 
 #. Description of the 'Full Code' (Check) field in DocType 'LMS Programming
 #. Exercise Submission'
@@ -16558,7 +16558,7 @@ msgstr "Visa realtid lektion"
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:36
 #, python-brace-format
 msgid "Show notes for key idea {0}"
-msgstr ""
+msgstr "Visa anteckningar för nyckel idé {0}"
 
 #: frontend/src/components/AI/FlowChat.vue:145
 msgid "Show source"
@@ -17359,7 +17359,7 @@ msgstr "Eleverna svarar i RTF redigerare (det är tillåtet att bädda in bilder
 
 #: frontend/src/components/Profile/ProfileEvaluatorHours.vue:130
 msgid "Students can't book an evaluation with this evaluator yet."
-msgstr "Deltagare kan inte boka utvärdering med denna utvärderare ännu."
+msgstr "Deltagare kan inte boka utvärdering med denna utvärderare än."
 
 #: frontend/src/components/Profile/ProfileEvaluatorHours.vue:129
 msgid "Students can't book an evaluation with you until you add hours."
@@ -17548,7 +17548,7 @@ msgstr "Föreslå från mitt material"
 
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:76
 msgid "Suggest more"
-msgstr ""
+msgstr "Föreslå fler"
 
 #: lms/lms/ai/tools.py:546 lms/lms/ai/tools.py:588
 msgid "Suggested."
@@ -17556,7 +17556,7 @@ msgstr "Föreslagen."
 
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:76
 msgid "Suggesting"
-msgstr ""
+msgstr "Föreslår"
 
 #. Label of the summary (Small Text) field in DocType 'LMS Certificate
 #. Evaluation'
@@ -17915,7 +17915,7 @@ msgstr "AI leverantör avvisade nyckel. Kontrollera nyckel i Flöde Leverantör 
 #: lms/lms/ai/tools.py:454
 #, python-brace-format
 msgid "The Check has {0} questions; write at least {1}, at least {2} for every key idea, and save the whole plan again."
-msgstr ""
+msgstr "Kontrollen har {0} frågor; skriv minst {1}, minst {2} för varje nyckel idé och spara hela plan igen."
 
 #: frontend/src/utils/trialFeedback.ts:67
 msgid "The Learning team reads every note."
@@ -18049,7 +18049,7 @@ msgstr "Sista datum för att schemalägga utvärderingar är passerad. Kontakta 
 
 #: lms/lms/ai/tools.py:538
 msgid "The essentials"
-msgstr ""
+msgstr "Det väsentliga"
 
 #: lms/lms/doctype/lms_certificate_request/lms_certificate_request.py:156
 msgid "The evaluator is assigned by the course or batch."
@@ -18150,7 +18150,7 @@ msgstr "Lektion existerar inte."
 
 #: frontend/src/components/Courses/AICoursePlan.vue:492
 msgid "The lesson you added stays."
-msgstr ""
+msgstr "Lektion du lade till finns kvar."
 
 #: frontend/src/components/Settings/Raven/WorkspaceMembers.vue:55
 msgid "The list did not come through. Try again in a moment."
@@ -18192,7 +18192,7 @@ msgstr "Plan skapades inte. Tryck på Skapa igen."
 
 #: lms/lms/ai/api.py:497
 msgid "The plan is being drafted from this goal. Change it once the draft is done."
-msgstr ""
+msgstr "Plan formuleras utifrån detta mål. Ändra den när utkast är klart."
 
 #: lms/lms/ai/tools.py:440
 #, python-brace-format
@@ -18202,7 +18202,7 @@ msgstr "Plan är ofullständig. Fyll i varje del av varje aktivitet och spara ig
 #: lms/lms/ai/tools.py:491
 #, python-brace-format
 msgid "The plan's parts leave out part {0} of the request. List every part with the key idea that covers it, and save the whole plan again."
-msgstr ""
+msgstr "Plan delar utelämnar del {0} av begäran. Lista varje del med nyckel idé som täcker den och spara hela plan igen."
 
 #. Description of the 'Video' (Data) field in DocType 'LMS Video Transcript'
 #: lms/lms/doctype/lms_video_transcript/lms_video_transcript.json:31
@@ -18279,7 +18279,7 @@ msgstr "Valda ämne måste godkännas, inte bara försökas."
 #: lms/lms/ai/tools.py:886
 #, python-brace-format
 msgid "The sentence or prompt says \"{0}\" too, which points to the answer \"{1}\". Write the sentence so that nothing around a blank repeats or means its answer."
-msgstr ""
+msgstr "Mening eller  säger \"{0}\" också, vilket pekar mot svar \"{1}\". Skriv mening så att ingenting runt tomrum upprepar eller menar dess svar."
 
 #: frontend/src/utils/dashboard/export.ts:82
 #, python-brace-format
@@ -18342,7 +18342,7 @@ msgstr "De ord du kan välja"
 #: frontend/src/components/Courses/AICoursePlan.vue:494
 #, python-brace-format
 msgid "The {0} lessons you added stay."
-msgstr ""
+msgstr "{0} lektioner som du lade till finns kvar."
 
 #: lms/lms/ai/tools.py:1038
 msgid "Their answer now shows as right. Do not mention fixing it; carry on with the lesson."
@@ -18441,7 +18441,7 @@ msgstr "Dessa frågesporter innehåller inga frågor, så deltagarna hoppar öve
 #: lms/lms/ai/tools.py:462
 #, python-brace-format
 msgid "These titles name only the kind of activity or the course: {0}. Give each a title that says what it is about, such as \"Raise a complaint the right way\", and save the whole plan again."
-msgstr ""
+msgstr "Dessa rubriker anger endast vilken typ av aktivitet eller kurs det handlar om: {0}. Ge varje rubrik en titel som beskriver vad den handlar om, till exempel ”Att framföra ett klagomål på rätt sätt”, och spara sedan hela plan igen."
 
 #: frontend/src/components/Courses/AICourseSettings.vue:31
 msgid "They agree to a short statement"
@@ -18522,7 +18522,7 @@ msgstr "Denna kalender är inte din."
 
 #: frontend/src/components/Courses/AICoursePlan.vue:496
 msgid "This can't be undone."
-msgstr ""
+msgstr "Detta kan inte ångras."
 
 #. Label of the expire (Check) field in DocType 'Certification'
 #: lms/lms/doctype/certification/certification.json:55
@@ -18535,11 +18535,11 @@ msgstr "Denna kanal saknas i Raven, så dess villkor kan inte ändras."
 
 #: frontend/src/pages/SCORMChapter.vue:35
 msgid "This chapter has no lesson to play yet."
-msgstr "Detta kapitel har ingen lektion att spela ännu."
+msgstr "Detta kapitel har ingen lektion att spela än."
 
 #: lms/lms/api.py:2606
 msgid "This chapter holds the lessons the plan made. Remove them one at a time instead."
-msgstr ""
+msgstr "Detta kapitel innehåller de lektioner som plan skapade. Ta bort dem en i taget istället."
 
 #: lms/lms/utils.py:1023 lms/lms/utils.py:1032 lms/lms/utils.py:1035
 msgid "This chart is not available."
@@ -18747,7 +18747,7 @@ msgstr "Denna lektion spelar inte SCORM paket."
 #: lms/lms/ai/tools.py:830
 #, python-brace-format
 msgid "This lesson has had {0} {1} exercises already. Check this idea with a kind it has not used yet that fits it: {2}. A sort fits any idea about telling cases apart."
-msgstr ""
+msgstr "Denna lektion har redan haft {0} {1} övningar. Kontrollera denna idé med ett slag som den inte har använt än som passar det: {2}. En sort passar alla idéer om att skilja fall åt."
 
 #: lms/lms/ai/course_learning.py:58 lms/lms/ai/course_learning.py:926
 msgid "This lesson has no AI part."
@@ -18759,7 +18759,7 @@ msgstr "Denna lektion har ingen kontroll."
 
 #: frontend/src/pages/SCORMChapter.vue:54
 msgid "This lesson has no content to play yet."
-msgstr "Denna lektion har inget innehåll att spela ännu."
+msgstr "Denna lektion har inget innehåll att spela än."
 
 #: frontend/src/components/LockedLessonNotice.vue:13
 #: frontend/src/pages/Lesson.vue:165
@@ -18802,7 +18802,7 @@ msgstr "Denna sida laddas om så snart du är uppkopplad igen."
 
 #: frontend/src/components/Settings/Members/MemberForm.vue:202
 msgid "This member has not loaded yet"
-msgstr "Denna medlem har inte laddats ännu"
+msgstr "Denna medlem har inte laddats än"
 
 #: lms/lms/trial_feedback.py:39
 msgid "This message is too long. Please shorten it."
@@ -18848,7 +18848,7 @@ msgstr "Denna frågesport kunde inte laddas"
 
 #: frontend/src/components/Quiz.vue:181
 msgid "This quiz has no questions available yet."
-msgstr "Det finns ännu inga frågor i detta frågesport."
+msgstr "Det finns än inga frågor i detta frågesport."
 
 #: frontend/src/components/Quiz.vue:1770
 #, python-brace-format
@@ -19205,11 +19205,11 @@ msgstr "För få Nyckel Idéer"
 
 #: lms/lms/ai/tools.py:456
 msgid "Too Few Questions"
-msgstr ""
+msgstr "För få frågor"
 
 #: lms/lms/ai/course_learning.py:937
 msgid "Too Many Key Ideas"
-msgstr ""
+msgstr "För Många Nyckel Idéer"
 
 #: lms/lms/ai/tools.py:1103
 #, python-brace-format
@@ -19306,7 +19306,7 @@ msgstr "Försök igen"
 #: frontend/src/components/Courses/AIPlanLessonView.vue:75
 #: frontend/src/components/Courses/AIPlanLessonView.vue:206
 msgid "Try it in Student View"
-msgstr ""
+msgstr "Prova det i Deltagare Vyn"
 
 #: frontend/src/components/AI/steps/RolePlayStep.vue:309
 msgid "Try next time"
@@ -19558,7 +19558,7 @@ msgstr "Okänd Nyckel Idé"
 
 #: lms/lms/api.py:227
 msgid "Unknown doctype"
-msgstr "Okänd dokumenttyp"
+msgstr "Okänd Dokument Typ"
 
 #: frontend/src/components/Submissions/SubmissionsPage.vue:229
 msgid "Unknown error"
@@ -19760,7 +19760,7 @@ msgstr "Uppladdning misslyckades"
 
 #: frontend/src/components/Courses/AddMaterialMenu.vue:15
 msgid "Upload files"
-msgstr ""
+msgstr "Ladda upp filer"
 
 #: frontend/src/components/InlineEdit/CourseThumbnailPicker.vue:33
 msgid "Upload image"
@@ -19797,7 +19797,7 @@ msgstr "Laddar upp din fil"
 #: frontend/src/components/Courses/AddMaterialMenu.vue:128
 #, python-brace-format
 msgid "Uploading {0} of {1}"
-msgstr ""
+msgstr "Laddar upp {0} av {1}"
 
 #: frontend/src/components/Assignment.vue:145
 #: frontend/src/components/Controls/ImageUploader.vue:17
@@ -20233,7 +20233,7 @@ msgstr "Webbsida tillagd i sidofält"
 #. Description of the 'Source URLs' (JSON) field in DocType 'LMS Course'
 #: lms/lms/doctype/lms_course/lms_course.json:452
 msgid "Web pages added as material, by the name citations use."
-msgstr "Webbsidor tillagda som material, med namn som hänvisning använder."
+msgstr "Webbsidor upplagda som material, med namn som hänvisning använder."
 
 #. Option for the 'Day' (Select) field in DocType 'Evaluator Schedule'
 #. Option for the 'Day' (Select) field in DocType 'LMS Certificate Request'
@@ -20271,7 +20271,7 @@ msgstr "Vad Deltagare Ska Kunna Göra"
 
 #: frontend/src/components/Courses/KeyIdeasEditor.vue:57
 msgid "What Lumi teaches about this idea"
-msgstr ""
+msgstr "Vad Lumi undervisar om denna idé"
 
 #. Description of a DocType
 #: lms/lms/doctype/lms_video_transcript/lms_video_transcript.json:5
@@ -20379,7 +20379,7 @@ msgstr "Vad {0} minns"
 #: frontend/src/components/Courses/AIPlanLessonView.vue:66
 #, python-brace-format
 msgid "What {0} teaches"
-msgstr ""
+msgstr "Vad {0} undervisar"
 
 #: frontend/src/pages/Setup.vue:274
 msgid "What's your organization called?"
@@ -20533,7 +20533,7 @@ msgstr "Skriv det själv"
 #: lms/lms/ai/tools.py:774
 #, python-brace-format
 msgid "Write the chat as a conversation between the sender and the learner: add at least {0} of the learner's own short replies (from_you) between the sender's messages, each answering the message before it."
-msgstr ""
+msgstr "Skriv konversation som konversation mellan avsändare och deltagare: lägg till minst {0} av deltagares egna korta svar (from_you) mellan avsändare meddelande, där varje svar besvarar föregående meddelande."
 
 #: frontend/src/components/Settings/EmailTemplate/emailTemplate.ts:94
 msgid "Write the content as raw HTML/Jinja instead of the rich text editor."
@@ -20752,7 +20752,7 @@ msgstr "Du är frånkopplad"
 
 #: frontend/src/pages/Setup.vue:262
 msgid "You are signed in, but have no password yet. Set one so you can sign in again from any device."
-msgstr "Du är inloggad, men har ännu inget lösenord. Skapa lösenord så att du kan logga in igen från vilken enhet som helst."
+msgstr "Du är inloggad, men har än inget lösenord. Skapa lösenord så att du kan logga in igen från vilken enhet som helst."
 
 #: lms/templates/emails/lms_course_interest.html:13
 #: lms/templates/emails/lms_invite_request_approved.html:11
@@ -21116,7 +21116,7 @@ msgstr "Du har inte frågat om de är redo. Ditt svar har redan reagerat på der
 
 #: lms/lms/doctype/lms_certificate/lms_certificate.py:293
 msgid "You have not completed the course yet."
-msgstr "Du har inte slutfört kurs ännu."
+msgstr "Du har inte slutfört kurs än."
 
 #: lms/lms/widgets/NoPreviewModal.html:12
 msgid "You have opted to be notified for this course. You will receive an email when the course becomes available."
@@ -21312,7 +21312,7 @@ msgstr "Din ansökan har lämnats in"
 
 #: frontend/src/components/QuizAttempts.vue:5
 msgid "Your attempts"
-msgstr ""
+msgstr "Dina försök"
 
 #: frontend/src/components/MakeItMinePanel.vue:392
 #: frontend/src/components/MakeItMinePanel.vue:407
@@ -21380,7 +21380,7 @@ msgstr "I din undervisning period räknas antal dagar i rad som du har fortsatt 
 
 #: frontend/src/utils/planLesson.ts:39
 msgid "Your lesson"
-msgstr ""
+msgstr "Din lektion"
 
 #: frontend/src/pages/Setup.vue:331
 msgid "Your name and logo could not be saved. Try again."
@@ -21472,7 +21472,7 @@ msgstr "Din provperiod har avslutats"
 
 #: frontend/src/utils/planLesson.ts:39
 msgid "Your video lesson"
-msgstr ""
+msgstr "Din video lektion"
 
 #: frontend/src/utils/setupQuestions.js:102
 msgid "Your workspace is ready"
@@ -21731,7 +21731,7 @@ msgstr "focus_loss"
 
 #: lms/lms/ai/tools.py:761
 msgid "from_you and reply_from need cast or sender: only a chat thread has replies."
-msgstr ""
+msgstr "from_you och reply_from kräver roll karaktär eller avsändare: endast konversation tråd har svar."
 
 #. Option for the 'Event Type' (Select) field in DocType 'LMS Quiz Violation
 #. Log'
@@ -21861,7 +21861,7 @@ msgstr "frågesport resultat"
 
 #: lms/lms/ai/tools.py:767
 msgid "reply_from is the other person, never the cast member who sends the rest."
-msgstr "Svar från är annan person, aldrig den medverkande medlem som skickar resten."
+msgstr "Svar från är annan person, aldrig roll karaktär som skickar resten."
 
 #: frontend/src/components/CourseReviewSummary.vue:62
 msgid "reviews"
@@ -22176,7 +22176,7 @@ msgstr "{0} kapitel"
 #: frontend/src/components/Modals/ScormUploadDialog.vue:185
 #, python-brace-format
 msgid "{0} chapters added"
-msgstr "{0} kapitel tillagda"
+msgstr "{0} kapitel upplagda"
 
 #: frontend/src/pages/Batches/components/BatchStudentSheet.vue:522
 #, python-brace-format
@@ -22186,7 +22186,7 @@ msgstr "{0} lektioner schemalagda"
 #: lms/lms/ai/check_questions.py:61
 #, python-brace-format
 msgid "{0} complete questions; write at least {1}. Each needs its key idea, at least 3 options, the index of the right one and an explanation. Save again with all of them."
-msgstr ""
+msgstr "{0} kompletta frågor; skriv minst {1}. Varje fråga behöver nyckel idé, minst 3 alternativ, index för rätta alternativ och förklaring. Spara igen med alla."
 
 #: frontend/src/components/Quiz.vue:2045
 #, python-brace-format
@@ -22283,7 +22283,7 @@ msgstr "{0} har sökt tjänst {1}"
 #: lms/lms/api.py:1170
 #, python-brace-format
 msgid "{0} has no availability set up yet."
-msgstr "{0} har ingen tillgänglighet konfigurerad ännu."
+msgstr "{0} har ingen tillgänglighet konfigurerad än."
 
 #: lms/lms/doctype/lms_batch/lms_batch.py:393
 #, python-brace-format
@@ -22450,7 +22450,7 @@ msgstr "{0} erfordras"
 #: lms/lms/ai/tools.py:800
 #, python-brace-format
 msgid "{0} is the learner taking the exercise, so the question never names them: they are you, and anyone else is a cast member or a nameless role, such as a colleague."
-msgstr ""
+msgstr "{0} är deltagare som tar övning, så fråga nämner aldrig dem: de är du, och alla andra är roll karaktär eller namnlös roll, såsom kollega."
 
 #: frontend/src/components/AI/FlowChat.vue:685
 #: frontend/src/components/AI/steps/TeachStep.vue:223
@@ -22471,7 +22471,7 @@ msgstr "{0} nyckel idéer"
 #: frontend/src/components/Courses/AICoursePlan.vue:487
 #, python-brace-format
 msgid "{0} learners' progress is reset: lesson results, quiz attempts and sign-offs."
-msgstr ""
+msgstr "{0} deltagare framsteg återställs: lektion resultat, frågesport försök och utloggningar."
 
 #: frontend/src/components/Courses/AICoursePlan.vue:303
 #: frontend/src/components/Courses/CourseIncludes.vue:65
@@ -22585,7 +22585,7 @@ msgstr "{0} anger adress som inte finns. Välj befintlig adress."
 #: lms/lms/ai/tools.py:556
 #, python-brace-format
 msgid "{0} needs {1} to {2} sentences, not {3}. Save all three again."
-msgstr ""
+msgstr "{0} behöver {1} till {2} meningar, inte {3}. Spara alla tre igen."
 
 #: frontend/src/components/Quiz.vue:2048
 #, python-brace-format
@@ -22638,7 +22638,7 @@ msgstr "{0} av {1} lektioner"
 #: frontend/src/components/AI/steps/TeachStep.vue:326
 #, python-brace-format
 msgid "{0} of {1} covered"
-msgstr ""
+msgstr "{0} av {1} omfattas"
 
 #: frontend/src/components/AI/steps/TeachStep.vue:323
 #: lms/lms/ai/course_learning.py:844
@@ -23066,7 +23066,7 @@ msgstr "{0}, eller skriv / för kommandon"
 #: frontend/src/components/AI/KeyIdeas.vue:106
 #, python-brace-format
 msgid "{0}, page {1}"
-msgstr ""
+msgstr "{0}, sida {1}"
 
 #: frontend/src/components/Controls/ChildTable.vue:211
 #, python-brace-format
