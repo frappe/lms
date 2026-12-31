@@ -257,6 +257,7 @@ doc_events = {
 	# Coupon, whose own entries are below.
 	**{doctype: {"validate": CHILD_ROW_MOVE_GATE} for doctype in COURSE_AND_BATCH_CHILD_ROWS},
 	"LMS Coupon": {"validate": CHILD_ROW_MOVE_GATE},
+	"Integration Request": {"validate": "lms.lms.utils.keep_requested_charge"},
 	"User": {
 		"validate": [
 			"lms.lms.user.validate_username_duplicates",
