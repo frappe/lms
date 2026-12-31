@@ -1,7 +1,8 @@
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import frappe
 import frappe.client
+import requests
 from frappe.utils import add_to_date, set_request
 
 from lms.lms.doctype.lms_payment.lms_payment import checkout, get_order_summary
@@ -10,7 +11,7 @@ from lms.lms.payments.callbacks import PAYMENT_RECHECKS, recheck_payment, update
 from lms.lms.payments.checkout import Checkout, get_billing_address
 from lms.lms.payments.coupons import apply_coupon, hold_coupon
 from lms.lms.payments.enrollment import complete_enrollment
-from lms.lms.pricing import get_billing_country
+from lms.lms.pricing import get_billing_country, get_country_code
 from lms.lms.roles import Role
 from lms.tests.fixtures.gateway import record_gateway_request
 from lms.tests.fixtures.razorpay import mock_razorpay
@@ -277,6 +278,24 @@ class TestCheckout(PaymentTestCase):
 				checkout("no-such-kind", "x", {})
 		with self.assertRaises(frappe.RateLimitExceededError):
 			checkout("no-such-kind", "x", {})
+
+
+class TestVisitorCountry(BaseTestUtils):
+	def test_each_visitor_is_looked_up_once_whether_or_not_it_succeeds(self):
+		found = MagicMock()
+		found.json.return_value = {"status": "success", "countryCode": "IN"}
+		for answer, country in (([found], "India"), (requests.ConnectionError, None)):
+			self.set_request_ip(f"10.2.0.{frappe.generate_hash(length=8)}")
+			with (
+				self.subTest(country=country),
+				patch("lms.lms.pricing.requests.get", side_effect=answer) as get,
+				patch("lms.lms.pricing.frappe.log_error") as log_error,
+			):
+				for _request in range(2):
+					frappe.local.request_cache.clear()
+					self.assertEqual(get_country_code(), country)
+				get.assert_called_once()
+				self.assertEqual(log_error.call_count, 0 if country else 1)
 
 
 class TestPaymentCallback(PaymentTestCase):

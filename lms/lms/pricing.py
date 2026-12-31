@@ -12,6 +12,8 @@ from frappe.utils.caching import request_cache
 from lms.lms.roles import Member
 
 FIXED = "Fixed"
+COUNTRY_TTL = 24 * 60 * 60
+FAILED_COUNTRY_TTL = 10 * 60
 PRICE_FIELDS = ["country", "price_type", "amount", "currency", "percent_off"]
 
 
@@ -190,6 +192,18 @@ def get_country_code() -> str | None:
 	if not ip:
 		return None
 
+	key = f"lms:visitor-country:{ip}"
+	cached = frappe.cache.get_value(key, expires=True)
+	if cached is None:
+		country, seconds = locate_ip(ip)
+		cached = country or ""
+		frappe.cache.set_value(key, cached, expires_in_sec=seconds)
+	return cached or None
+
+
+def locate_ip(ip: str) -> tuple[str | None, int]:
+	"""The country of `ip`, and for how many seconds that answer holds: a failed lookup is
+	tried again sooner."""
 	try:
 		res = requests.get(
 			f"http://ip-api.com/json/{ip}",
@@ -197,8 +211,8 @@ def get_country_code() -> str | None:
 		)
 		data = res.json()
 		if data.get("status") != "fail":
-			return frappe.db.get_value("Country", {"code": data.get("countryCode")}, "name")
+			return frappe.db.get_value("Country", {"code": data.get("countryCode")}, "name"), COUNTRY_TTL
 	except Exception:
 		# A buyer whose country is unknown pays the regular price, so say why.
 		frappe.log_error(title="Could not find the visitor's country", defer_insert=True)
-	return None
+	return None, FAILED_COUNTRY_TTL
