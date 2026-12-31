@@ -66,7 +66,12 @@ from lms.lms.doctype.course_lesson.course_lesson import save_progress
 from lms.lms.doctype.lms_certificate.lms_certificate import evaluates_certificate, get_latest_certificate
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import can_evaluate
 from lms.lms.html_sanitizer import sanitize_rich_text
-from lms.lms.permissions import can_author_course, can_instruct_batch, is_site_administrator
+from lms.lms.permissions import (
+	can_author_course,
+	can_instruct_batch,
+	is_site_administrator,
+	resolve_lesson_course,
+)
 from lms.lms.rate_limits import limit_action
 from lms.lms.utils import (
 	LMS_ROLES,
@@ -1620,7 +1625,8 @@ def _new_lesson_title_max_length() -> int:
 @frappe.whitelist(methods=["POST"])
 def update_lesson_index(lesson: str, sourceChapter: str, targetChapter: str, idx: int):
 	source_course = frappe.db.get_value("Course Chapter", sourceChapter, "course")
-	if not can_modify_course(source_course):
+	# The lesson's own course too: an outline row alone proves nothing about the lesson it names.
+	if not (can_modify_course(source_course) and can_modify_course(resolve_lesson_course(lesson))):
 		frappe.throw(_("You do not have permission to modify this lesson."), frappe.PermissionError)
 
 	if sourceChapter != targetChapter:

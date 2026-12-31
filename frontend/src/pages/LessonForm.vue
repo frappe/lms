@@ -475,9 +475,7 @@ const addLessonContent = (data) => {
 			return editor.value.render(sanitizeEditorJs(stored))
 		} else if (data.lesson.body) {
 			let blocks = convertToJSON(data.lesson)
-			return editor.value.render({
-				blocks: blocks,
-			})
+			return editor.value.render(sanitizeEditorJs({ blocks }))
 		}
 	})
 }
@@ -492,9 +490,7 @@ const addInstructorNotes = (data) => {
 			return instructorEditor.value.render(sanitizeEditorJs(stored))
 		} else if (data.lesson.instructor_notes) {
 			let blocks = convertToJSON(data.lesson)
-			return instructorEditor.value.render({
-				blocks: blocks,
-			})
+			return instructorEditor.value.render(sanitizeEditorJs({ blocks }))
 		}
 	})
 }

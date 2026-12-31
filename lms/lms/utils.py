@@ -56,7 +56,7 @@ from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 	update_enrollment,
 	update_program_progress,
 )
-from lms.lms.html_sanitizer import sanitize_rich_text
+from lms.lms.html_sanitizer import FORM_CONTROL_TAGS, sanitize_rich_text
 from lms.lms.locking import locked_get_all
 from lms.lms.md import find_macros
 from lms.lms.rate_limits import limit_action
@@ -3307,12 +3307,17 @@ def calculate_discount_amount(base_amount: float, coupon: dict) -> float:
 
 @frappe.whitelist()
 def get_lesson_creation_details(course: str, chapter: int, lesson: int) -> dict:
+	from lms.lms.permissions import resolve_lesson_course
+
 	if not can_modify_course(course):
 		frappe.throw(_("You do not have permission to edit this course."), frappe.PermissionError)
 	chapter_name = frappe.db.get_value("Chapter Reference", {"parent": course, "idx": chapter}, "chapter")
 	lesson_name = frappe.db.get_value("Lesson Reference", {"parent": chapter_name, "idx": lesson}, "lesson")
 
 	if lesson_name:
+		# An outline row can name any lesson, so the lesson's own course decides.
+		if not can_modify_course(resolve_lesson_course(lesson_name)):
+			frappe.throw(_("You do not have permission to edit this lesson."), frappe.PermissionError)
 		lesson_details = frappe.db.get_value(
 			"Course Lesson",
 			lesson_name,
@@ -4515,7 +4520,7 @@ SANITISER_TAGS = frozenset(
 		"body",
 		"o:p",
 	)
-)
+) - set(FORM_CONTROL_TAGS)
 DROPPED_WITH_CONTENT = ("script", "style")
 LINK_REL = "noopener noreferrer"
 
