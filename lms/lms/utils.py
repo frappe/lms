@@ -39,7 +39,7 @@ from frappe.utils import (
 	to_timedelta,
 	validate_email_address,
 )
-from frappe.utils.caching import site_cache
+from frappe.utils.caching import request_cache, site_cache
 from frappe.utils.dateutils import get_period_ending
 from frappe.utils.html_utils import (
 	acceptable_elements,
@@ -1322,7 +1322,10 @@ def attach_file_to_doc(file_url: str, doctype: str, docname: str) -> None:
 
 def check_multicurrency(amount: float, currency: str, country: str = None, amount_usd: float = None):
 	settings = frappe.get_single("LMS Settings")
-	show_usd_equivalent = settings.show_usd_equivalent
+
+	# If conversion is disabled from settings or the currency is already USD then return as is
+	if not settings.show_usd_equivalent or currency == "USD":
+		return amount, currency
 
 	# Countries for which currency should not be converted
 	exception_country = settings.exception_country
@@ -1332,10 +1335,6 @@ def check_multicurrency(amount: float, currency: str, country: str = None, amoun
 
 	# If the country is the one for which conversion is not needed then return as is
 	if not country or (exception_country and country in exception_country):
-		return amount, currency
-
-	# If conversion is disabled from settings or the currency is already USD then return as is
-	if not show_usd_equivalent or currency == "USD":
 		return amount, currency
 
 	# If Explicit USD price is given then return that without conversion
@@ -1388,10 +1387,11 @@ def apply_gst(amount: float, country: str = None) -> tuple:
 	return amount, gst_applied
 
 
+@request_cache
 def get_current_exchange_rate(source: str, target: str = "USD") -> float:
 	url = f"https://api.frankfurter.app/latest?from={source}&to={target}"
 
-	response = requests.request("GET", url)
+	response = requests.get(url, timeout=5)
 	details = response.json()
 	return details["rates"][target]
 
@@ -2440,6 +2440,7 @@ def categorize_batches(batches: list) -> dict:
 	}
 
 
+@request_cache
 def get_country_code():
 	ip = frappe.local.request_ip
 
