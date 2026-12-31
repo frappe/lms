@@ -263,7 +263,7 @@ class TestPrivateFileReattach(BaseTestUtils):
 		self.assertEqual(self._stored(secret).is_private, 1)
 
 	def test_own_company_logo_is_made_public(self):
-		own = self._upload(self.student, f"logo-{self.hash}.png")
+		own = self._upload(self.student, f"logo-{self.hash}.png", PNG + self.hash.encode())
 
 		job = self._post_job(company_logo=own.file_url)
 
