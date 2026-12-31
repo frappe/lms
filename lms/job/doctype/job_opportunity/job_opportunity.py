@@ -69,6 +69,12 @@ class JobOpportunity(Document):
 		work_mode: DF.Literal["", "Remote", "Hybrid", "On-site"]
 	# end: auto-generated types
 
+	def before_insert(self) -> None:
+		# Here, not in save_job_opportunity: the job-opportunity web form inserts posts too.
+		frappe.only_for([*STAFF_ROLES, Role.STUDENT], message=True)
+		if not Member().is_moderator:
+			count_job_post()
+
 	def validate(self) -> None:
 		self.validate_posting_is_on()
 		# v16's sanitizer passes JSON-shaped HTML through as is.
@@ -251,14 +257,12 @@ def save_job_opportunity(job: str, details: dict) -> str:
 	if not isinstance(job, str) or not isinstance(details, dict):
 		frappe.throw(_("Job must be a string and details an object."))
 	if job == "new":
-		frappe.only_for([*STAFF_ROLES, Role.STUDENT], message=True)
-		count_job_post()
 		doc = frappe.new_doc("Job Opportunity")
 	elif posted_job(job):
 		doc = frappe.get_doc("Job Opportunity", job)
 	else:
 		frappe.throw(_("Only the job's poster can edit it."), frappe.PermissionError)
 	doc.update({field: details[field] for field in FORM_FIELDS if field in details})
-	# nosemgrep: lms-unjustified-ignore-permissions - checked above; learners hold no DocPerm
+	# nosemgrep: lms-unjustified-ignore-permissions - before_insert checks who may post, posted_job who may edit; learners hold no DocPerm
 	doc.save(ignore_permissions=True)
 	return doc.name

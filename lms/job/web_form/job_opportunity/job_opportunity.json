@@ -20,7 +20,7 @@
  "list_columns": [],
  "login_required": 1,
  "max_attachment_size": 0,
- "modified": "2022-09-15 17:22:43.957185",
+ "modified": "2026-12-30 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Job",
  "name": "job-opportunity",
@@ -55,6 +55,19 @@
    "label": "Location",
    "max_length": 0,
    "max_value": 0,
+   "read_only": 0,
+   "reqd": 1,
+   "show_in_filter": 0
+  },
+  {
+   "allow_read_on_all_link_options": 1,
+   "fieldname": "country",
+   "fieldtype": "Link",
+   "hidden": 0,
+   "label": "Country",
+   "max_length": 0,
+   "max_value": 0,
+   "options": "Country",
    "read_only": 0,
    "reqd": 1,
    "show_in_filter": 0
@@ -107,6 +120,19 @@
    "label": "Company Website",
    "max_length": 0,
    "max_value": 0,
+   "read_only": 0,
+   "reqd": 1,
+   "show_in_filter": 0
+  },
+  {
+   "allow_read_on_all_link_options": 0,
+   "fieldname": "company_email_address",
+   "fieldtype": "Data",
+   "hidden": 0,
+   "label": "Company Email Address",
+   "max_length": 0,
+   "max_value": 0,
+   "options": "Email",
    "read_only": 0,
    "reqd": 1,
    "show_in_filter": 0
