@@ -137,6 +137,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_own_submission",
 	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_submission",
 	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_exercise",
+	"lms.lms.doctype.lms_quiz_submission.lms_quiz_submission.can_grade_own_submission",
 	"lms.lms.doctype.lms_quiz_submission.lms_quiz_submission.get_own_attempts",
 	# Courses built with AI and the home pages: reads. source_file opens a cited document from a
 	# link, so it must stay a GET.

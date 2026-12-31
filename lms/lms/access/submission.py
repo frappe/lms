@@ -108,14 +108,46 @@ def can_review_submission(doctype: str, values: dict, *, user: str | None = None
 
 
 def require_grader(doc: Document) -> None:
-	"""Only a reviewer of the submission grades it, and never their own."""
+	"""Only a reviewer of the submission grades it; their own, only where they are staff."""
 	if doc.member == frappe.session.user:
-		frappe.throw(_("You cannot grade your own submission."), frappe.PermissionError)
+		if not can_grade_own(doc.doctype, doc.as_dict()):
+			frappe.throw(_("You cannot grade your own submission."), frappe.PermissionError)
+		return
 	# An LMS Instructor manages submissions but grades none.
 	if not (can_grade() or Member().is_moderator):
 		frappe.throw(_("Only evaluators can grade submissions."), frappe.PermissionError)
 	if not can_review_submission(doc.doctype, doc.as_dict()):
 		frappe.throw(_("You cannot grade this submission."), frappe.PermissionError)
+
+
+def can_grade_own(doctype: str, values: dict) -> bool:
+	"""Whether the caller may grade their own submission, given its assessment, `course` and
+	`batch`: Moderators, and Instructors and Evaluators of the course and batch it was filed in
+	and of every other they take the assessment in, or, when there is none, of all that place it.
+	A course that shares it grants nothing over another's."""
+	user = frappe.session.user
+	if is_unrestricted(user):
+		return True
+	assessment_doctype, field = SUBMISSION_ASSESSMENT_FIELDS[doctype]
+	assessment = values.get(field)
+	courses, batches = get_submission_scope(doctype, assessment, user)
+	courses += [values["course"]] if values.get("course") else []
+	batches += [values["batch"]] if values.get("batch") else []
+	if not (courses or batches):
+		courses = course_placements(assessment_doctype, assessment)
+		batches = running_batches(assessment_doctype, assessment)
+	return bool(courses or batches) and all(
+		is_staff_of_all(parent, set(names), user)
+		for parent, names in (("LMS Course", courses), ("LMS Batch", batches))
+	)
+
+
+def is_staff_of_all(doctype: str, names: set[str], user: str) -> bool:
+	"""Whether `user` is an Instructor or an Evaluator of each of these courses or batches."""
+	staffed = set(taught_by(doctype, user).run(pluck=True)) | set(
+		role_parents(doctype, GRADER, user).run(pluck=True)
+	)
+	return names <= staffed
 
 
 def reviewed_submissions(doctype: str, user: str) -> QueryBuilder:

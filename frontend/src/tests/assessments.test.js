@@ -252,6 +252,46 @@ describe('the quiz form', () => {
 })
 
 describe('a quiz submission', () => {
+	it("keeps grading open on one's own submission after a save", async () => {
+		const row = { name: 'r1', question_type: 'Open Ended', marks: 0 }
+		const { requests } = install((req) => {
+			if (req.url === '/api/resource/LMS Quiz Submission/QS-1')
+				return {
+					data: {
+						data: {
+							name: 'QS-1',
+							member: 'eve@example.com',
+							result: [row],
+						},
+					},
+				}
+			if (methodOf(req) === GRADE)
+				return message({ name: 'QS-1', result: [{ ...row, marks: 2 }] })
+			return message(methodOf(req).endsWith('.can_grade_own_submission'))
+		})
+		const { vm } = mountSdk(QuizSubmission, {
+			props: { submission: 'QS-1' },
+			shallow: true,
+			global: {
+				provide: {
+					$user: {
+						data: {
+							name: 'eve@example.com',
+							can_review_assessments: true,
+						},
+					},
+				},
+			},
+		})
+		await flushPromises()
+		expect(vm.canGrade).toBe(true)
+		vm.submissionDetails.doc.result[0].marks = '2'
+		vm.saveSubmission()
+		await flushPromises()
+		expect(requests.some((req) => methodOf(req) === GRADE)).toBe(true)
+		expect(vm.canGrade).toBe(true)
+	})
+
 	it('grades through the grading method and takes the saved doc', async () => {
 		const doc = {
 			name: 'QS-1',
@@ -353,7 +393,7 @@ describe('an assignment', () => {
 })
 
 describe('grading an assignment', () => {
-	const mountGrader = () => {
+	const mountGrader = (grader = { can_grade_assignments: 1 }, saved = {}) => {
 		const { requests } = install((req) => {
 			const method = methodOf(req)
 			if (method.endsWith('.get_assignment'))
@@ -368,6 +408,7 @@ describe('grading an assignment', () => {
 					username: 'ann',
 					status: 'Not Graded',
 					comments: 'Saved',
+					...saved,
 				})
 			return message('AS-1')
 		})
@@ -377,7 +418,7 @@ describe('grading an assignment', () => {
 			global: {
 				provide: {
 					$user: {
-						data: { username: 'eve', can_grade_assignments: 1 },
+						data: { username: 'eve', ...grader },
 					},
 				},
 			},
@@ -400,6 +441,34 @@ describe('grading an assignment', () => {
 		)
 		expect(JSON.stringify(grade)).toContain('Draft')
 		expect(JSON.stringify(grade)).toContain('Pass')
+	})
+
+	it('lets staff answer and grade their own where the server allows it', async () => {
+		const own = { username: 'eve', can_grade_own: true }
+		const { requests, wrapper } = mountGrader(
+			{ can_review_assessments: true },
+			own
+		)
+		await flushPromises()
+		expect(wrapper.vm.canGradeSubmission).toBe(true)
+		wrapper.vm.submissionDoc.status = 'Pass'
+		wrapper.vm.submitAssignment()
+		await flushPromises()
+		expect(
+			requests
+				.map(methodOf)
+				.filter((method) => /save|grade_/.test(method))
+		).toEqual([
+			`${SUBMISSION_API}.save_own_submission`,
+			`${SUBMISSION_API}.grade_submission`,
+		])
+
+		const refused = mountGrader(
+			{ can_review_assessments: true, can_grade_assignments: 1 },
+			{ ...own, can_grade_own: false }
+		)
+		await flushPromises()
+		expect(refused.wrapper.vm.canGradeSubmission).toBe(false)
 	})
 })
 

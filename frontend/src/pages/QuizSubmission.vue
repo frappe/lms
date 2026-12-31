@@ -9,7 +9,7 @@
 			     reachable on a phone. A tooltip would not do it: there is no hover on
 			     a touch screen, so the header spells it out where it fits and hands
 			     it to a tappable popover where it does not. -->
-			<template v-if="isOwnSubmission">
+			<template v-if="isOwnSubmission && !canGrade && !ownGrant.isLoading">
 				<!-- No @click: #trigger renders as-child through reka's PopoverTrigger,
 				     which wires click, keyboard and aria itself. Toggling by hand as
 				     well opened and immediately reclosed it.
@@ -160,7 +160,7 @@
 								{{ __('Marks:') }}
 							</span>
 							<FormControl
-								v-if="isOpenEnded && canGrade && !isOwnSubmission"
+								v-if="isOpenEnded && canGrade"
 								v-model="row.marks"
 								type="number"
 								:aria-label="__('Marks for question {0}').format(index + 1)"
@@ -556,13 +556,28 @@ const breadcrumbs = computed(() => {
 
 const isOwnSubmission = computed(
 	() =>
-		user.data?.can_review_assessments &&
-		!user.data?.can_grade_assignments &&
+		Boolean(user.data?.can_review_assessments) &&
+		Boolean(user.data?.name) &&
 		submissionDetails.doc?.member === user.data?.name
 )
+const ownGrant = reactive(
+	useFrappeGetCall(
+		() =>
+			isOwnSubmission.value
+				? 'lms.lms.doctype.lms_quiz_submission.lms_quiz_submission.can_grade_own_submission'
+				: null,
+		() => ({ submission: props.submission })
+	)
+)
 
-// The server takes a grade from evaluators and Moderators alone.
-const canGrade = computed(() => Boolean(user.data?.can_grade_assignments))
+// Others are graded by evaluators and Moderators; one's own, where the server allows it.
+const canGrade = computed(() =>
+	Boolean(
+		isOwnSubmission.value
+			? ownGrant.data?.message
+			: user.data?.can_grade_assignments
+	)
+)
 
 const marksByRow = () =>
 	Object.fromEntries(
@@ -572,7 +587,7 @@ const marksByRow = () =>
 const sendGradeMutation = useFrappeMutation({ run: sendGrade })
 
 const saveSubmission = (opts = {}) => {
-	if (isOwnSubmission.value || !canGrade.value || !submissionDetails.doc) return
+	if (!canGrade.value || !submissionDetails.doc) return
 	// Silent autosaves still run so the unmount flush is never dropped.
 	if (!opts.silent && grading.value) return
 	const sent = marksByRow()
@@ -580,7 +595,8 @@ const saveSubmission = (opts = {}) => {
 	sendGradeMutation.run(params, {
 		onSuccess({ message: doc }) {
 			const typed = marksByRow()
-			setSubmissionDoc(doc)
+			// The grading answer names the member by username only.
+			setSubmissionDoc({ ...doc, member: submissionDetails.doc.member })
 			// A mark typed while this was saving is kept, and saved next.
 			const pending = submissionDetails.doc.result.filter(
 				(row) => row.name in sent && typed[row.name] !== sent[row.name]

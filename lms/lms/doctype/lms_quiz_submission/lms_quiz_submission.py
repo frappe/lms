@@ -12,6 +12,7 @@ from frappe.utils import cint
 
 from lms.lms.access.submission import (
 	assessment_submission_has_permission,
+	can_grade_own,
 	get_submission_scope,
 	require_grader,
 	set_submission_scope,
@@ -71,7 +72,7 @@ class LMSQuizSubmission(Document):
 		self.set_percentage()
 
 	def validate_grading(self) -> None:
-		"""Only a reviewer of the submission changes its marks, never their own, and only
+		"""Only a reviewer of the submission changes its marks, and only
 		on open-ended answers."""
 		stored = {row.name: row for row in self.get_doc_before_save().result}
 		changed = [
@@ -128,7 +129,7 @@ class LMSQuizSubmission(Document):
 			if name not in rows:
 				frappe.throw(_("Only open-ended answers are graded by hand."))
 			rows[name].marks = cint(value)
-		# nosemgrep: lms-unjustified-ignore-permissions - validate_grading allows only a reviewer who is not the member; staff hold no write DocPerm here
+		# nosemgrep: lms-unjustified-ignore-permissions - validate_grading allows only a grader of this submission; staff hold no write DocPerm here
 		self.save(ignore_permissions=True)
 
 	def get_quiz_setting(self, field: str) -> Any:
@@ -265,8 +266,8 @@ class MaximumAttemptsExceededError(frappe.DuplicateEntryError):
 
 @frappe.whitelist(methods=["POST"])
 def grade_quiz_submission(submission: str, marks: dict[str, int]) -> dict:
-	"""Grade the open-ended answers of a submission: marks by result row. For its reviewers,
-	never its own member. Returns the saved submission."""
+	"""Grade the open-ended answers of a submission: marks by result row. For its reviewers.
+	Returns the saved submission."""
 	doc = frappe.get_doc("LMS Quiz Submission", submission)
 	doc.grade(marks)
 	doc.apply_fieldlevel_read_permissions()
@@ -274,6 +275,19 @@ def grade_quiz_submission(submission: str, marks: dict[str, int]) -> dict:
 	submission = without_user_ids(doc.as_dict())
 	submission["username"] = frappe.db.get_value("User", submission.pop("member"), "username")
 	return submission
+
+
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def can_grade_own_submission(submission: str) -> bool:
+	"""Whether the caller may grade this submission of their own."""
+	own = frappe.db.get_value(
+		"LMS Quiz Submission",
+		{"name": submission, "member": frappe.session.user},
+		["quiz", "course", "batch"],
+		as_dict=True,
+	)
+	return bool(own) and can_grade_own("LMS Quiz Submission", own)
 
 
 # email-ids: learners may list their attempts through REST again once no user ID is an email.

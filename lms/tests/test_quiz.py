@@ -20,6 +20,7 @@ from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import (
 )
 from lms.lms.doctype.lms_quiz_submission.lms_quiz_submission import (
 	MaximumAttemptsExceededError,
+	can_grade_own_submission,
 	grade_quiz_submission,
 )
 from lms.lms.quizzes.grading import answer_similarity, check_input_answers
@@ -369,7 +370,7 @@ class TestOpenEndedGrading(QuizTestCase):
 		self.assertTrue(self.answer(self.student, answer=["<img" * 60_000])["submission"])
 		self.assertLess(time.monotonic() - started, 3)
 
-	def test_only_an_evaluator_of_the_course_grades_and_never_their_own(self):
+	def test_only_an_evaluator_of_the_course_grades_and_their_own_as_its_staff(self):
 		"""C-2: only System Manager could grade."""
 		submission = self.answer(self.student)["submission"]
 		for grader in (self.other_instructor, self.student):
@@ -390,8 +391,12 @@ class TestOpenEndedGrading(QuizTestCase):
 		frappe.set_user("Administrator")
 		self._create_enrollment(self.instructor, self.course)
 		own = self.answer(self.instructor)["submission"]
-		with self.assertRaises(frappe.PermissionError):
-			self.grade(self.instructor, own, 5)
+		self.assertEqual(self.grade(self.instructor, own, 5)["score"], 5)
+		self.assertTrue(can_grade_own_submission(own))
+		self.assertFalse(can_grade_own_submission(submission))
+		own = self.answer(self.student)["submission"]
+		with self.assertRaisesRegex(frappe.PermissionError, "your own submission"):
+			self.grade(self.student, own, 5)
 
 	def test_a_moderator_grades_through_a_generic_save_and_the_same_rules_apply(self):
 		moderator = self._user("Moderator", Role.MODERATOR)
