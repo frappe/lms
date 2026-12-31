@@ -470,6 +470,29 @@ class TestPaymentCallback(PaymentTestCase):
 		self.assertEqual(self.paid(payment), 1)
 		self.assertTrue(frappe.db.exists("LMS Enrollment", {"member": self.buyer, "course": self.course}))
 
+	def test_a_gateways_answer_does_not_change_the_charge_that_was_requested(self):
+		frappe.set_user(self.buyer)
+		payment = self.payment()
+		name = record_gateway_request(payment, amount=1).name
+		request = frappe.get_doc("Integration Request", name)
+		with patch.object(frappe.db, "commit"):  # it would end the test's savepoint
+			request.update_status({"amount": PRICE, "payment": "another", "token": "t"}, "Completed")
+		data = frappe.parse_json(frappe.db.get_value("Integration Request", name, "data"))
+		self.assertEqual((data["amount"], data["payment"], data["token"]), (1, payment.name, "t"))
+		self.callback(payment, payment_gateway="Paytm", razorpay_payment_id=None)
+		frappe.set_user("Administrator")
+		self.assertEqual(self.paid(payment), 0)
+
+	def test_a_request_without_a_charge_gains_none_later_but_razorpay_keeps_its_paise(self):
+		payment = self.payment()
+		for gateway, stored in (("Stripe", {}), ("Razorpay", {"amount": PRICE * 100})):
+			request = record_gateway_request(payment, gateway=gateway)
+			request.db_set("data", "{}")
+			with self.subTest(gateway=gateway), patch.object(frappe.db, "commit"):
+				request.reload()
+				request.update_status({"amount": PRICE * 100}, "Queued")
+				self.assertEqual(frappe.parse_json(request.data), stored)
+
 	def test_a_checkout_page_charge_must_cover_the_price(self):
 		"""The page posts the amount the gateway charges, so a buyer could pay a fraction."""
 		for amount, paid in ((PRICE, 1), (1, 0), (f"{PRICE - 0.001:.3f}", 0)):

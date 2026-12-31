@@ -5,6 +5,7 @@ import json
 import time
 
 import frappe
+from frappe.model.document import Document
 from frappe.utils import flt
 
 from lms.lms.payments.enrollment import complete_enrollment
@@ -122,6 +123,34 @@ def is_payment_for_this_checkout(data: dict, doctype: str, docname: str) -> bool
 	return verify_razorpay_payment(data, payment)
 
 
+# What a checkout asked its gateway to charge, and what for.
+CHARGE_FIELDS = ("amount", "currency", "payment", "reference_doctype", "reference_docname")
+
+
+def keep_requested_charge(doc: Document, method: str | None = None) -> None:
+	"""Integration Request: a gateway adds its answers to a checkout's request. The charge itself
+	stays as first written, since `verify_gateway_request` compares it with the price."""
+	before = doc.get_doc_before_save()
+	if not before or before.reference_doctype not in ("LMS Course", "LMS Batch"):
+		return
+	# Razorpay stores the amount again in paise to capture it, and answers for its own payments.
+	if before.integration_request_service == "Razorpay":
+		return
+	requested, updated = parse_request(before.data), parse_request(doc.data)
+	kept = {field: value for field, value in updated.items() if field not in CHARGE_FIELDS}
+	kept.update({field: requested[field] for field in CHARGE_FIELDS if field in requested})
+	if kept != updated:
+		doc.data = frappe.as_json(kept)
+
+
+def parse_request(data: str | None) -> dict:
+	try:
+		request = json.loads(data or "{}")
+	except ValueError:
+		return {}
+	return request if isinstance(request, dict) else {}
+
+
 def verify_gateway_request(data: dict, payment: dict) -> bool:
 	"""The checkout page sends the amount it wants charged, and the gateway charges
 	exactly what its Integration Request records. That request turns Completed only
@@ -159,11 +188,8 @@ def get_completed_request(payment: dict) -> dict | None:
 		limit=20,
 	)
 	for raw in rows:
-		try:
-			request = json.loads(raw or "{}")
-		except ValueError:
-			continue
-		if not isinstance(request, dict) or "razorpay_payment_id" in request:
+		request = parse_request(raw)
+		if "razorpay_payment_id" in request:
 			continue
 		if request.get("payment") == payment.name:
 			return request

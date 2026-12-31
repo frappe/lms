@@ -212,6 +212,7 @@ doc_events = {
 		]
 	},
 	"ToDo": {"validate": "lms.lms.learner_access.refuse_learner_assignment"},
+	"Integration Request": {"validate": "lms.lms.payments.callbacks.keep_requested_charge"},
 	"DocShare": {
 		"validate": [
 			"lms.lms.learner_access.refuse_learner_share",
