@@ -37,9 +37,13 @@ COURSE_OWNED_DOCTYPES = (
 	"Related Courses",
 )
 
+# Counted by the hourly jobs and the enrollment hook.
+SERVER_COUNTED_FIELDS = ("enrollments", "lessons", "rating", "notification_sent")
+
 
 class LMSCourse(Document):
 	def validate(self):
+		self.keep_server_counted_fields()
 		self.validate_published()
 		self.warn_quizzes_without_questions()
 		self.validate_instructors()
@@ -52,6 +56,11 @@ class LMSCourse(Document):
 		validate_attachable_file(self, "image")
 		self.image = validate_image(self.image)
 		self.validate_card_gradient()
+
+	def keep_server_counted_fields(self):
+		stored = self.get_doc_before_save()
+		for field in SERVER_COUNTED_FIELDS:
+			self.set(field, stored.get(field) if stored else 0)
 
 	def validate_published(self):
 		if not self.published:
