@@ -19,6 +19,7 @@ from frappe.integrations.frappe_providers.frappecloud_billing import (
 	current_site_info,
 	is_fc_site,
 )
+from frappe.permissions import AUTOMATIC_ROLES
 from frappe.rate_limiter import rate_limit
 from frappe.translate import get_all_translations, get_user_lang
 from frappe.utils import (
@@ -2949,7 +2950,10 @@ def update_member(member: str, profile: dict | str) -> dict:
 	check_can_manage_member(member)
 
 	user = frappe.get_doc("User", member)
+	numbers = get_phone_numbers(user)
 	set_member_profile(user, profile)
+	if get_phone_numbers(user) != numbers:
+		check_can_change_phone(member)
 	# nosemgrep: lms-unjustified-ignore-permissions - Moderators edit only the profile fields above, never a System Manager's
 	user.save(ignore_permissions=True)
 	return {"name": user.name, "full_name": user.full_name}
@@ -2960,6 +2964,21 @@ def set_member_profile(user, profile: dict | str | None):
 	profile = frappe.parse_json(profile) or {}
 	user.update({field: profile[field] for field in MEMBER_PROFILE_FIELDS if field in profile})
 	user.bio = sanitize_rich_text(user.bio)
+
+
+def get_phone_numbers(user) -> tuple:
+	return (user.phone or "", user.mobile_no or "")
+
+
+def check_can_change_phone(member: str):
+	"""Login codes can go to these numbers, so a Moderator changes them only for a
+	member whose roles are Learning's or the Moderator's own."""
+	if is_site_administrator():
+		return
+	if set(frappe.get_roles(member)) - set(frappe.get_roles()) - set(LMS_ROLES) - set(AUTOMATIC_ROLES):
+		frappe.throw(
+			_("Only a System Manager can change the phone numbers of this account."), frappe.PermissionError
+		)
 
 
 def check_can_manage_member(member: str):
