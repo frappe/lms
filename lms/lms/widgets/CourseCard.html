@@ -8,18 +8,18 @@
 {% endif %}
 
 
-<div class="common-card-style course-card" data-course="{{ course.name }}" data-rating="{{ course.avg_rating }}"
+<div class="common-card-style course-card" data-course="{{ course.name | e }}" data-rating="{{ course.avg_rating }}"
     data-enrollment="{{ course.enrollment_count }}" data-creation="{{ course.creation }}">
 
     <div class="course-image {% if not course.image %} default-image {% endif %}"
     {% if course.image %} style="background-image: url( {{ course.image | urlencode }} );" {% endif %}>
         <div class="course-tags">
         {% for tag in frappe.db.get_value("LMS Course", course.name, "tags").split(",") %}
-            <div class="course-card-pills">{{ tag }}</div>
+            <div class="course-card-pills">{{ tag | e }}</div>
         {% endfor %}
         </div>
         {% if not course.image %}
-            <div class="default-image-text">{{ course.title[0] }}</div>
+            <div class="default-image-text">{{ course.title[0] | e }}</div>
         {% endif %}
     </div>
 
@@ -61,11 +61,11 @@
         </div>
 
         <div class="course-card-title">
-            {{ course.title }}
+            {{ course.title | e }}
         </div>
 
         <div class="short-introduction">
-            {{ course.short_introduction }}
+            {{ course.short_introduction | e }}
         </div>
 
         {% if membership and not is_instructor(course.name) and not read_only %}
@@ -83,6 +83,8 @@
             <div class="course-card-instructors">
                 {% set instructors = get_instructors("LMS Course", course.name) %}
                 {% set ins_len = instructors | length %}
+                {# A full name may be stored escaped already: striptags undoes that. #}
+                {% set names = instructors | map(attribute="full_name") | map("striptags") | list %}
                 {% for instructor in instructors %}
                 {% if ins_len > 1 and loop.index == 1 %}
                 <div class="avatar-group overlap">
@@ -93,15 +95,15 @@
                 </div>
                 {% endif %}
                 {% endfor %}
-                <a class="button-links" href="{{ get_lms_route('users/' ~ instructors[0].username) }}">
+                <a class="button-links" href="{{ get_lms_route('users/' ~ instructors[0].username) | e }}">
                     <span class="course-instructor">
                     {% if ins_len == 1 %}
-                        {{ instructors[0].full_name }}
+                        {{ names[0] | e }}
                     {% elif ins_len == 2 %}
-                        {{ instructors[0].full_name.split(" ")[0] }} and {{ instructors[1].full_name.split(" ")[0] }}
+                        {{ names[0].split(" ")[0] | e }} and {{ names[1].split(" ")[0] | e }}
                     {% else %}
                         {% set suffix = "other" if ins_len - 1 == 1 else "others"  %}
-                        {{ instructors[0].full_name.split(" ")[0] }} and {{ ins_len - 1 }} {{ suffix }}
+                        {{ names[0].split(" ")[0] | e }} and {{ ins_len - 1 }} {{ suffix }}
                     {% endif %}
                     </span>
                 </a>
@@ -117,7 +119,7 @@
         </div>
 
         {% if read_only %}
-            <a class="stretched-link" href="/courses/{{ course.name }}"></a>
+            <a class="stretched-link" href="/courses/{{ course.name | e }}"></a>
 		{% else %}
             {% if progress != 100 and membership and not course.upcoming %}
 
@@ -125,10 +127,10 @@
 
 				{% set query_parameter = "?batch=" + membership.batch_old if membership.batch_old else "" %}
 
-				<a class="stretched-link" href="{{ get_lesson_url(course.name, lesson_index) }}{{ query_parameter }}"></a>
+				<a class="stretched-link" href="{{ get_lesson_url(course.name, lesson_index) | e }}{{ query_parameter | e }}"></a>
 
 			{% else %}
-				<a class="stretched-link" href="{{ get_lms_route('courses/' ~ course.name) }}"></a>
+				<a class="stretched-link" href="{{ get_lms_route('courses/' ~ course.name) | e }}"></a>
             {% endif %}
         {% endif %}
     </div>

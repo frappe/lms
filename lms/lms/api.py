@@ -65,7 +65,7 @@ from lms.lms.doctype.course_lesson.course_lesson import save_progress
 from lms.lms.doctype.lms_certificate.lms_certificate import evaluates_certificate, get_latest_certificate
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import can_evaluate
 from lms.lms.html_sanitizer import sanitize_rich_text
-from lms.lms.permissions import is_site_administrator
+from lms.lms.permissions import can_author_course, can_instruct_batch, is_site_administrator
 from lms.lms.utils import (
 	LMS_ROLES,
 	attach_file_to_doc,
@@ -3016,6 +3016,11 @@ def capture_user_persona(responses: str):
 
 @frappe.whitelist()
 def get_meta_info(type: str, route: str):
+	"""The meta tags of a course or batch page, for those who may edit them; [] for others,
+	since a batch's evaluators open its form too."""
+	if not can_edit_meta_tags(type, route):
+		return []
+
 	if frappe.db.exists("Website Meta Tag", {"parent": f"{type}/{route}"}):
 		meta_tags = frappe.get_all(
 			"Website Meta Tag",
@@ -3097,15 +3102,16 @@ def create_meta_tag(tag_properties: dict):
 	new_tag.insert(ignore_permissions=True)
 
 
-def validate_meta_data_permissions(meta_type: str, route: str):
+def can_edit_meta_tags(meta_type: str, route: str) -> bool:
 	if meta_type == "courses":
-		allowed = can_modify_course(route)
-	elif meta_type == "batches":
-		allowed = can_modify_batch(route)
-	else:
-		allowed = False
+		return can_author_course(route)
+	if meta_type == "batches":
+		return can_instruct_batch(route)
+	return False
 
-	if not allowed:
+
+def validate_meta_data_permissions(meta_type: str, route: str):
+	if not can_edit_meta_tags(meta_type, route):
 		frappe.throw(_("You do not have permission to update meta tags."))
 
 
