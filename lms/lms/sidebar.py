@@ -209,7 +209,7 @@ def sidebar_row_target(row: frappe._dict) -> str | None:
 
 # nosemgrep: security.guest-whitelisted-method - the sidebar every visitor sees; guests get a bare [] when guest access is off
 @frappe.whitelist(allow_guest=True, methods=["GET"])
-@rate_limit(limit=20000, seconds=60 * 60)
+@rate_limit(limit=20000, seconds=60 * 60, user_based=True)
 @guest_access_required(list)
 def get_sidebar_settings() -> SidebarSettings | list:
 	"""The sidebar rows, resolved, for anyone; a hidden row carries no target."""

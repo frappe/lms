@@ -23,7 +23,7 @@ MAX_CHART_PERIODS = 366
 
 # nosemgrep: security.guest-whitelisted-method - site-wide counts of published courses, served to guests only when guest access is on.
 @frappe.whitelist(allow_guest=True, methods=["GET"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(list)
 def get_chart_data(
 	chart_name: str,
@@ -125,7 +125,7 @@ def get_chart_rows(
 
 # nosemgrep: security.guest-whitelisted-method - site-wide counts of published courses, served to guests only when guest access is on.
 @frappe.whitelist(allow_guest=True, methods=["GET"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(list)
 def get_course_completion_data() -> list[dict]:
 	"""Learners' enrollments in published courses, completed and in progress."""
@@ -141,7 +141,7 @@ def get_course_completion_data() -> list[dict]:
 
 # nosemgrep: security.guest-whitelisted-method - site-wide counts, served to guests only when guest access is on.
 @frappe.whitelist(allow_guest=True, methods=["GET"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(dict)
 def get_totals() -> dict:
 	"""Learner enrollments and completions in published courses, live courses, users and certificates."""

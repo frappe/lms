@@ -9,6 +9,7 @@ from typing import TypedDict, cast
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, get_datetime, now_datetime
 
 from lms.lms.access.assessment import can_access_quiz, can_administer_assessment
@@ -157,6 +158,12 @@ def draw_questions(quiz: dict) -> list[str]:
 	return questions
 
 
+# Counted when an attempt is made: opening a quiz again resumes the open one.
+@rate_limit(key="quiz", limit=30, seconds=60 * 60, user_based=True)
+def count_quiz_attempt() -> None:
+	"""Refuse a user's 31st attempt at one quiz in an hour."""
+
+
 def new_attempt(quiz: str) -> LMSQuizAttempt:
 	"""Draw the caller's questions and start the clock, inside the schedule and the attempt limit."""
 	details = cast(
@@ -195,6 +202,9 @@ def new_attempt(quiz: str) -> LMSQuizAttempt:
 			),
 			MaximumAttemptsExceededError,
 		)
+	# The counter's key. The database finds a quiz by its name in any case.
+	frappe.form_dict.quiz = details.name
+	count_quiz_attempt()
 	minutes = cint(details.duration)
 	deadline = now_datetime() + timedelta(minutes=minutes) if minutes else None
 	if deadline and details.enable_scheduling and details.schedule_end:

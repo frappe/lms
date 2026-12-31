@@ -24,7 +24,7 @@ from lms.lms.utils import guest_access_required
 
 # nosemgrep: security.guest-whitelisted-method - the batch list's own guest grant; guests are served only when guest access is on, and only category names of published batches.
 @frappe.whitelist(allow_guest=True, methods=["POST"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(list)
 def get_batch_categories(filters: dict | None = None) -> list:
 	"""The categories of the batches a list tab holds, from the filters `get_batches` takes.
@@ -52,7 +52,7 @@ def get_batch_categories(filters: dict | None = None) -> list:
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - guests are served only when guest access is on.
 @frappe.whitelist(allow_guest=True, methods=["POST"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(list)
 def get_batches(
 	filters: dict | None = None,
@@ -89,7 +89,7 @@ def get_batches(
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - guests are served only when guest access is on.
 @frappe.whitelist(allow_guest=True, methods=["POST"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(int)
 def get_batch_count(filters: dict | None = None) -> int:
 	"""How many batches the same filters `get_batches` takes actually match.

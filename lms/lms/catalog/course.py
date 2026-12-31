@@ -12,7 +12,7 @@ from lms.lms.utils import answers_as_student, can_read_course, guest_access_requ
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - guests are served only when guest access is on.
 @frappe.whitelist(allow_guest=True, methods=["GET"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(dict)
 @answers_as_student("LMS Course")
 def get_course_details(course: str, student_view: str | None = None) -> CourseDetails:
@@ -29,7 +29,7 @@ def get_course_details(course: str, student_view: str | None = None) -> CourseDe
 
 # nosemgrep: security.guest-whitelisted-method - can_read_course gates it, and guests are served only when guest access is on.
 @frappe.whitelist(allow_guest=True, methods=["GET"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(list)
 def get_related_courses(course: str) -> list[dict]:
 	"""Cards of the related courses the caller may read, for a course they may read."""

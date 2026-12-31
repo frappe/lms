@@ -17,6 +17,12 @@ from lms.lms.locking import locked_count
 MAX_APPLICATIONS_PAGE = 100
 
 
+# Each application emails the job's poster.
+@rate_limit(limit=30, seconds=60 * 60, user_based=True)
+def count_job_application() -> None:
+	"""Refuse a user's 31st application in an hour."""
+
+
 class LMSJobApplication(Document):
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
@@ -46,6 +52,8 @@ class LMSJobApplication(Document):
 
 	def after_insert(self) -> None:
 		self.validate_against_committed_rows()
+		if self.user == frappe.session.user:
+			count_job_application()
 		outgoing_email_account = frappe.get_cached_value(
 			"Email Account", {"default_outgoing": 1, "enable_outgoing": 1}, "name"
 		)
@@ -167,7 +175,7 @@ def get_applications(job: str, search: str | None = None, page_length: int = 24)
 
 @allow_learners
 @frappe.whitelist(methods=["POST"])
-@rate_limit(limit=60, seconds=60 * 60)
+@rate_limit(limit=60, seconds=60 * 60, user_based=True)
 def email_applicant(application: str, subject: str, message: str) -> str:
 	"""Email an applicant as the job's poster or a Moderator. The address is looked up here,
 	so the caller never holds it, and the mail goes to nobody else."""

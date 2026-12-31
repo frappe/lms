@@ -123,7 +123,7 @@ def get_billing_details(kind: Kind, name: str) -> BillingDetails:
 @allow_learners
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
-@rate_limit(limit=120, seconds=60 * 60)
+@rate_limit(limit=120, seconds=60 * 60, user_based=True)
 def get_order_summary(
 	kind: Kind, name: str, coupon: str | None = None, country: str | None = None
 ) -> OrderSummary:
@@ -135,7 +135,7 @@ def get_order_summary(
 
 @allow_learners
 @frappe.whitelist(methods=["POST"])
-@rate_limit(limit=120, seconds=60 * 60)
+@rate_limit(limit=120, seconds=60 * 60, user_based=True)
 def checkout(
 	kind: Kind, name: str, address: dict, coupon: str | None = None, expected_total: float | None = None
 ) -> str:

@@ -20,7 +20,7 @@ def get_file_info(file_url: str) -> dict:
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - returns the site name and logos every public page already shows
 @frappe.whitelist(allow_guest=True, methods=["GET"])
-@rate_limit(limit=20000, seconds=60 * 60)
+@rate_limit(limit=20000, seconds=60 * 60, user_based=True)
 def get_branding() -> dict:
 	"""The site's name and logos from Website Settings."""
 	fields = ["app_name"]
@@ -82,7 +82,7 @@ def get_app_logo_icons() -> list[dict]:
 
 # nosemgrep: security.guest-whitelisted-method - the manifest is public by design and reads only Website Settings branding.
 @frappe.whitelist(allow_guest=True, methods=["GET"])
-@rate_limit(limit=20000, seconds=60 * 60)
+@rate_limit(limit=20000, seconds=60 * 60, user_based=True)
 def get_pwa_manifest() -> Response:
 	"""Web app manifest for installing the LMS as a PWA."""
 	title = frappe.db.get_single_value("Website Settings", "app_name") or "Frappe Learning"

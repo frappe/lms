@@ -72,6 +72,9 @@ class JobOpportunity(Document):
 	def before_insert(self) -> None:
 		# Here, not in save_job_opportunity: the job-opportunity web form inserts posts too.
 		frappe.only_for([*STAFF_ROLES, Role.STUDENT], message=True)
+
+	def after_insert(self) -> None:
+		# Once saved, or three mistakes in the form would use up the hour.
 		if not Member().is_moderator:
 			count_job_post()
 
@@ -169,7 +172,7 @@ def count_applicants(jobs: list[str]) -> dict[str, int]:
 
 # nosemgrep: security.guest-whitelisted-method - guests see only open posts, and none when guest access is off.
 @frappe.whitelist(allow_guest=True, methods=["GET"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 def get_job_details(job: str) -> dict | None:
 	"""A job post, for anyone who may see it: open posts, or closed ones to their poster and Moderators."""
 	if not isinstance(job, str):
@@ -186,7 +189,7 @@ def get_job_details(job: str) -> dict | None:
 
 # nosemgrep: security.guest-whitelisted-method - guests are served only when guest access is on.
 @frappe.whitelist(allow_guest=True, methods=["POST"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(list)
 def get_job_opportunities(
 	filters: dict | None = None,
@@ -222,7 +225,7 @@ def get_job_opportunities(
 
 # nosemgrep: security.guest-whitelisted-method - guests are served only when guest access is on.
 @frappe.whitelist(allow_guest=True, methods=["POST"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(int)
 def get_job_opportunities_count(filters: dict | None = None, or_filters: dict | None = None) -> int:
 	"""How many posts get_job_opportunities lists for the same filters."""
@@ -243,9 +246,9 @@ def get_job_form(job: str) -> dict:
 
 
 # Each new post emails every System Manager.
-@rate_limit(limit=10, seconds=60 * 60, user_based=True)
+@rate_limit(limit=3, seconds=60 * 60, user_based=True)
 def count_job_post() -> None:
-	"""Refuse a user's 11th job post in an hour."""
+	"""Refuse a user's 4th job post in an hour."""
 
 
 # email-ids: learners may post through frappe.client again once they hold DocPerms on Job Opportunity.
