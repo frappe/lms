@@ -245,6 +245,8 @@ def send_confirmation_email(doc: Document | str) -> None:
 	"""Send an enrollment's confirmation mail once, from its Desk button."""
 	if isinstance(doc, str):
 		name = frappe.parse_json(doc).get("name")
+		if not isinstance(name, str):
+			frappe.throw(_("Enrollment name must be a string."))
 		doc = frappe.get_doc("LMS Batch Enrollment", name)
 
 	is_admin = is_batch_staff(doc.batch)
