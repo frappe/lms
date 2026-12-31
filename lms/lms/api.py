@@ -68,6 +68,11 @@ from lms.lms.doctype.course_lesson.course_lesson import save_progress
 from lms.lms.doctype.lms_batch.lms_batch import is_enrollment_open
 from lms.lms.doctype.lms_certificate.lms_certificate import evaluates_certificate, get_latest_certificate
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import can_evaluate
+from lms.lms.doctype.lms_video_watch_duration.lms_video_watch_duration import (
+	MAX_VIDEOS,
+	get_lesson_text,
+	is_in_lesson,
+)
 from lms.lms.embeds import get_embed_config
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.people import forget_evaluator, is_grader
@@ -3509,7 +3514,13 @@ def track_video_watch_duration(lesson: str, videos: list):
 	if not isinstance(videos, list):
 		videos = json.loads(videos)
 
+	if len(videos) > MAX_VIDEOS:
+		frappe.throw(_("Send at most {0} videos.").format(MAX_VIDEOS))
+
+	lesson_text = get_lesson_text(lesson)
 	for video in videos:
+		if not is_in_lesson(video.get("source"), lesson_text):
+			continue
 		filters = {
 			"lesson": lesson,
 			"source": video.get("source"),
