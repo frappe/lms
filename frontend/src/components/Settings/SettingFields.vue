@@ -149,7 +149,8 @@
 								:is="controlOf(field)"
 								v-else
 								:key="field.name"
-								v-model="data[field.name]"
+								:model-value="data[field.name]"
+								@update:model-value="(value) => setValue(field, value)"
 								v-bind="controlProps(field)"
 								:required="field.reqd"
 								class="w-48"
@@ -167,7 +168,7 @@
 import { Button, FileUploader, FormControl, Password, Select } from 'frappe-ui'
 import SettingsCodeField from '@/components/Layouts/SettingsCodeField.vue'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
-import { watch } from 'vue'
+import { inject, watch } from 'vue'
 import { validateFile } from '@/utils'
 import Link from '@/components/Controls/Link.vue'
 import { seedCheckboxDefaults } from '@/components/Settings/mobileSettings'
@@ -189,6 +190,8 @@ import { safeUrl } from '@/utils/safeUrl'
 const controlOf = (field) =>
 	field.type === 'password' ? Password : FormControl
 
+const user = inject('$user', null)
+
 const controlProps = (field) =>
 	field.type === 'password'
 		? {}
@@ -197,7 +200,18 @@ const controlProps = (field) =>
 				rows: field.rows,
 				options: field.options,
 				min: field.min,
+				disabled: field.systemManagerOnly && !user?.data?.is_system_manager,
 		  }
+
+// A stored secret loads as asterisks: what is typed after them is the new one,
+// and asterisks alone are no secret.
+const setValue = (field, value) => {
+	if (field.type === 'password' && typeof value === 'string') {
+		if (/^\*+$/.test(value)) return
+		value = value.replace(/^\*+/, '')
+	}
+	props.data[field.name] = value
+}
 
 const props = defineProps({
 	sections: {

@@ -180,6 +180,7 @@ export const settingsStructure = [
 										name: 'livecode_url',
 										doctype: 'Livecode URL',
 										type: 'text',
+										systemManagerOnly: true,
 										description:
 											'https://docs.frappe.io/learning/falcon-self-hosting-guide',
 									},

@@ -1954,24 +1954,18 @@ def get_payment_gateway_details(payment_gateway: str):
 	frappe.only_for("Moderator")
 	gateway = frappe.get_doc("Payment Gateway", payment_gateway)
 
-	if gateway.gateway_controller is None:
-		try:
-			data = frappe.get_doc(f"{payment_gateway} Settings").as_dict()
-			meta = frappe.get_meta(f"{payment_gateway} Settings").fields
-			doctype = f"{payment_gateway} Settings"
-			docname = f"{payment_gateway} Settings"
-		except Exception:
-			frappe.throw(_("{0} Settings not found").format(payment_gateway))
-	else:
-		try:
-			data = frappe.get_doc(gateway.gateway_settings, gateway.gateway_controller).as_dict()
-			meta = frappe.get_meta(gateway.gateway_settings).fields
-			doctype = gateway.gateway_settings
-			docname = gateway.gateway_controller
-		except Exception:
-			frappe.throw(_("{0} Settings not found").format(payment_gateway))
+	doctype = docname = f"{payment_gateway} Settings"
+	if gateway.gateway_controller is not None:
+		doctype = gateway.gateway_settings
+		docname = gateway.gateway_controller
 
-	gateway_fields = get_transformed_fields(meta, data)
+	if not frappe.db.exists("DocType", doctype) or not frappe.db.exists(doctype, docname):
+		frappe.throw(_("{0} Settings not found").format(payment_gateway))
+
+	settings = frappe.get_doc(doctype, docname)
+	settings.check_permission("read")
+	data = settings.as_dict()
+	gateway_fields = get_transformed_fields(settings.meta.fields, data)
 
 	return {
 		"fields": gateway_fields,

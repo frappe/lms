@@ -14,8 +14,16 @@ class LMSSettings(Document):
 		self.validate_google_settings()
 		self.validate_signup()
 		self.validate_contact_us_details()
+		self.validate_livecode_url()
 		self.validate_lesson_dwell_time()
 		self.validate_passing_needs_completion()
+
+	def validate_livecode_url(self):
+		before = self.get_doc_before_save()
+		if (self.livecode_url or "") == ((before and before.livecode_url) or ""):
+			return
+		# The server posts learners' code to this address, so the site administrator sets it.
+		frappe.only_for("System Manager")
 
 	def validate_lesson_dwell_time(self):
 		if cint(self.lesson_dwell_time) < 1:
