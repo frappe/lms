@@ -74,6 +74,7 @@ from lms.lms.utils import (
 	can_modify_course,
 	check_filter_value,
 	format_timezone,
+	get_attachable_file,
 	get_batch_details,
 	get_course_details,
 	get_editorjs_blocks,
@@ -89,6 +90,7 @@ from lms.lms.utils import (
 	has_moderator_role,
 	hide_user_emails,
 	prepare_inline_images,
+	read_file_bytes,
 	resolve_page_length,
 	resolve_user,
 )
@@ -388,41 +390,80 @@ def get_own_assignment_submission(assignment: str):
 	)
 
 
-@frappe.whitelist()
-def get_application_users(applications: list | str) -> list:
-	"""Applicant display details per application the caller may read. Applicants are
-	identified by application, not by email; send_job_application_email reaches them."""
-	if isinstance(applications, str):
-		applications = json.loads(applications)
-	if not isinstance(applications, list) or not all(isinstance(name, str) for name in applications):
-		frappe.throw(_("Applications must be a list of names."))
-	if not applications:
-		return []
-
-	visible = frappe.get_list(
-		"LMS Job Application",
-		filters={"name": ["in", applications]},
-		fields=["name", "user"],
-	)
-	if not visible:
-		return []
-
-	users = {
-		user.pop("name"): user
-		for user in frappe.get_all(
-			"User",
-			filters={"name": ["in", list({row.user for row in visible})]},
-			fields=["name", "username", "full_name", "user_image"],
+@frappe.whitelist(methods=["GET", "POST"])
+def get_job_applications(
+	filters: dict, start: int = 0, limit_start: int | None = None, limit_page_length: int | None = None
+) -> list[dict]:
+	"""Applications to a job the caller posted, newest first, with the applicants by name and
+	username. `filters` take the job and a search on those two."""
+	if limit_start is not None:
+		start = limit_start
+	application, user, query = get_job_application_query(filters)
+	return (
+		query.select(
+			application.name,
+			application.creation,
+			application.resume,
+			application.job_title,
+			user.username,
+			user.full_name,
+			user.user_image,
 		)
-	}
-	return [{"application": row.name, **users.get(row.user, {})} for row in visible]
+		.orderby(application.creation, order=frappe.qb.desc)
+		.orderby(application.name)
+		.offset(max(cint(start), 0))
+		.limit(resolve_page_length(limit_page_length))
+		.run(as_dict=True)
+	)
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def get_job_applications_count(filters: dict) -> int:
+	"""How many applications get_job_applications lists for the same filters."""
+	_application, _user, query = get_job_application_query(filters)
+	return query.select(fn.Count("*")).run()[0][0]
+
+
+def get_job_application_query(filters: dict):
+	job, search = filters.get("job"), filters.get("search")
+	check_posted_job(job)
+	application = frappe.qb.DocType("LMS Job Application")
+	user = frappe.qb.DocType("User")
+	query = (
+		frappe.qb.from_(application)
+		.join(user)
+		.on(user.name == application.user)
+		.where(application.job == job)
+	)
+	if search:
+		query = query.where(user.full_name.like(f"%{search}%") | user.username.like(f"%{search}%"))
+	return application, user, query
+
+
+@frappe.whitelist(methods=["GET"])
+def download_resume(application: str) -> None:
+	"""Send the job's poster an applicant's resume, a file only the applicant may read."""
+	doc = frappe.get_doc("LMS Job Application", application)
+	check_posted_job(doc.job)
+	resume = get_attachable_file(doc.resume, doc, doc.user)
+	if not resume:
+		frappe.throw(_("The resume could not be found."), frappe.DoesNotExistError)
+	resume_file = frappe.get_doc("File", resume.name)
+	frappe.local.response.update(
+		{"type": "download", "filename": resume_file.file_name, "filecontent": read_file_bytes(resume_file)}
+	)
+
+
+def check_posted_job(job: str) -> None:
+	if not isinstance(job, str) or not posted_job(job):
+		frappe.throw(_("Only the job's poster can read its applications."), frappe.PermissionError)
 
 
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=60, seconds=60 * 60)
 def send_job_application_email(application: str, subject: str, message: str):
-	"""Email an applicant, as the job's poster, with whom the application is shared. The
-	address is looked up here so the poster never holds it, and the mail goes to nobody else."""
+	"""Email an applicant as the job's poster or a Moderator. The address is looked up here,
+	so the caller never holds it, and the mail goes to nobody else."""
 	from frappe.core.doctype.communication.email import _make
 
 	for value in (application, subject, message):
@@ -432,8 +473,7 @@ def send_job_application_email(application: str, subject: str, message: str):
 	row = frappe.db.get_value("LMS Job Application", application, ["job", "user"], as_dict=True)
 	if not row or not posted_job(row.job):
 		frappe.throw(_("Only the job's poster can email an applicant."), frappe.PermissionError)
-	frappe.has_permission("LMS Job Application", "email", doc=application, throw=True)
-	return _make(
+	sent = _make(
 		doctype="LMS Job Application",
 		name=application,
 		recipients=row.user,
@@ -443,11 +483,13 @@ def send_job_application_email(application: str, subject: str, message: str):
 		now=True,
 		add_signature=False,
 	)
+	# Not its list of addresses that could not be reached.
+	return {"name": sent["name"]}
 
 
 def posted_job(job: str) -> bool:
-	"""Whether the caller posted `job`, or moderates the site."""
-	if has_moderator_role():
+	"""Whether the caller posted `job`, or sees every job."""
+	if sees_every_job():
 		return True
 	return bool(job) and frappe.db.get_value("Job Opportunity", job, "owner") == frappe.session.user
 
@@ -509,9 +551,10 @@ def get_job_opportunities(
 		return []
 
 	if limit_page_length is not None:
-		page_length = cint(limit_page_length)
+		page_length = limit_page_length
 	if limit_start is not None:
-		start = cint(limit_start)
+		start = limit_start
+	start, page_length = max(cint(start), 0), resolve_page_length(page_length, default=40)
 	filters, or_filters = sanitize_job_filters(filters, or_filters)
 
 	jobs = frappe.get_all(
@@ -1276,9 +1319,10 @@ def get_certified_participants(
 	limit_page_length: int = None,
 ):
 	if limit_page_length is not None:
-		page_length = cint(limit_page_length)
+		page_length = limit_page_length
 	if limit_start is not None:
-		start = cint(limit_start)
+		start = limit_start
+	start, page_length = max(cint(start), 0), resolve_page_length(page_length, default=40)
 	query = get_certification_query(filters)
 	query = query.orderby("issue_date", order=frappe.qb.desc).offset(start).limit(page_length)
 	participants = query.run(as_dict=True)

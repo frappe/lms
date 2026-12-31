@@ -23,8 +23,8 @@ def blank_pdf():
 
 
 class TestResumeAttachment(FrappeTestCase):
-	def test_the_employer_gets_the_resume_bytes(self):
-		"""Version-16's File.get_content returned this PDF as str, so the employer's copy
+	def test_the_poster_gets_the_resume_bytes_at_their_own_address(self):
+		"""Version-16's File.get_content returned this PDF as str, so the poster's copy
 		was re-encoded as UTF-8 and would not open."""
 		pdf = blank_pdf()
 		resume = frappe.get_doc(
@@ -45,10 +45,10 @@ class TestResumeAttachment(FrappeTestCase):
 		)
 		original_get_value = frappe.get_value
 
-		def get_value(doctype, *args, **kwargs):
+		def get_value(doctype, name, fieldname, **kwargs):
 			if doctype == "Job Opportunity":
-				return "employer@example.com"
-			return original_get_value(doctype, *args, **kwargs)
+				return "Administrator" if fieldname == "owner" else "typed-on-the-post@example.com"
+			return original_get_value(doctype, name, fieldname, **kwargs)
 
 		with (
 			patch.object(frappe, "get_value", get_value),
@@ -61,6 +61,9 @@ class TestResumeAttachment(FrappeTestCase):
 
 		attachment = sendmail.call_args.kwargs["attachments"][0]
 		self.assertEqual(attachment["fcontent"], pdf)
+		self.assertEqual(
+			sendmail.call_args.kwargs["recipients"], frappe.db.get_value("User", "Administrator", "email")
+		)
 
 
 # A worker that never reaches the barrier must not hang the whole suite.

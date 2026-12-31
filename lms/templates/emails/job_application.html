@@ -1,5 +1,5 @@
 <p>
-    {{ _("{0} has applied for the job position {1}").format(full_name, job_title) }}
+    {{ _("{0} has applied for the job position {1}").format(full_name | e, job_title | e) }}
 </p>
 <br>
 <p>
