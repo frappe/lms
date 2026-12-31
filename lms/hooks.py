@@ -323,6 +323,10 @@ scheduler_events = {
 # ------------------------------
 #
 override_whitelisted_methods = {
+	# One sign-up, so Frappe's keeps to the same limits, reply and log. The test module that
+	# imports it is importable as a method too.
+	"frappe.core.doctype.user.user.sign_up": "lms.lms.user.sign_up",
+	"frappe.core.doctype.user.test_user.sign_up": "lms.lms.user.sign_up",
 	# Finishes Google Calendar sign-in started from an evaluator's Slots tab.
 	"frappe.integrations.doctype.google_calendar.google_calendar.google_callback": "lms.lms.api.google_calendar_callback",
 	# The framework's setup password step saves through this, which also asks on Frappe Cloud v2

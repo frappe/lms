@@ -1,11 +1,15 @@
+import re
 import time
+from collections.abc import Callable
+from functools import wraps
 
 import frappe
 from frappe import _
 from frappe.model.naming import append_number_if_name_exists
 from frappe.rate_limiter import rate_limit
-from frappe.utils import cint, escape_html, random_string
+from frappe.utils import cint, escape_html, random_string, validate_email_address
 from frappe.website.utils import cleanup_page_name, is_signup_disabled
+from frappe.www.login import sanitize_redirect
 
 from lms.lms.uploads import is_learner_only
 from lms.lms.utils import get_country_code, get_lms_route, validate_image
@@ -14,7 +18,7 @@ from lms.lms.utils import get_country_code, get_lms_route, validate_image
 def validate_username_duplicates(doc, method):
 	while not doc.username or doc.username_exists():
 		doc.username = append_number_if_name_exists(
-			doc.doctype, cleanup_page_name(doc.full_name), fieldname="username"
+			doc.doctype, cleanup_page_name(doc.full_name) or "user", fieldname="username"
 		)
 	if " " in doc.username:
 		doc.username = doc.username.replace(" ", "")
@@ -38,19 +42,84 @@ def add_lms_student_role(doc, method):
 	doc.append_roles("LMS Student")
 
 
-def get_signup_limit() -> int:
-	"""Website Settings' sign-ups per minute, the field frappe develop limits its
-	own sign-up by; version-16 has no such field, so its sites get develop's default."""
-	return cint(frappe.db.get_single_value("Website Settings", "max_signups_per_minute")) or 500
+def get_hourly_signups() -> int:
+	"""Sign-ups accepted from one address in an hour. A school behind one address can
+	raise it with `lms_signups_per_hour` in its site config."""
+	return cint(frappe.conf.get("lms_signups_per_hour")) or 10
+
+
+def get_hourly_signup_attempts() -> int:
+	return 3 * get_hourly_signups()
+
+
+@rate_limit(limit=get_hourly_signups, seconds=60 * 60)
+def count_accepted_signup() -> None:
+	"""Refuse an address's 11th accepted sign-up in an hour, whether or not the account exists:
+	counting new accounts only would tell a guest which addresses have one."""
+
+
+def log_signup(subject: str, status: str, user: str = "Guest") -> None:
+	"""Deferred, so that the entry outlives the rollback of a refused request."""
+	frappe.get_doc(
+		{
+			"doctype": "Activity Log",
+			"subject": subject,
+			"status": status,
+			"user": user,
+			"ip_address": frappe.local.request_ip,
+		}
+	).deferred_insert()
+
+
+def log_refused_signup(email: str, error: Exception) -> None:
+	ip = frappe.local.request_ip
+	if isinstance(error, frappe.RateLimitExceededError):
+		# One entry an hour for each address, or a flood of sign-ups would flood the log.
+		key = frappe.cache.make_key(f"lms_signup_limit_logged:{ip}")
+		if not frappe.cache.set(key, 1, ex=60 * 60, nx=True):  # nosemgrep: frappe-cache-breaks-multitenancy
+			return
+	email = email.strip()
+	name, _at, domain = email.rpartition("@")
+	masked = f"{name[:1]}***@{domain}"[:140]
+	# Frappe's message for a malformed email quotes a part of it, escaped, which the mask would miss.
+	# Any other error, a database one say, can hold the form's values.
+	is_readable = isinstance(error, frappe.ValidationError) and not isinstance(
+		error, frappe.InvalidEmailAddressError
+	)
+	reason = str(error) if is_readable else type(error).__name__
+	if email:
+		reason = re.sub(re.escape(email), lambda _match: masked, reason, flags=re.IGNORECASE)
+	log_signup(escape_html(f"Sign-up refused for {masked}: {reason}"[:500]), "Failed")
+
+
+def logs_refusals(sign_up: Callable) -> Callable:
+	@wraps(sign_up)
+	def wrapper(email: str, *args, **kwargs):
+		try:
+			return sign_up(email, *args, **kwargs)
+		except Exception as error:
+			log_refused_signup(email, error)
+			raise
+
+	return wrapper
 
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
 @frappe.whitelist(allow_guest=True, methods=["POST"])
-@rate_limit(limit=lambda: get_signup_limit(), seconds=60)
-def sign_up(email: str, full_name: str, verify_terms: bool, user_category: str):
+@logs_refusals
+@rate_limit(limit=get_hourly_signup_attempts, seconds=60 * 60)
+def sign_up(
+	email: str,
+	full_name: str,
+	verify_terms: bool = False,
+	user_category: str = "",
+	redirect_to: str | None = None,
+) -> tuple[int, str]:
 	"""Answers the same for every address: an account's existence, and whether it
 	is disabled, are not for a guest to learn. No mail goes to an existing
-	address either: the sign-up limit is far looser than the reset limit."""
+	address either: the sign-up limit is far looser than the reset limit.
+
+	Also answers Frappe's own sign-up, whose form sends `redirect_to` and no terms or category."""
 	if is_signup_disabled():
 		frappe.throw(_("Sign Up is disabled"), title=_("Not Allowed"))
 
@@ -67,8 +136,17 @@ def sign_up(email: str, full_name: str, verify_terms: bool, user_category: str):
 			title=_("Temporarily Disabled"),
 		)
 
+	# Before the lookup too: only a new account would be refused for them.
+	first_name = validate_signup_form(full_name, user_category)
+	# A malformed email signs nobody up, so it must not use up an accepted sign-up.
+	validate_email_address(email, throw=True)
+	redirect_to = sanitize_redirect(redirect_to)
+	count_accepted_signup()
 	reply = signed_up_reply()
-	if frappe.db.get("User", {"email": email}):
+	# As Frappe stores it, or an address typed with a space would miss its account here.
+	email = email.strip().lower()
+	if existing := frappe.db.get("User", {"email": email}):
+		log_signup("Sign-up refused: the address has an account", "Failed", existing.name)
 		return reply
 
 	default_role = frappe.db.get_single_value("Portal Settings", "default_role")
@@ -80,7 +158,7 @@ def sign_up(email: str, full_name: str, verify_terms: bool, user_category: str):
 				{
 					"doctype": "User",
 					"email": email,
-					"first_name": escape_html(full_name),
+					"first_name": first_name,
 					"verify_terms": verify_terms,
 					"user_category": user_category,
 					"country": "",
@@ -98,6 +176,9 @@ def sign_up(email: str, full_name: str, verify_terms: bool, user_category: str):
 		except frappe.DuplicateEntryError:
 			# A concurrent signup for the same email won the race.
 			frappe.db.rollback()
+			# Frappe queues "already exists" for the page, which tells a guest of the account.
+			frappe.clear_messages()
+			log_signup("Sign-up refused: the address has an account", "Failed")
 			return reply
 		except frappe.QueryDeadlockError:
 			frappe.db.rollback()
@@ -106,7 +187,25 @@ def sign_up(email: str, full_name: str, verify_terms: bool, user_category: str):
 			time.sleep(0.1 * (attempt + 1))
 
 	set_country_from_ip(None, user.name)
+	if redirect_to:
+		frappe.cache.hset("redirect_after_login", user.name, redirect_to)
+	log_signup("Signed up", "Success", user.name)
 	return reply
+
+
+# The username is made from the name, and may get a number behind it in its 140 characters.
+MAX_NAME_LENGTH = 130
+
+
+def validate_signup_form(full_name: str, user_category: str) -> str:
+	"""Returns the name to store."""
+	first_name = escape_html(full_name.strip())
+	if not first_name or len(first_name) > MAX_NAME_LENGTH:
+		frappe.throw(_("Enter your name, in up to {0} characters.").format(MAX_NAME_LENGTH))
+	categories = (frappe.get_meta("User").get_options("user_category") or "").split("\n")
+	if user_category and user_category not in categories:
+		frappe.throw(_("Choose one of the listed categories."))
+	return first_name
 
 
 def signed_up_reply() -> tuple[int, str]:
