@@ -74,10 +74,10 @@ def get_next_in_turn(graders: list[str], batch: str) -> str:
 
 def get_all_slots(evaluator: str, start_date: date | str, end_date: date | str) -> list[frappe._dict]:
 	schedule = get_evaluator_schedule(evaluator)
-	unavailable_dates = get_unavailable_dates(evaluator)
 	all_slots = []
 	current_date = getdate(start_date)
 	end_date = getdate(end_date)
+	unavailable_dates = get_unavailable_dates(evaluator, current_date, end_date)
 
 	while current_date <= end_date:
 		if current_date in unavailable_dates:
@@ -206,12 +206,13 @@ def get_evaluator_availability(evaluator: str) -> frappe._dict:
 	)
 
 
-def get_unavailable_dates(evaluator: str) -> list[date]:
+def get_unavailable_dates(evaluator: str, start_date: date, end_date: date) -> list[date]:
+	"""The evaluator's days off from `start_date` to `end_date`."""
 	availability = get_evaluator_availability(evaluator)
 	unavailable_dates = []
 	if availability and availability.unavailable_from and availability.unavailable_to:
-		current_date = getdate(availability.unavailable_from)
-		end_date = getdate(availability.unavailable_to)
+		current_date = max(getdate(availability.unavailable_from), start_date)
+		end_date = min(getdate(availability.unavailable_to), end_date)
 
 		while current_date <= end_date:
 			unavailable_dates.append(current_date)

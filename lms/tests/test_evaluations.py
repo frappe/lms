@@ -1,4 +1,4 @@
-from unittest.mock import MagicMock, patch
+from unittest.mock import DEFAULT, MagicMock, patch
 from urllib.parse import parse_qs, urlsplit
 
 import frappe
@@ -104,6 +104,15 @@ class TestBookingGuards(BaseTestUtils):
 		with self.assertRaisesRegex(frappe.ValidationError, "unavailable from"):
 			self.book(date=monday, start_time="10:00:00", end_time="12:00:00")
 		self.assertTrue(self.book())
+
+	def test_only_the_days_asked_for_are_read_from_a_long_time_off(self):
+		time_off = {"unavailable_from": "1970-01-01", "unavailable_to": "9999-12-31"}
+		frappe.db.set_value("Evaluator Schedule", self.evaluator, time_off)
+		frappe.set_user(self.learner)
+		# One step per day: a longer walk runs out of steps.
+		steps = [DEFAULT] * 1000
+		with patch("lms.lms.evaluations.slots.add_days", wraps=add_days, side_effect=steps):
+			self.assertEqual(get_schedule(self.course), [])
 
 	def test_a_learner_books_no_more_evaluations_than_allowed(self):
 		frappe.db.set_value("LMS Course", self.course, "max_evaluations", 1)
