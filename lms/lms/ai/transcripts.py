@@ -278,9 +278,8 @@ def _fetch_vtt(url: str) -> str | None:
 		url = "https:" + url
 	try:
 		# The video's owner may set redirects on the address, so each step must be public.
-		response = public_web.fetch("GET", public_web.get_final_address(url), timeout=HTTP_TIMEOUT)
-	except frappe.ValidationError:
-		frappe.clear_last_message()
+		response = public_web.fetch("GET", url, allow_redirects=True, timeout=HTTP_TIMEOUT)
+	except (frappe.ValidationError, ValueError):  # not a public address, or no web address at all
 		return None
 	if not response.ok or "WEBVTT" not in response.text[:200]:
 		return None

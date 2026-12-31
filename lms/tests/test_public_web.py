@@ -3,6 +3,7 @@ import socket
 import subprocess
 import tempfile
 import unittest
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
@@ -21,29 +22,38 @@ def resolves_to(ip: str):
 class TestPublicWeb(UnitTestCase):
 	def test_an_internal_address_is_refused(self):
 		for ip in ("127.0.0.1", "10.0.0.5", "169.254.169.254", "100.64.0.1"):
-			with self.subTest(ip=ip), resolves_to(ip), self.assertRaises(frappe.ValidationError):
-				public_web.get_public_ip("https://example.com/")
+			with self.subTest(ip=ip), resolves_to(ip), patch.object(HTTPAdapter, "send") as send:
+				with self.assertRaises(frappe.ValidationError):
+					public_web.get_final_address("https://example.com/")
+				send.assert_not_called()
 
-	def test_the_request_goes_to_the_checked_address(self):
-		sent = []
-		response = requests.Response()
-		response.status_code = 200
+	def test_only_web_addresses_are_accepted(self):
+		for address in ("ftp://example.com/x", "https:example.com", "https://example..com"):
+			with self.subTest(address=address), self.assertRaises(frappe.ValidationError):
+				public_web.get_final_address(address)
 
-		def send(request, *args):
-			sent.append(request)
+	def test_a_redirect_is_followed_to_public_addresses_alone(self):
+		def lookup(host, *args, **kwargs):
+			ip = "10.0.0.5" if host == "inside.example.com" else "93.184.216.34"
+			return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 0))]
+
+		def send(request, **kwargs):
+			response = requests.Response()
+			response.request, response.url, response.raw = request, request.url, BytesIO()
+			response.status_code = 302 if request.url in leads_to else 200
+			response.headers["Location"] = leads_to.get(request.url, "")
 			return response
 
-		with resolves_to("93.184.216.34"), patch.object(HTTPAdapter, "send", side_effect=send):
-			public_web.fetch("GET", "https://example.com/page")
-			# A later lookup that answers otherwise changes nothing: the address is pinned.
-			with resolves_to("127.0.0.1"):
-				adapter = public_web.PinnedAdapter("93.184.216.34")
-				adapter.send(requests.Request("GET", "https://example.com/x").prepare())
-		self.assertEqual(
-			[request.url for request in sent], ["https://93.184.216.34/page", "https://93.184.216.34/x"]
-		)
-		self.assertEqual(sent[0].headers["Host"], "example.com")
-		self.assertEqual(adapter.poolmanager.connection_pool_kw["server_hostname"], "example.com")
+		old, new = "https://example.com/old", "https://docs.example.com/new"
+		with (
+			patch("socket.getaddrinfo", side_effect=lookup),
+			patch.object(HTTPAdapter, "send", side_effect=send),
+		):
+			leads_to = {old: new}
+			self.assertEqual(public_web.get_final_address(old), new)
+			leads_to = {old: "https://inside.example.com/"}
+			with self.assertRaises(frappe.ValidationError):
+				public_web.get_final_address(old)
 
 
 class TestVideoReading(UnitTestCase):
