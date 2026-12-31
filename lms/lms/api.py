@@ -98,6 +98,7 @@ from lms.lms.utils import (
 	_latest_exercise_submissions,
 	attach_file_to_doc,
 	can_access_topic,
+	can_view_billing_item,
 	check_filter_value,
 	format_timezone,
 	get_batch_details,
@@ -350,7 +351,7 @@ def verify_billing_access(doctype, name, billing_type):
 		access = False
 		message = _("Module is incorrect.")
 
-	if access and not frappe.db.exists(doctype, name):
+	if access and not can_view_billing_item(doctype, name):
 		access = False
 		message = _("Module Name is incorrect or does not exist.")
 
