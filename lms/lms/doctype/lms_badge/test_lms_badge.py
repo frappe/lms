@@ -189,3 +189,58 @@ class TestLMSBadge(BaseTestUtils):
 
 		self.assertTrue(frappe.db.exists("ToDo", todo.name))
 		log_error.assert_not_called()
+
+
+class TestBadgeRuleAuthor(BaseTestUtils):
+	def setUp(self):
+		super().setUp()
+		self.moderator = self._create_user("badge-rule@example.com", "Mo", "Rule", ["Moderator"])
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.addCleanup(frappe.cache_manager.clear_doctype_map, "LMS Badge", "ToDo")
+
+	def _badge(self, reference_doctype):
+		return frappe.get_doc(
+			{
+				"doctype": "LMS Badge",
+				"title": f"Rule Badge {frappe.generate_hash(length=6)}",
+				"event": "New",
+				"reference_doctype": reference_doctype,
+				"user_field": "owner",
+				"condition": "doc.name",
+				"image": "/assets/lms/images/badge.png",
+				"description": "Badge for rule author tests",
+				"enabled": 1,
+			}
+		)
+
+	def test_a_rule_needs_a_doctype_its_author_reads_whole(self):
+		frappe.set_user(self.moderator.name)
+		for doctype in ("ToDo", "Error Log"):
+			with self.subTest(doctype=doctype), self.assertRaises(frappe.PermissionError):
+				self._badge(doctype).insert()
+
+	def test_a_moderator_still_writes_badges_for_every_learning_record(self):
+		frappe.set_user(self.moderator.name)
+		for doctype in (
+			"LMS Course",
+			"LMS Batch",
+			"LMS Quiz Submission",
+			"LMS Assignment Submission",
+			"LMS Programming Exercise Submission",
+			"LMS Enrollment",
+			"LMS Batch Enrollment",
+		):
+			with self.subTest(doctype=doctype):
+				self.addCleanup(frappe.cache_manager.clear_doctype_map, "LMS Badge", doctype)
+				self._badge(doctype).insert()
+
+	def test_a_moderator_turns_off_a_badge_but_does_not_change_its_rule(self):
+		name = self._badge("ToDo").insert().name
+		frappe.set_user(self.moderator.name)
+		badge = frappe.get_doc("LMS Badge", name)
+		badge.enabled = 0
+		badge.save()
+
+		badge.condition = "doc.description"
+		with self.assertRaises(frappe.PermissionError):
+			badge.save()
