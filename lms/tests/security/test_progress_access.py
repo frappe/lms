@@ -115,6 +115,11 @@ class TestProgressAccess(BaseTestUtils):
 		data = self._as(self.instructor, lambda: get_heatmap_data(username, base_days="30"))
 		self.assertEqual(data["total_activities"], 1)
 
+	def test_heatmap_goes_back_a_year_at_most(self):
+		data = self._as(self.student, lambda: get_heatmap_data(self.student, base_days=5000))
+		self.assertLessEqual(data["weeks"], 54)
+		self.assertEqual(data["total_activities"], 1)
+
 	def test_heatmap_refuses_staff_who_do_not_teach_the_learner(self):
 		"""A Course Creator or Batch Evaluator used to reach every learner on the site."""
 		for user in (self.other_creator, self.other_evaluator, self.outsider):

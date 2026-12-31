@@ -2559,6 +2559,9 @@ def mark_lesson_progress(course: str, chapter_number: int, lesson_number: int):
 	)
 
 
+MAX_HEATMAP_DAYS = 366
+
+
 @frappe.whitelist()
 def get_heatmap_data(member: str, base_days: int = 200):
 	"""A learner's activity by day. For the learner, a Moderator, or staff of a
@@ -2570,7 +2573,8 @@ def get_heatmap_data(member: str, base_days: int = 200):
 	if not can_view_member_activity(member):
 		frappe.throw(_("You do not have permission to access heatmap data."), frappe.PermissionError)
 
-	base_date, start_date, number_of_days, days = calculate_date_ranges(cint(base_days))
+	base_days = min(max(cint(base_days), 1), MAX_HEATMAP_DAYS)
+	base_date, start_date, number_of_days, days = calculate_date_ranges(base_days)
 	date_count = initialize_date_count(days)
 
 	lesson_completions, quiz_submissions, assignment_submissions = fetch_activity_data(member, start_date)
