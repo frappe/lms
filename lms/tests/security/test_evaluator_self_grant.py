@@ -86,16 +86,15 @@ class TestEvaluatorSelfGrant(BaseTestUtils):
 	def _as(self, role_key):
 		frappe.set_user(getattr(self, role_key))
 
-	def test_the_shipped_docperms_grant_these_roles_nothing_but_read(self):
+	def test_the_shipped_docperms_grant_these_roles_nothing_but_select(self):
 		"""The DocPerm table *is* the authorization here, so assert it directly.
-		`read` and its portal-list companions stay: five Link fields search this
-		doctype."""
+		`select` stays: five Link fields search this doctype."""
 		granted = {
-			perm.role: {p for p in ("read", "write", "create", "delete", "share") if perm.get(p)}
+			perm.role: {p for p in ("select", "read", "write", "create", "delete", "share") if perm.get(p)}
 			for perm in frappe.get_meta("Course Evaluator").permissions
 		}
-		self.assertEqual(granted["Batch Evaluator"], {"read"})
-		self.assertEqual(granted["Course Creator"], {"read"})
+		self.assertEqual(granted["Batch Evaluator"], {"select"})
+		self.assertEqual(granted["Course Creator"], {"select"})
 		self.assertEqual(granted["Moderator"], {"read", "write", "create", "delete", "share"}, "the control")
 
 	def test_neither_role_may_create_a_course_evaluator_row(self):

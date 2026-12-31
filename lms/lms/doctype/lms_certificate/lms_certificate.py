@@ -9,7 +9,12 @@ from frappe.model.naming import make_autoname
 from frappe.utils import nowdate
 from pypika import Case
 
-from lms.lms.permissions import can_author_batch, can_author_course, is_site_administrator
+from lms.lms.permissions import (
+	batch_offers_course,
+	can_author_batch,
+	can_author_course,
+	is_site_administrator,
+)
 from lms.lms.utils import get_evaluator
 
 
@@ -316,12 +321,6 @@ def authors_certificate(course, batch_name, user):
 	if course and not batch_offers_course(batch_name, course):
 		return False
 	return can_author_batch(batch_name, user=user)
-
-
-def batch_offers_course(batch_name, course):
-	return bool(
-		frappe.db.exists("Batch Course", {"parent": batch_name, "parenttype": "LMS Batch", "course": course})
-	)
 
 
 def is_assigned_evaluator(doc, ptype, user):

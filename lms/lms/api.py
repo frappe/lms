@@ -2702,43 +2702,27 @@ def get_lms_settings():
 
 @frappe.whitelist(methods=["POST"])
 def cancel_evaluation(evaluation: dict):
-	evaluation = frappe._dict(evaluation)
-	if evaluation.member != frappe.session.user:
+	name = frappe._dict(evaluation).name
+	# The name of one booking, as text.
+	member = isinstance(name, str) and frappe.db.get_value("LMS Certificate Request", name, "member")
+	if not member or member != frappe.session.user:
 		frappe.throw(_("You do not have permission to cancel this evaluation."), frappe.PermissionError)
 
-	if not frappe.db.exists(
-		"LMS Certificate Request",
-		{
-			"name": evaluation.name,
-			"member": frappe.session.user,
-		},
+	request = frappe.get_doc("LMS Certificate Request", name)
+	# The link is dropped with the status, or it would block the delete below.
+	frappe.db.set_value(request.doctype, request.name, {"status": "Cancelled", "event": None})
+	if request.event and frappe.db.exists("Event", request.event):
+		delete_evaluation_event(request.event)
+
+
+def delete_evaluation_event(event: str):
+	for communication in frappe.get_all(
+		"Communication", {"reference_doctype": "Event", "reference_name": event}, pluck="name"
 	):
-		frappe.throw(_("You do not have permission to cancel this evaluation."), frappe.PermissionError)
-
-	frappe.db.set_value("LMS Certificate Request", evaluation.name, "status", "Cancelled")
-	events = frappe.get_all(
-		"Event Participants",
-		{
-			"email": evaluation.member,
-		},
-		["parent", "name"],
-	)
-
-	for event in events:
-		info = frappe.db.get_value("Event", event.parent, ["starts_on", "subject"], as_dict=1)
-		date_value = str(info.starts_on).split(" ")[0]
-
-		if date_value == str(evaluation.date.format("YYYY-MM-DD")) and evaluation.member_name in info.subject:
-			communication = frappe.db.get_value(
-				"Communication",
-				{"reference_doctype": "Event", "reference_name": event.parent},
-				"name",
-			)
-			if communication:
-				frappe.delete_doc("Communication", communication, ignore_permissions=True)
-
-			frappe.delete_doc("Event Participants", event.name, ignore_permissions=True)
-			frappe.delete_doc("Event", event.parent, ignore_permissions=True)
+		# nosemgrep: lms-unjustified-ignore-permissions - the Event's own; learners hold no Communication delete
+		frappe.delete_doc("Communication", communication, ignore_permissions=True)
+	# nosemgrep: lms-unjustified-ignore-permissions - the Event LMS made for the booking its member cancels
+	frappe.delete_doc("Event", event, ignore_permissions=True)
 
 
 @frappe.whitelist(methods=["POST"])

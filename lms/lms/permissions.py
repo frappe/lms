@@ -17,7 +17,7 @@ from frappe.query_builder import Bracket
 from frappe.utils.user import is_website_user
 from pypika import Case
 from pypika import functions as fn
-from pypika.terms import LiteralValue
+from pypika.terms import LiteralValue, Tuple
 
 from lms.lms.utils import (
 	PRIVILEGED_ROLES,
@@ -213,6 +213,54 @@ def authored_batch_condition(field, user: str):
 	"""qb condition: `field` names a batch `user` is a tagged instructor or evaluator of.
 	Two IN subqueries rather than a UNION, which MariaDB rejects inside IN."""
 	return field.isin(_taught("LMS Batch", user)) | field.isin(_evaluator_batches(user))
+
+
+def evaluates_course(course: str | None, *, user: str | None = None) -> bool:
+	"""The evaluator the stored course names."""
+	if not isinstance(course, str) or not course:
+		return False
+	return frappe.db.get_value("LMS Course", course, "evaluator") == (user or frappe.session.user)
+
+
+def batch_offers_course(batch_name: str | None, course: str | None) -> bool:
+	return bool(
+		frappe.db.exists("Batch Course", {"parent": batch_name, "parenttype": "LMS Batch", "course": course})
+	)
+
+
+def staffs_course_or_its_batch(course: str | None, batch: str | None, *, user: str | None = None) -> bool:
+	"""Who runs the evaluations of `course`: its authors and evaluator, and the staff of
+	`batch` when it offers that course (or when the row names no course)."""
+	user = user or frappe.session.user
+	if can_author_course(course, user=user) or evaluates_course(course, user=user):
+		return True
+	if course and not batch_offers_course(batch, course):
+		return False
+	return can_author_batch(batch, user=user)
+
+
+def staffed_course_or_batch_condition(record, user: str):
+	"""qb counterpart of :func:`staffs_course_or_its_batch`, for a doctype with `course` and
+	`batch_name` fields."""
+	course = frappe.qb.DocType("LMS Course")
+	batch_course = frappe.qb.DocType("Batch Course")
+	offered = (
+		frappe.qb.from_(batch_course)
+		.select(batch_course.parent, batch_course.course)
+		.where(batch_course.parenttype == "LMS Batch")
+	)
+	evaluated = (
+		frappe.qb.from_(course)
+		.select(course.name)
+		.where(course.evaluator == LiteralValue(frappe.db.escape(user)))
+	)
+	no_course = record.course.isnull() | (record.course == "")
+	in_batch = no_course | Tuple(record.batch_name, record.course).isin(offered)
+	return (
+		record.course.isin(_taught("LMS Course", user))
+		| record.course.isin(evaluated)
+		| (authored_batch_condition(record.batch_name, user) & in_batch)
+	)
 
 
 # The LMS Batch / LMS Live Class field that names each kind of conferencing account.
