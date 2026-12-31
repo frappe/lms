@@ -18,6 +18,7 @@ from pypika import functions as fn
 from pypika.terms import LiteralValue, Tuple
 
 from lms.lms.people import EDITOR, GRADER, LIVE_CLASS_CONDUCTOR, can_grade, can_own, has_role, is_grader
+from lms.lms.uploads import is_learner_only
 from lms.lms.utils import (
 	get_membership,
 	guest_access_allowed,
@@ -838,6 +839,16 @@ SITE_ADMIN_ROLE = "System Manager"
 # absent because get_doc_permissions passes it for "no ptype asked", and refusing
 # that returns an empty permission map for a user who genuinely holds read.
 NARROWED_PTYPES = ("write", "delete", "create")
+
+
+def notification_log_has_permission(doc, ptype="read", user=None) -> bool:
+	"""`from_user` and `owner` name the sender by login email, so learners read their
+	notifications through lms.lms.api.get_notifications."""
+	return not is_learner_only(user)
+
+
+def notification_log_query_conditions(user=None) -> str:
+	return "1 = 0" if is_learner_only(user) else ""
 
 
 def is_site_administrator(user: str | None = None) -> bool:

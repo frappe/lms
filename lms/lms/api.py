@@ -2866,6 +2866,12 @@ def get_notifications(filters: dict = None):
 	return hide_user_emails(notifications, "from_user")
 
 
+@frappe.whitelist(methods=["GET", "POST"])
+def get_unread_notification_count() -> int:
+	"""How many of the caller's notifications are unread."""
+	return frappe.db.count("Notification Log", {"for_user": frappe.session.user, "read": 0})
+
+
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant; this branch only adds the primary currency, which every public price already shows. Flagged only because the body changed.
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 def get_lms_settings():

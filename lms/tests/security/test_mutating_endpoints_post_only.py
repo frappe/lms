@@ -58,6 +58,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.api.get_new_gateway_fields",
 	"lms.lms.api.get_notifications",
 	"lms.lms.api.get_own_assignment_submission",
+	"lms.lms.api.get_unread_notification_count",
 	"lms.lms.api.get_payment_field_meta",
 	"lms.lms.api.get_payment_gateway_details",
 	"lms.lms.api.get_profile_details",
