@@ -10,7 +10,7 @@ from frappe.utils import nowdate
 from pypika import Case
 
 from lms.lms.people import is_grader
-from lms.lms.permissions import certifies, is_site_administrator
+from lms.lms.permissions import batch_offers_course, certifies, is_site_administrator
 from lms.lms.user_emails import get_email_address
 
 
@@ -333,12 +333,6 @@ def authors_certificate(course, batch_name, user):
 	if course and not batch_offers_course(batch_name, course):
 		return False
 	return certifies("LMS Batch", batch_name, user=user)
-
-
-def batch_offers_course(batch_name, course):
-	return bool(
-		frappe.db.exists("Batch Course", {"parent": batch_name, "parenttype": "LMS Batch", "course": course})
-	)
 
 
 def is_assigned_evaluator(doc, ptype, user):

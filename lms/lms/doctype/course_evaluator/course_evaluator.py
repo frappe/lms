@@ -92,6 +92,10 @@ class CourseEvaluator(Document):
 @frappe.whitelist()
 def get_schedule(course: str, batch: str = None):
 	"""Every slot at least one Grader is free for; the booking picks which of them."""
+	# Only for someone who may book it: the booking's own rule, asked before there is one.
+	frappe.new_doc(
+		"LMS Certificate Request", course=course, batch_name=batch, member=frappe.session.user
+	).enforce_course_membership()
 	start_date = nowdate()
 	end_date = get_schedule_range_end_date(start_date, batch)
 	slots = {}
@@ -148,13 +152,13 @@ def get_next_in_turn(graders: list[str], batch: str) -> str:
 
 def get_all_slots(evaluator, start_date, end_date):
 	schedule = get_evaluator_schedule(evaluator)
-	unavailable_dates = get_unavailable_dates(evaluator)
+	time_off = get_evaluator_availability(evaluator)
 	all_slots = []
 	current_date = getdate(start_date)
 	end_date = getdate(end_date)
 
 	while current_date <= end_date:
-		if current_date in unavailable_dates:
+		if is_time_off(time_off, current_date):
 			current_date = add_days(current_date, 1)
 			continue
 		day_of_week = current_date.strftime("%A")
@@ -283,17 +287,12 @@ def get_evaluator_availability(evaluator):
 	)
 
 
-def get_unavailable_dates(evaluator):
-	availability = get_evaluator_availability(evaluator)
-	unavailable_dates = []
-	if availability.unavailable_from and availability.unavailable_to:
-		current_date = getdate(availability.unavailable_from)
-		end_date = getdate(availability.unavailable_to)
-
-		while current_date <= end_date:
-			unavailable_dates.append(current_date)
-			current_date = add_days(current_date, 1)
-	return unavailable_dates
+def is_time_off(time_off, date) -> bool:
+	return bool(
+		time_off.unavailable_from
+		and time_off.unavailable_to
+		and time_off.unavailable_from <= date <= time_off.unavailable_to
+	)
 
 
 def clear_expired_time_off():

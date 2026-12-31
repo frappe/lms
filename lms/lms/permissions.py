@@ -15,7 +15,7 @@ from frappe.permissions import get_role_permissions
 from frappe.query_builder import Bracket
 from pypika import Case
 from pypika import functions as fn
-from pypika.terms import LiteralValue
+from pypika.terms import LiteralValue, Tuple
 
 from lms.lms.people import EDITOR, GRADER, LIVE_CLASS_CONDUCTOR, can_own, has_role, is_grader
 from lms.lms.utils import (
@@ -287,6 +287,50 @@ def authored_batch_condition(field, user: str):
 		| field.isin(_role_parents("LMS Batch", LIVE_CLASS_CONDUCTOR, user))
 		| field.isin(owned)
 	)
+
+
+def batch_offers_course(batch_name: str | None, course: str | None) -> bool:
+	return bool(
+		frappe.db.exists("Batch Course", {"parent": batch_name, "parenttype": "LMS Batch", "course": course})
+	)
+
+
+def staffs_course_or_its_batch(course: str | None, batch: str | None, *, user: str | None = None) -> bool:
+	"""Who runs the evaluations of `course`: its authors and Graders, and the staff of
+	`batch` when it offers that course (or when the row names no course)."""
+	user = user or frappe.session.user
+	if can_author_course(course, user=user) or is_grader(user, course):
+		return True
+	if course and not batch_offers_course(batch, course):
+		return False
+	return can_author_batch(batch, user=user)
+
+
+def staffed_course_or_batch_condition(record, user: str):
+	"""qb counterpart of :func:`staffs_course_or_its_batch`, for a doctype with `course` and
+	`batch_name` fields."""
+	course = frappe.qb.DocType("LMS Course")
+	batch_course = frappe.qb.DocType("Batch Course")
+	offered = (
+		frappe.qb.from_(batch_course)
+		.select(batch_course.parent, batch_course.course)
+		.where(batch_course.parenttype == "LMS Batch")
+	)
+	no_course = record.course.isnull() | (record.course == "")
+	in_batch = no_course | Tuple(record.batch_name, record.course).isin(offered)
+	condition = (
+		record.course.isin(_taught("LMS Course", user))
+		| record.course.isin(_role_parents("LMS Course", GRADER, user))
+		| (authored_batch_condition(record.batch_name, user) & in_batch)
+	)
+	if can_own("LMS Course", user):
+		owned = (
+			frappe.qb.from_(course)
+			.select(course.name)
+			.where(course.owner == LiteralValue(frappe.db.escape(user)))
+		)
+		condition = condition | record.course.isin(owned)
+	return condition
 
 
 # The LMS Batch / LMS Live Class field that names each kind of conferencing account.

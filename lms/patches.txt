@@ -157,3 +157,4 @@ lms.patches.v2_0.unbundle_course_certificate
 lms.patches.v2_0.derive_default_evaluators
 lms.patches.v2_0.remove_ask_lumi_agent
 lms.patches.v2_0.disable_course_author_agents
+lms.patches.v2_0.revoke_staff_course_evaluator_read
