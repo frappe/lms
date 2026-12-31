@@ -193,6 +193,22 @@ override_doctype_class = {
 
 CHILD_ROW_MOVE_GATE = "lms.lms.permissions.refuse_moving_child_rows_out_of_content_the_user_cannot_write"
 
+COURSE_AND_BATCH_CHILD_ROWS = (
+	"Batch Course",
+	"Chapter Reference",
+	"Course Instructor",
+	"LMS Assessment",
+	"LMS Batch Timetable",
+	"LMS Coupon Item",
+	"LMS Course Source",
+	"LMS Lesson Assessment",
+	"LMS Price",
+	"LMS Role Assignment",
+	"LMS Timetable Legend",
+	"Lesson Reference",
+	"Related Courses",
+)
+
 doc_events = {
 	"*": {
 		"on_change": [
@@ -237,6 +253,10 @@ doc_events = {
 	"LMS Program Course": {"validate": CHILD_ROW_MOVE_GATE},
 	"LMS Program Member": {"validate": CHILD_ROW_MOVE_GATE},
 	"File": {"before_validate": "lms.lms.uploads.keep_learner_upload_private"},
+	# The child tables of LMS Course, LMS Batch, Course Chapter, Course Lesson and LMS
+	# Coupon, whose own entries are below.
+	**{doctype: {"validate": CHILD_ROW_MOVE_GATE} for doctype in COURSE_AND_BATCH_CHILD_ROWS},
+	"LMS Coupon": {"validate": CHILD_ROW_MOVE_GATE},
 	"User": {
 		"validate": [
 			"lms.lms.user.validate_username_duplicates",
@@ -246,15 +266,16 @@ doc_events = {
 		"on_update": "lms.lms.user.update_copied_names",
 	},
 	# Product events for Pulse: one per step a site takes (see lms.lms.telemetry).
-	"LMS Course": {"on_update": "lms.lms.telemetry.course_saved"},
-	"Course Chapter": {"after_insert": "lms.lms.telemetry.chapter_created"},
+	"LMS Course": {"validate": CHILD_ROW_MOVE_GATE, "on_update": "lms.lms.telemetry.course_saved"},
+	"Course Chapter": {"validate": CHILD_ROW_MOVE_GATE, "after_insert": "lms.lms.telemetry.chapter_created"},
 	# A course built with AI from another course reads each lesson edit, so Lumi never teaches a stale copy.
 	"Course Lesson": {
+		"validate": CHILD_ROW_MOVE_GATE,
 		"after_insert": "lms.lms.telemetry.lesson_created",
 		"on_update": "lms.lms.ai.course_material.lesson_changed",
 		"on_trash": "lms.lms.ai.course_material.lesson_changed",
 	},
-	"LMS Batch": {"on_update": "lms.lms.telemetry.batch_saved"},
+	"LMS Batch": {"validate": CHILD_ROW_MOVE_GATE, "on_update": "lms.lms.telemetry.batch_saved"},
 	"LMS Live Class": {"after_insert": "lms.lms.telemetry.live_class_created"},
 	# An AI course's score and pass date follow the learner's progress and quiz results.
 	"LMS Enrollment": {
