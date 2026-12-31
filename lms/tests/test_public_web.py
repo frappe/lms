@@ -1,3 +1,4 @@
+import os
 import shutil
 import socket
 import subprocess
@@ -55,6 +56,40 @@ class TestPublicWeb(UnitTestCase):
 			with self.assertRaises(frappe.ValidationError):
 				public_web.get_final_address(old)
 
+	def test_the_proxy_reaches_public_addresses_alone(self):
+		"""An open connection to the test's own listener shows which address the proxy asked for."""
+		connect = socket.create_connection
+
+		def reach_listener(*args, **kwargs):
+			connection = socket.socket()
+			connection.connect(listener.getsockname())
+			return connection
+
+		with socket.create_server(("127.0.0.1", 0)) as listener, public_web.public_proxy() as proxy:
+			listener.settimeout(5)
+			proxy_address = ("127.0.0.1", int(proxy.rpartition(":")[2]))
+			for ip, status in (("10.0.0.5", b"403"), ("93.184.216.34", b"200")):
+				with (
+					self.subTest(ip=ip),
+					connect(proxy_address, timeout=5) as client,
+					resolves_to(ip),
+					patch.object(
+						public_web.socket, "create_connection", side_effect=reach_listener
+					) as opened,
+				):
+					client.sendall(b"CONNECT vz-x.b-cdn.net:443 HTTP/1.1\r\nHost: x\r\n\r\n")
+					self.assertEqual(client.recv(4096).split()[1], status)
+					if status == b"403":
+						opened.assert_not_called()
+						continue
+					self.assertEqual(opened.call_args.args[0], (ip, 443))
+					remote = listener.accept()[0]
+					with remote:
+						client.sendall(b"hello")
+						self.assertEqual(remote.recv(5), b"hello")
+						remote.sendall(b"world")
+						self.assertEqual(client.recv(5), b"world")
+
 
 class TestVideoReading(UnitTestCase):
 	"""A video's owner decides what its addresses answer: captions come from checked addresses, streams over https."""
@@ -82,8 +117,16 @@ class TestVideoReading(UnitTestCase):
 			("https://vz-x.b-cdn.net/v/playlist.m3u8", "https,httpproxy,tls,tcp,crypto"),
 			("/files/lesson.mp4", "file"),
 		):
-			with patch.object(transcripts.subprocess, "run") as run:
+			with (
+				patch.dict("os.environ", no_proxy="example.com"),
+				patch.object(transcripts.subprocess, "run") as run,
+			):
+				os.environ.pop("http_proxy", None)
 				transcripts._audio_chunks(media, Path("/nowhere"))
+			if protocols != "file":
+				environment = run.call_args.kwargs["env"]
+				self.assertTrue(environment["http_proxy"].startswith("http://127.0.0.1:"))
+				self.assertNotIn("no_proxy", environment)
 			command = run.call_args.args[0]
 			self.assertEqual(command[command.index("-protocol_whitelist") + 1], protocols)
 			self.assertLess(command.index("-protocol_whitelist"), command.index("-i"))

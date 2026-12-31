@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -374,43 +375,53 @@ def _speech(media: str, hint: str) -> Reading:
 
 def _audio_chunks(media: str, folder: Path) -> list[Path]:
 	"""The video's sound as small mono MP3 pieces, each one request to the speech service."""
-	# The video's owner decides what a playlist names: never this server's files or plain http.
+	environment, proxy = os.environ.copy(), nullcontext()
 	if media.startswith("https://"):
+		# The video's owner decides what a playlist names: never this server's files or plain http.
 		limits = ["-protocol_whitelist", "https,httpproxy,tls,tcp,crypto"]
+		# Nor may it name an address inside the network. A server with an outbound proxy of its own keeps to it.
+		# Any no_proxy, even an empty one, makes ffmpeg reach some hosts without the proxy.
+		environment.pop("no_proxy", None)
+		if not environment.get("http_proxy"):
+			proxy = public_web.public_proxy()
 	else:
 		# The demuxers of VIDEO_FILE_TYPES: an upload may be a playlist that names other files here.
 		limits = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm,ogg"]
-	subprocess.run(
-		[
-			"ffmpeg",
-			"-nostdin",
-			"-loglevel",
-			"error",
-			"-y",
-			*limits,
-			"-i",
-			media,
-			"-vn",
-			"-ac",
-			"1",
-			"-ar",
-			"16000",
-			"-c:a",
-			"libmp3lame",
-			"-b:a",
-			"32k",
-			"-f",
-			"segment",
-			"-segment_time",
-			str(SPEECH_CHUNK_SECONDS),
-			"-reset_timestamps",
-			"1",
-			str(folder / "part-%03d.mp3"),
-		],
-		check=True,
-		capture_output=True,
-		timeout=60 * 60,
-	)
+	with proxy as address:
+		if address:
+			environment["http_proxy"] = address
+		subprocess.run(
+			[
+				"ffmpeg",
+				"-nostdin",
+				"-loglevel",
+				"error",
+				"-y",
+				*limits,
+				"-i",
+				media,
+				"-vn",
+				"-ac",
+				"1",
+				"-ar",
+				"16000",
+				"-c:a",
+				"libmp3lame",
+				"-b:a",
+				"32k",
+				"-f",
+				"segment",
+				"-segment_time",
+				str(SPEECH_CHUNK_SECONDS),
+				"-reset_timestamps",
+				"1",
+				str(folder / "part-%03d.mp3"),
+			],
+			check=True,
+			capture_output=True,
+			timeout=60 * 60,
+			env=environment,
+		)
 	return sorted(folder.glob("part-*.mp3"))
 
 
