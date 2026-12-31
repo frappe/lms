@@ -191,7 +191,7 @@ def get_permission_query_conditions(user: str | None = None) -> str:
 
 # nosemgrep: security.guest-whitelisted-method - can_read_course gates it: guests get [] unless guest access is on and the course is published.
 @frappe.whitelist(allow_guest=True, methods=["GET"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(list)
 def get_reviews(course: str) -> list[dict]:
 	"""Reviews of a course the caller may read, newest first, without reviewer emails."""

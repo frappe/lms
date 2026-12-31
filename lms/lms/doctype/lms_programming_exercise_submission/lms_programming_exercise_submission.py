@@ -139,7 +139,7 @@ def get_exercise(exercise: str) -> ExercisePayload:
 @allow_learners
 @frappe.whitelist(methods=["POST"])
 @frappe.read_only()
-@rate_limit(limit=300, seconds=60 * 60)
+@rate_limit(limit=300, seconds=60 * 60, user_based=True)
 def score_outputs(exercise: str, outputs: list) -> list[ScoredCase]:
 	"""Score the outputs of a run made in the browser, one per test case, without storing it.
 	For anyone who may open the exercise; rate limited, as it tells pass or fail per case."""
@@ -166,7 +166,7 @@ def get_scored_cases(doc: Document, outputs: list) -> list[ScoredCase]:
 
 @allow_learners
 @frappe.whitelist(methods=["POST"])
-@rate_limit(limit=60, seconds=60 * 60)
+@rate_limit(limit=60, seconds=60 * 60, user_based=True)
 def submit_exercise(exercise: str, code: str) -> str:
 	"""Run the caller's code on the code runner against every test case, and store the
 	verdict as their submission to the exercise. Returns the submission's name."""

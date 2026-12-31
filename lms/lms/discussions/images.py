@@ -16,11 +16,11 @@ from lms.lms.learner_methods import allow_learners
 ENDPOINT = "/api/method/lms.lms.discussions.images.serve_image?file_url="
 
 
-# Same ceiling as the lesson and quiz media endpoints: one hit per image, often behind a
-# shared NAT, and a 429 shows only as a broken image.
+# Same ceiling as the lesson and quiz media endpoints: one hit per image, and a
+# 429 shows only as a broken image.
 @allow_learners
 @frappe.whitelist(methods=["GET"])
-@rate_limit(limit=20000, seconds=60 * 60)
+@rate_limit(limit=20000, seconds=60 * 60, user_based=True)
 def serve_image(file_url: str) -> Response:
 	"""Stream a private file from a discussion reply to anyone who takes part in the discussion.
 	Only replies written by the uploader count, so pasting someone else's private file URL

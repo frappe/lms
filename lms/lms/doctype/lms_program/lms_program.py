@@ -7,6 +7,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 from frappe.query_builder import Bracket
+from frappe.rate_limiter import rate_limit
 
 from lms.lms.access.assessment_lists import authored_condition
 from lms.lms.access.authored import has_authored_content_permission
@@ -397,6 +398,7 @@ def get_course_cards(program: str) -> list[dict]:
 
 @allow_learners
 @frappe.whitelist(methods=["POST"])
+@rate_limit(limit=30, seconds=60 * 60, user_based=True)
 def enroll_in_program(program: str) -> None:
 	"""Join a published program as the caller. Joining does not enroll in its courses."""
 	# Hidden and missing read the same, so the answer does not tell which names exist.

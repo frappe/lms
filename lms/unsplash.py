@@ -19,7 +19,7 @@ CACHE_SECONDS = 24 * 60 * 60
 
 @allow_learners
 @frappe.whitelist(methods=["GET"])
-@rate_limit(limit=60, seconds=60 * 60)
+@rate_limit(limit=60, seconds=60 * 60, user_based=True)
 def get_photos(keyword: str | None = None) -> list[dict]:
 	"""Unsplash photos for the cover image picker, matching `keyword` or the latest. Any signed-in user may
 	call: profile covers use it. Answers are cached a day, so the site's key is spent once per keyword."""

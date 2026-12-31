@@ -3,7 +3,9 @@ from unittest.mock import patch
 
 import frappe
 import frappe.client
+from frappe.core.doctype.activity_log.activity_log import ActivityLog
 from frappe.core.doctype.user.user import change_password
+from frappe.deferred_insert import insert_record
 from frappe.permissions import add_user_permission
 from frappe.utils import getdate, set_request
 
@@ -39,6 +41,9 @@ class TestSignupReplies(BaseTestUtils):
 		super().setUp()
 		self._set_signup_disabled(0)
 		frappe.set_user("Guest")
+		patcher = patch.object(ActivityLog, "deferred_insert", autospec=True)
+		self.log = patcher.start()
+		self.addCleanup(patcher.stop)
 
 	def _set_signup_disabled(self, value):
 		frappe.db.set_single_value("Website Settings", "disable_signup", value)
@@ -95,6 +100,141 @@ class TestSignupReplies(BaseTestUtils):
 			self._sign_up(self.disabled)
 		sendmail.assert_not_called()
 		self.assertEqual(frappe.db.count("User"), before)
+
+	def _as_request(self) -> None:
+		"""The limiter counts only inside a request; a sign-up page call is one."""
+		set_request(method="POST", path="/api/method/lms.lms.users.signup.sign_up")
+		self.addCleanup(delattr, frappe.local, "request")
+		patcher = patch.object(frappe.local, "request_ip", f"10.0.0.{frappe.generate_hash(length=6)}")
+		patcher.start()
+		self.addCleanup(patcher.stop)
+
+	def _logged(self, *emails):
+		"""The entries that signing up `emails` puts in the Activity Log, refusals included."""
+		for email in emails:
+			try:
+				self._sign_up(email)
+			except frappe.ValidationError:
+				pass
+		return [call.args[0] for call in self.log.call_args_list]
+
+	def test_an_address_signs_up_ten_times_an_hour(self):
+		"""Nothing of the limit is patched: version-16 once read it from a field it does not have."""
+		self._as_request()
+		with patch(OUTGOING, return_value=None):
+			for _attempt in range(10):
+				self._sign_up(self.enabled)
+			new = f"su-late-{frappe.generate_hash(length=6)}@example.com"
+			# The same answer for both, or the limit would tell which address has an account.
+			for email in (self.enabled, new):
+				with self.subTest(email=email), self.assertRaises(frappe.RateLimitExceededError):
+					self._sign_up(email)
+
+	def test_refused_sign_ups_count_as_attempts(self):
+		self._as_request()
+		self._set_signup_disabled(1)
+		for _attempt in range(30):
+			with self.assertRaisesRegex(frappe.ValidationError, "disabled"):
+				self._sign_up(self.enabled)
+		with self.assertRaises(frappe.RateLimitExceededError):
+			self._sign_up(self.enabled)
+
+	def test_a_site_can_raise_the_limit(self):
+		self._as_request()
+		with patch(OUTGOING, return_value=None), patch.dict(frappe.local.conf, lms_signups_per_hour=11):
+			for _attempt in range(11):
+				self._sign_up(self.enabled)
+			with self.assertRaises(frappe.RateLimitExceededError):
+				self._sign_up(self.enabled)
+
+	def test_sign_ups_are_logged_with_the_address(self):
+		self._as_request()
+		email = f"su-logged-{frappe.generate_hash(length=6)}@example.com"
+		with patch(OUTGOING, return_value=None):
+			new, existing = self._logged(email, self.enabled)
+		self.assertEqual((new.status, existing.status), ("Success", "Failed"))
+		self.assertEqual(new.user, frappe.db.get_value("User", {"email": email}))
+		self.assertEqual(new.ip_address, frappe.local.request_ip)
+
+	def test_a_queued_entry_can_be_saved(self):
+		"""The scheduler only writes to a log file when it cannot save one."""
+		self._as_request()
+		with patch(OUTGOING, return_value=None):
+			(entry,) = self._logged(self.enabled)
+		row = json.loads(frappe.as_json(entry.get_valid_dict(convert_dates_to_str=True, ignore_virtual=True)))
+		frappe.set_user("Administrator")
+		self.assertTrue(insert_record(row, "Activity Log"))
+		(saved,) = frappe.get_all(
+			"Activity Log", {"ip_address": frappe.local.request_ip}, ["name", "user", "status"]
+		)
+		self.addCleanup(frappe.delete_doc, "Activity Log", saved.name, force=True)
+		self.assertEqual((saved.user, saved.status), (self.enabled, "Failed"))
+
+	def test_a_refusal_is_logged_without_the_email(self):
+		self._as_request()
+		self._set_signup_disabled(1)
+		(entry,) = self._logged("someone@example.com")
+		self.assertEqual(entry.status, "Failed")
+		self.assertIn("s***@example.com: Sign Up is disabled", entry.subject)
+
+	def test_a_malformed_email_is_refused_uncounted_and_masked(self):
+		self._as_request()
+		quoted = f"o'neil{frappe.generate_hash(length=6)}@example"
+		with patch(OUTGOING, return_value=None):
+			for email in (quoted, "Jane <jane@example>") * 5:
+				(*_, entry) = self._logged(email)
+				self.assertEqual(entry.status, "Failed")
+				self.assertNotIn("neil", entry.subject)
+				self.assertNotIn("jane", entry.subject)
+			self.assertEqual(self._sign_up(self.enabled)[0], 2)
+
+	def test_a_malformed_redirect_is_refused_whatever_the_address(self):
+		self._as_request()
+		for email in (self.enabled, f"su-new-{frappe.generate_hash(length=6)}@example.com"):
+			with self.subTest(email=email), patch(OUTGOING, return_value=None):
+				with self.assertRaises(ValueError):
+					sign_up(email, "Some One", True, "", redirect_to="http://[")
+
+	def test_a_sign_up_that_loses_the_race_gets_the_same_reply(self):
+		"""The lookup misses the winner, so Frappe's own insert refuses this one: by the
+		user ID where that is the email, by the email's unique index where it is random."""
+		self._as_request()
+		email_as_id = "frappe.core.doctype.user.user.email_as_user_id_in_tests"
+		for ids in ("email", "random"):
+			email = f"su-race-{frappe.generate_hash(length=6)}@example.com"
+			with (
+				self.subTest(ids=ids),
+				patch(OUTGOING, return_value=None),
+				patch(email_as_id, return_value=ids == "email"),
+			):
+				won = self._sign_up(email)
+				frappe.clear_messages()
+				with patch("frappe.db.get", return_value=None), patch("frappe.db.rollback"):
+					self.assertEqual(self._sign_up(email), won)
+				self.assertFalse(frappe.get_message_log())
+				entry = self.log.call_args.args[0]
+				self.assertEqual(
+					(entry.status, entry.subject),
+					("Failed", "Sign-up refused: the address has an account"),
+				)
+
+	def test_frappes_own_sign_up_is_this_one(self):
+		"""The limits, the log and the reply would otherwise not hold for a direct call."""
+		for path in ("frappe.core.doctype.user.user.sign_up", "frappe.core.doctype.user.test_user.sign_up"):
+			self.assertEqual(frappe.override_whitelisted_method(path), f"{sign_up.__module__}.sign_up")
+		self._as_request()
+		email = f"su-core-{frappe.generate_hash(length=6)}@example.com"
+		with patch(OUTGOING, return_value=None):
+			sign_up(email=email, full_name="Some One", redirect_to="/courses")
+		user = frappe.db.get_value("User", {"email": email})
+		self.addCleanup(frappe.cache.hdel, "redirect_after_login", user)
+		self.assertTrue(frappe.cache.hget("redirect_after_login", user).endswith("/courses"))
+
+	def test_the_limit_is_logged_once_an_hour_for_each_address(self):
+		self._as_request()
+		with patch(OUTGOING, return_value=None):
+			entries = self._logged(*[self.enabled] * 20)
+		self.assertEqual(len(entries), 11)
 
 	def test_sign_up_is_rate_limited_per_minute(self):
 		"""The limiter counts only inside a request; a sign-up page call is one."""

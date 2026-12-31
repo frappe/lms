@@ -16,6 +16,7 @@ from lms.job.doctype.job_opportunity.job_opportunity import (
 	get_job_opportunities_count,
 	save_job_opportunity,
 )
+from lms.job.doctype.lms_job_application import lms_job_application
 from lms.job.doctype.lms_job_application.lms_job_application import apply, email_applicant, get_applications
 from lms.lms.page_meta import get_meta_from_document
 from lms.tests.test_helpers import BaseTestUtils
@@ -204,14 +205,22 @@ class TestJobVisibility(BaseTestUtils):
 	def test_the_list_always_has_a_page_size(self):
 		self.assertEqual(len(get_job_opportunities(page_length=0)), 1)
 
-	def test_the_hourly_limit_counts_new_posts_not_edits(self):
-		key = f"rl:{job_opportunity.__name__}.count_job_post:{self.poster.name}:3600"
-		self.addCleanup(frappe.cache.delete, frappe.cache.make_key(key))
-		frappe.cache.incrby(frappe.cache.make_key(key), 10)
+	def test_the_hourly_limit_counts_saved_posts_only(self):
+		counter = f"rl:{job_opportunity.__name__}.count_job_post"
+		for user in (self.poster.name, self.moderator.name):
+			key = frappe.cache.make_key(f"{counter}:{user}:3600")
+			self.addCleanup(frappe.cache.delete, key)
+			frappe.cache.incrby(key, 2)
 		with patch.object(frappe.local, "request", MagicMock(), create=True):
+			for _attempt in range(3):
+				with self.assertRaises(frappe.ValidationError):
+					self._post_job_as(self.poster.name, "Open", company_website="not a website")
+			self.assertTrue(self._post_job_as(self.poster.name, "Open"))
 			with self.assertRaises(frappe.RateLimitExceededError):
 				self._post_job_as(self.poster.name, "Open")
 			self.as_user(self.poster.name, save_job_opportunity, self.open_job.name, {"status": "Closed"})
+			for _post in range(2):
+				self.assertTrue(self._post_job_as(self.moderator.name, "Open"))
 
 	def test_a_post_inserted_past_docperms_keeps_to_the_same_role_and_limit(self):
 		"""The job-opportunity web form inserts this way."""
@@ -315,6 +324,18 @@ class TestJobApplications(BaseTestUtils):
 			self.apply_as(self.applicant, "/files/does-not-exist.pdf")
 		application = self.apply_as(self.applicant, self.resume(self.applicant))
 		self.assertEqual(frappe.db.get_value("LMS Job Application", application, "user"), self.applicant)
+
+	def test_the_hourly_limit_counts_saved_applications_only(self):
+		key = f"rl:{lms_job_application.__name__}.count_job_application:{self.applicant}:3600"
+		key = frappe.cache.make_key(key)
+		self.addCleanup(frappe.cache.delete, key)
+		frappe.cache.incrby(key, 30)
+		refused, accepted = self.resume(self.applicant, "txt"), self.resume(self.applicant)
+		with patch.object(frappe.local, "request", MagicMock(), create=True):
+			with self.assertRaisesRegex(frappe.ValidationError, "PDF"):
+				self.apply_as(self.applicant, refused)
+			with self.assertRaises(frappe.RateLimitExceededError):
+				self.apply_as(self.applicant, accepted)
 
 	def test_a_resume_must_be_a_pdf(self):
 		with self.assertRaisesRegex(frappe.ValidationError, "PDF"):

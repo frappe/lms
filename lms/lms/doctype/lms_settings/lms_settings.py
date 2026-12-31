@@ -224,7 +224,7 @@ def link_payment_gateway() -> None:
 # nosemgrep: security.guest-whitelisted-method - safe fields every visitor needs; guests get only GATE_FIELDS when guest access is off
 @frappe.whitelist(allow_guest=True, methods=["GET"])
 @frappe.read_only()
-@rate_limit(limit=20000, seconds=60 * 60)
+@rate_limit(limit=20000, seconds=60 * 60, user_based=True)
 def get_public_settings() -> dict:
 	"""The LMS Settings every visitor needs: feature switches, completion rules, currency, embeds. No secrets or addresses."""
 	if not guest_access_allowed():
@@ -238,9 +238,13 @@ def get_public_settings() -> dict:
 	return settings
 
 
+@rate_limit(limit=5, seconds=24 * 60 * 60, user_based=True)
+def count_contact_message() -> None:
+	"""Refuse a user's 6th message to the contact address in a day."""
+
+
 @allow_learners
 @frappe.whitelist(methods=["POST"])
-@rate_limit(limit=10, seconds=60 * 60)
 def send_contact_us_email(subject: str, content: str) -> str:
 	"""Email the address configured in LMS Settings, images and all.
 
@@ -260,6 +264,7 @@ def send_contact_us_email(subject: str, content: str) -> str:
 	if not recipient:
 		frappe.throw(_("This site has no contact address. Ask a moderator to set one in LMS Settings."))
 
+	count_contact_message()
 	subject = subject.strip()
 	message_id = get_string_between("<", get_message_id(), ">")
 	# Every field that decides where this goes is set here, not accepted from the request.

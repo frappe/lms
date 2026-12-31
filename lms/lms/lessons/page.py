@@ -149,7 +149,7 @@ def add_lesson_context(
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - guests are served only when guest access is on.
 @frappe.whitelist(allow_guest=True, methods=["GET"])
-@rate_limit(limit=500, seconds=60 * 60, user_based=True)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(dict)
 @answers_as_student("LMS Course")
 def get_lesson(course: str, chapter: int, lesson: int, student_view: str | None = None) -> LessonPayload:

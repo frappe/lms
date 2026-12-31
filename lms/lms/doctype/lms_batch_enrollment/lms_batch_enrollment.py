@@ -7,6 +7,7 @@ from frappe import _
 from frappe.email.doctype.email_template.email_template import get_email_template
 from frappe.model.document import Document
 from frappe.query_builder import Bracket
+from frappe.rate_limiter import rate_limit
 from frappe.utils import get_email_address
 from pypika.terms import LiteralValue
 
@@ -219,6 +220,7 @@ class LMSBatchEnrollment(Document):
 
 @allow_learners
 @frappe.whitelist(methods=["POST"])
+@rate_limit(limit=30, seconds=60 * 60, user_based=True)
 def enroll_in_batch(batch: str) -> None:
 	"""Enroll the caller in `batch`, and so in its courses. Enrolling twice is a no-op."""
 	# Hidden and missing read the same, so the answer does not tell which names exist.

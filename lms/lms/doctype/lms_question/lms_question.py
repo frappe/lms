@@ -195,11 +195,11 @@ def _deny_question_resource(file_url: str, reason: str) -> None:
 	)
 
 
-# Same ceiling rationale as lesson serve_resource: charged per asset, shared NAT,
-# broken <img> on 429 with no toast. Enumeration is held off by the visibility gate.
+# Same ceiling rationale as lesson serve_resource: charged per asset, broken
+# <img> on 429 with no toast. Enumeration is held off by the visibility gate.
 @allow_learners
 @frappe.whitelist(methods=["GET"])
-@rate_limit(limit=20000, seconds=60 * 60)
+@rate_limit(limit=20000, seconds=60 * 60, user_based=True)
 def serve_question_resource(file_url: str) -> Response:
 	"""Access-gated streaming of private quiz-question media.
 

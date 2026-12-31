@@ -82,7 +82,7 @@ class BatchDetails(TypedDict, total=False):
 
 # nosemgrep: security.guest-whitelisted-method - the batch page's courses; guests only when guest access is on.
 @frappe.whitelist(allow_guest=True, methods=["GET"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(list)
 @answers_as_student("LMS Batch")
 def get_batch_courses(batch: str, student_view: str | None = None) -> list[dict]:
@@ -101,7 +101,7 @@ def get_batch_courses(batch: str, student_view: str | None = None) -> list[dict]
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - published batches, or the caller's own; guests only when guest access is on.
 @frappe.whitelist(allow_guest=True, methods=["GET"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(dict)
 @answers_as_student("LMS Batch")
 def get_batch_details(batch: str, student_view: str | None = None) -> BatchDetails:
