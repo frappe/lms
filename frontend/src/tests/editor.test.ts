@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { convertBodyToBlocks, getMacroArg } from '@/utils/lessonMacros'
 import { Markdown } from '@/utils/markdownParser'
 import CodeBox from '@/utils/code'
+import { sanitizeEditorJs } from '@/utils'
 
 describe('a legacy lesson body', () => {
 	const blocks = (body: string, youtube?: string) =>
@@ -38,6 +39,14 @@ describe('a legacy lesson body', () => {
 		expect(blocks(body)).toEqual([block])
 	})
 
+	it('carries no script or handler from its text into a block', () => {
+		const [text, header] = blocks(
+			'See <b>this</b><img src="/x" onerror="run()">\n# Title<script>run()</script>'
+		)
+		expect(text.data.text).toBe('See <b>this</b><img src="/x">')
+		expect(header.data.text).toBe('Title')
+	})
+
 	it.each([
 		'https://www.youtube.com/watch?v=abc123',
 		'https://youtu.be/abc123',
@@ -46,6 +55,15 @@ describe('a legacy lesson body', () => {
 		expect(blocks('', youtube)[0].data.embed).toBe(
 			'https://www.youtube.com/embed/abc123'
 		)
+	})
+})
+
+describe('the blocks of a lesson', () => {
+	it('show no form controls, and keep the rest of their markup', () => {
+		const text =
+			'<b>Log in</b><form action="https://example.com"><input><button>Go</button></form>'
+		const data = { blocks: [{ type: 'paragraph', data: { text } }] }
+		expect(sanitizeEditorJs(data).blocks[0].data.text).toBe('<b>Log in</b>Go')
 	})
 })
 

@@ -213,6 +213,32 @@ class TestJobVisibility(BaseTestUtils):
 				self._post_job_as(self.poster.name, "Open")
 			self.as_user(self.poster.name, save_job_opportunity, self.open_job.name, {"status": "Closed"})
 
+	def test_a_post_inserted_past_docperms_keeps_to_the_same_role_and_limit(self):
+		"""The job-opportunity web form inserts this way."""
+		values = {**self.open_job.as_dict(), "name": None}
+
+		def insert():
+			# nosemgrep: lms-unjustified-ignore-permissions - as Frappe's web form inserts
+			frappe.get_doc(dict(values)).insert(ignore_permissions=True)
+
+		visitor = self._user("Job Visitor")
+		frappe.get_doc("User", visitor).remove_roles("LMS Student")
+		frappe.clear_cache(user=visitor)
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(visitor, insert)
+		with patch.object(job_opportunity, "count_job_post") as count:
+			self.as_user(self.moderator.name, insert)
+			count.assert_not_called()
+			self.as_user(self.poster.name, insert)
+			count.assert_called_once()
+
+	def test_the_web_form_asks_for_every_mandatory_field(self):
+		asked = set(
+			frappe.get_all("Web Form Field", {"parent": "job-opportunity", "reqd": 1}, pluck="fieldname")
+		)
+		mandatory = {field.fieldname for field in frappe.get_meta("Job Opportunity").fields if field.reqd}
+		self.assertLessEqual(mandatory, asked)
+
 	def test_a_description_is_sanitised_even_when_it_parses_as_json(self):
 		"""E-8."""
 		job = self._post_job_as(self.poster.name, "Open", description='"<img src=x onerror=alert(1)>"')

@@ -12,6 +12,7 @@ from frappe.utils import validate_url
 from lms.lms.access.assessment import can_access_assessment
 from lms.lms.access.submission import (
 	assessment_submission_has_permission,
+	can_grade_own,
 	can_review_submission,
 	require_grader,
 	set_submission_scope,
@@ -112,7 +113,6 @@ class LMSAssignmentSubmission(Document):
 		return any(self.get(field) != before.get(field) for field in fields)
 
 	def validate_grading(self) -> None:
-		"""Only a reviewer of the submission grades it, and never their own."""
 		if not self.changed(GRADE_FIELDS):
 			return
 		require_grader(self)
@@ -243,7 +243,7 @@ class LMSAssignmentSubmission(Document):
 		"""Pass or fail the submission, with comments, as the caller. validate checks the caller."""
 		require_grader(self)
 		self.update({"status": status, "comments": comments})
-		# nosemgrep: lms-unjustified-ignore-permissions - validate_grading allows only a reviewer who is not the member
+		# nosemgrep: lms-unjustified-ignore-permissions - validate_grading allows only a grader of this submission
 		self.save(ignore_permissions=True)
 
 	def trigger_update_notification(self) -> None:
@@ -286,11 +286,22 @@ def get_submission(name: str) -> dict:
 			"answer",
 			"assignment_attachment",
 			"comments",
+			"course",
+			"batch",
 		],
 		as_dict=True,
 	)
 	# email-ids: reviewers may get `member` again once no user ID is an email.
-	submission.username = frappe.db.get_value("User", submission.pop("member"), "username")
+	member = submission.pop("member")
+	scope = {
+		"assignment": submission.assignment,
+		"course": submission.pop("course"),
+		"batch": submission.pop("batch"),
+	}
+	submission.username = frappe.db.get_value("User", member, "username")
+	submission.can_grade_own = member == frappe.session.user and can_grade_own(
+		"LMS Assignment Submission", scope
+	)
 	return submission
 
 
@@ -331,7 +342,7 @@ def save_own_submission(
 @frappe.whitelist(methods=["POST"])
 def grade_submission(name: str, status: str, comments: str | None = None) -> None:
 	"""Grade an assignment submission Pass, Fail or Not Graded, with comments. For its
-	reviewers, never its own member."""
+	reviewers."""
 	frappe.get_doc("LMS Assignment Submission", name).grade(status, comments)
 
 

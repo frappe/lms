@@ -231,6 +231,20 @@ class TestLMSCertificate(BaseTestUtils):
 		with self.assertRaises(frappe.PermissionError):
 			frappe.client.insert(self._batch_certificate_payload(self.member_a, self.batch_b))
 
+	def test_a_course_certificate_is_refused_in_a_batch_without_the_course(self):
+		editor = self._user("Cert Editor", "LMS Instructor")
+		course = self._course_with_lessons(editor).name
+		payload = {**self._certificate_payload(self.member_a, self.batch_a, None), "course": course}
+		frappe.set_user(editor)
+		with self.assertRaises(frappe.PermissionError):
+			frappe.client.insert(payload)
+		frappe.set_user("Administrator")
+		batch = frappe.get_doc("LMS Batch", self.batch_a)
+		batch.append("courses", {"course": course})
+		batch.save()
+		frappe.set_user(editor)
+		self.assertTrue(frappe.client.insert(payload).get("name"))
+
 	def test_a_batch_certificate_is_refused_for_a_user_outside_the_batch(self):
 		frappe.set_user(self.evaluator_a)
 		with self.assertRaises(frappe.PermissionError):

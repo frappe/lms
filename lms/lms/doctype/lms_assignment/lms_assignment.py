@@ -5,7 +5,11 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from lms.lms.access.assessment import assessment_has_permission, can_access_assessment
+from lms.lms.access.assessment import (
+	assessment_has_permission,
+	can_access_assessment,
+	can_read_as_staff,
+)
 from lms.lms.access.assessment_lists import assessment_query_conditions
 from lms.lms.access.sharing import SharedWithStaffOnly
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
@@ -74,4 +78,7 @@ def get_assignment(name: str) -> dict:
 		frappe.throw(_("You cannot read this assignment."), frappe.PermissionError)
 	doc = frappe.get_doc("LMS Assignment", name)
 	doc.apply_fieldlevel_read_permissions()
+	# Staff who are only enrolled read it as learners do.
+	if not can_read_as_staff("LMS Assignment", name):
+		doc.answer = None
 	return without_user_ids(enrich_schedule_payload(doc.as_dict()))

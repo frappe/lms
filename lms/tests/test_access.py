@@ -271,6 +271,10 @@ class TestLearnerAccess(BaseTestUtils):
 				with self.subTest(file_name=file_name, is_private=is_private):
 					with self.assertRaises(frappe.PermissionError):
 						upload(file_name, content, is_private)
+		# Which extensions are XML depends on the server's own table of types.
+		with patch("mimetypes.guess_type", return_value=("application/atom+xml", None)):
+			with self.assertRaisesRegex(frappe.PermissionError, "browser runs"):
+				upload("feed.atom", b"<feed/>", 1)
 		upload("notes.txt", b"plain", 0).delete()
 		frappe.set_user(self.moderator)
 		upload("page.html", b"<p>staff</p>", 1).delete()

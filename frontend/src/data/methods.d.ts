@@ -176,6 +176,7 @@ declare module './sdk/types' {
 		'lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt.start_quiz_attempt': { params: { quiz: string }; result: { questions: Array<string>; questions_by_name: Record<string, Record<string, any>>; seconds_left: number | null; checked: Array<string>; resumed: boolean | 0 | 1 } | { expired_result: Record<string, any> } }
 		'lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt.check_answer': { params: { quiz: string; question: string; answers: Array<string | null> }; result: { result: Array<number> | number; explanations: Record<string, string> } }
 		'lms.lms.doctype.lms_quiz_submission.lms_quiz_submission.grade_quiz_submission': { params: { submission: string; marks: Record<string, number> }; result: Record<string, any> }
+		'lms.lms.doctype.lms_quiz_submission.lms_quiz_submission.can_grade_own_submission': { params: { submission: string }; result: boolean | 0 | 1 }
 		'lms.lms.doctype.lms_quiz_submission.lms_quiz_submission.get_own_attempts': { params: { quiz: string }; result: Array<Record<string, any>> }
 		'lms.lms.doctype.lms_settings.lms_settings.get_public_settings': { params: {}; result: Record<string, any> }
 		'lms.lms.doctype.lms_settings.lms_settings.send_contact_us_email': { params: { subject: string; content: string }; result: string }

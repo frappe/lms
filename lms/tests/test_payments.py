@@ -1,7 +1,8 @@
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import frappe
 import frappe.client
+import requests
 from frappe.utils import add_to_date, set_request
 
 from lms.lms.doctype.lms_payment.lms_payment import checkout, get_order_summary
@@ -10,7 +11,7 @@ from lms.lms.payments.callbacks import PAYMENT_RECHECKS, recheck_payment, update
 from lms.lms.payments.checkout import Checkout, get_billing_address
 from lms.lms.payments.coupons import apply_coupon, hold_coupon
 from lms.lms.payments.enrollment import complete_enrollment
-from lms.lms.pricing import get_billing_country
+from lms.lms.pricing import get_billing_country, get_country_code
 from lms.lms.roles import Role
 from lms.tests.fixtures.gateway import record_gateway_request
 from lms.tests.fixtures.razorpay import mock_razorpay
@@ -279,6 +280,24 @@ class TestCheckout(PaymentTestCase):
 			checkout("no-such-kind", "x", {})
 
 
+class TestVisitorCountry(BaseTestUtils):
+	def test_each_visitor_is_looked_up_once_whether_or_not_it_succeeds(self):
+		found = MagicMock()
+		found.json.return_value = {"status": "success", "countryCode": "IN"}
+		for answer, country in (([found], "India"), (requests.ConnectionError, None)):
+			self.set_request_ip(f"10.2.0.{frappe.generate_hash(length=8)}")
+			with (
+				self.subTest(country=country),
+				patch("lms.lms.pricing.requests.get", side_effect=answer) as get,
+				patch("lms.lms.pricing.frappe.log_error") as log_error,
+			):
+				for _request in range(2):
+					frappe.local.request_cache.clear()
+					self.assertEqual(get_country_code(), country)
+				get.assert_called_once()
+				self.assertEqual(log_error.call_count, 0 if country else 1)
+
+
 class TestPaymentCallback(PaymentTestCase):
 	def test_a_second_gateway_payment_for_a_paid_row_is_reported_for_a_refund(self):
 		payment = self.payment()
@@ -450,6 +469,29 @@ class TestPaymentCallback(PaymentTestCase):
 		frappe.set_user("Administrator")
 		self.assertEqual(self.paid(payment), 1)
 		self.assertTrue(frappe.db.exists("LMS Enrollment", {"member": self.buyer, "course": self.course}))
+
+	def test_a_gateways_answer_does_not_change_the_charge_that_was_requested(self):
+		frappe.set_user(self.buyer)
+		payment = self.payment()
+		name = record_gateway_request(payment, amount=1).name
+		request = frappe.get_doc("Integration Request", name)
+		with patch.object(frappe.db, "commit"):  # it would end the test's savepoint
+			request.update_status({"amount": PRICE, "payment": "another", "token": "t"}, "Completed")
+		data = frappe.parse_json(frappe.db.get_value("Integration Request", name, "data"))
+		self.assertEqual((data["amount"], data["payment"], data["token"]), (1, payment.name, "t"))
+		self.callback(payment, payment_gateway="Paytm", razorpay_payment_id=None)
+		frappe.set_user("Administrator")
+		self.assertEqual(self.paid(payment), 0)
+
+	def test_a_request_without_a_charge_gains_none_later_but_razorpay_keeps_its_paise(self):
+		payment = self.payment()
+		for gateway, stored in (("Stripe", {}), ("Razorpay", {"amount": PRICE * 100})):
+			request = record_gateway_request(payment, gateway=gateway)
+			request.db_set("data", "{}")
+			with self.subTest(gateway=gateway), patch.object(frappe.db, "commit"):
+				request.reload()
+				request.update_status({"amount": PRICE * 100}, "Queued")
+				self.assertEqual(frappe.parse_json(request.data), stored)
 
 	def test_a_checkout_page_charge_must_cover_the_price(self):
 		"""The page posts the amount the gateway charges, so a buyer could pay a fraction."""

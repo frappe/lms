@@ -7,6 +7,7 @@ import zipfile
 from unittest.mock import patch
 
 import frappe
+from frappe.utils import add_days, now_datetime
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
@@ -16,8 +17,8 @@ from lms.lms.doctype.lms_enrollment import lms_enrollment
 from lms.lms.lessons.completion import save_progress, save_scorm_progress
 from lms.lms.lessons.editing import upsert_chapter
 from lms.lms.lessons.page import get_lesson
-from lms.lms.scorm import manifest, package, storage
-from lms.lms.scorm.serve import get_play_url, inject_bridge
+from lms.lms.scorm import manifest, package, serve, storage
+from lms.lms.scorm.serve import HTML_START_BYTES, get_play_url, inject_bridge
 from lms.lms.scorm.tracking import (
 	MAX_SITE_KEYS,
 	MAX_VALUE,
@@ -145,10 +146,10 @@ class TestScormExtraction(ScormPackageMixin, BaseTestUtils):
 
 	def test_a_launch_href_outside_the_package_fails(self):
 		self._assert_failed(make_package_zip(href="../../../etc/passwd"), "Invalid file path")
-		content = make_zip(
-			[("imsmanifest.xml", MANIFEST_12.format(href="../../etc/passwd")), ("x.html", "x")]
-		)
-		self._assert_failed(content, "inside the package")
+		for href in ("../../etc/passwd", "%2e%2e/%2e%2e/etc/passwd", "%2Fetc/passwd"):
+			content = make_zip([("imsmanifest.xml", MANIFEST_12.format(href=href)), ("x.html", "x")])
+			with self.subTest(href=href):
+				self._assert_failed(content, "inside the package")
 
 
 class TestScormManifestParsing(BaseTestUtils):
@@ -273,6 +274,18 @@ class TestScormServing(ScormPackageMixin, BaseTestUtils):
 		self.assertEqual(self._page(self._render_as("Guest", self._play_path())), "<p>a-index</p>")
 		self.assertEqual(self._body(self._render_as("Guest", self._asset("res/app.js"))), "var a = 1;")
 
+	def test_a_large_page_is_streamed_whole_after_its_start(self):
+		page = f"<html><head></head>{'x' * 2 * HTML_START_BYTES}</html>"
+		self._write(self.package_a.name, "large.html", page)
+		response = self._render_as("Guest", self._asset("large.html"))
+		length, parts = response.content_length, list(response.response)
+		response.close()
+		body = b"".join(parts).decode()
+		self.assertEqual(length, len(body))
+		self.assertLess(max(len(part) for part in parts), 2 * HTML_START_BYTES)
+		self.assertTrue(body.startswith("<html><head><script>"))
+		self.assertEqual(body.split("</script>", 1)[1], page.removeprefix("<html><head>"))
+
 	def test_every_file_is_served_in_a_sandbox(self):
 		for relpath in ("index.html", "res/app.js"):
 			with self.subTest(relpath=relpath):
@@ -313,16 +326,30 @@ class TestScormServing(ScormPackageMixin, BaseTestUtils):
 	def test_a_play_token_ends_with_the_login_it_was_made_in(self):
 		sessions = frappe.qb.DocType("Sessions")
 		sid = frappe.generate_hash()
-		columns = (sessions.sid, sessions.user, sessions.status)
-		frappe.qb.into(sessions).columns(*columns).insert(hash_sid(sid), self.learner.name, "Active").run()
+		columns = (sessions.sid, sessions.user, sessions.status, sessions.lastupdate)
+		row = (hash_sid(sid), self.learner.name, "Active", now_datetime())
+		frappe.qb.into(sessions).columns(*columns).insert(*row).run()
 		frappe.set_user(self.learner.name)
 		frappe.session.sid = sid
 		path = get_play_url(self.package_a, self.lesson_a).removeprefix("/")
 		frappe.set_user("Administrator")
 		self.assertEqual(self._page(self._render_as("Guest", path)), "<p>a-index</p>")
-		frappe.qb.from_(sessions).delete().where(sessions.sid == hash_sid(sid)).run()
-		with self.assertRaises(frappe.PermissionError):
-			self._render_as("Guest", path)
+		is_this_login = sessions.sid == hash_sid(sid)
+		expired = add_days(now_datetime(), -365)
+		for end_login in (
+			frappe.qb.update(sessions).set(sessions.lastupdate, expired).where(is_this_login),
+			frappe.qb.from_(sessions).delete().where(is_this_login),
+		):
+			end_login.run()
+			with self.subTest(end_login=str(end_login)), self.assertRaises(frappe.PermissionError):
+				self._render_as("Guest", path)
+
+	def test_a_play_token_without_a_login_ends_sooner(self):
+		for user, ttl in ((self.learner.name, serve.API_PLAY_TOKEN_TTL), ("Guest", serve.PLAY_TOKEN_TTL)):
+			frappe.set_user(user)
+			with self.subTest(user=user), patch.object(frappe.cache, "set_value") as set_value:
+				serve.get_play_prefix(self.package_a.name, self.lesson_a)
+				self.assertEqual(set_value.call_args.kwargs["expires_in_sec"], ttl)
 
 	def test_a_play_token_stops_working_once_the_account_is_disabled(self):
 		path = self._play_path()
@@ -353,6 +380,12 @@ class TestScormBridgeInjection(BaseTestUtils):
 		):
 			out = inject_bridge(b"<p>x</p>", "Guest", None)
 		self.assertEqual(out.count(b"</script>"), 1)
+
+	def test_unclosed_tags_are_searched_once(self):
+		page = b"<head" * 50_000
+		started = time.monotonic()
+		self.assertTrue(inject_bridge(page, "Guest", None).endswith(b"</script>" + page))
+		self.assertLess(time.monotonic() - started, 1)
 
 
 class TestScormPlayback(ScormChapterFixture):

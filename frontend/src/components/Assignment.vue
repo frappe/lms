@@ -208,7 +208,11 @@
 						</div>
 
 						<div
-							v-if="isOwnSubmission && submissionDoc?.comments"
+							v-if="
+								isOwnSubmission &&
+								!canGradeSubmission &&
+								submissionDoc?.comments
+							"
 							class="space-y-2 rounded-6 border border-outline-gray-2 bg-surface-gray-1 p-3"
 						>
 							<div class="text-sm text-ink-gray-6">
@@ -346,6 +350,7 @@ interface SubmissionDoc {
 	answer?: string | null
 	assignment_attachment?: string | null
 	comments?: string | null
+	can_grade_own?: boolean
 }
 
 interface OwnAnswer {
@@ -539,15 +544,21 @@ const addNewSubmission = () => {
 		})
 }
 
-// The learner edits their answer; a reviewer grades it.
-const saveChanges = (): Promise<unknown> => {
-	if (isOwnSubmission.value) {
-		return sendSubmission('save_own_submission', {
+// The learner edits their answer; a reviewer grades it. Staff may do both on their own.
+const saveChanges = async (): Promise<unknown> => {
+	const saved = submission.data?.message
+	if (isOwnSubmission.value && saved?.status == 'Not Graded') {
+		await sendSubmission('save_own_submission', {
 			assignment: props.assignmentID,
 			answer: answer.value,
 			assignment_attachment: attachment.value,
 		})
 	}
+	const isGradeChanged =
+		submissionDoc.value?.status != saved?.status ||
+		(comments.value || '') != (saved?.comments || '')
+	if (isOwnSubmission.value && !(canGradeSubmission.value && isGradeChanged))
+		return
 	return sendSubmission('grade_submission', {
 		name: currentSubmission.value,
 		status: submissionDoc.value?.status,
@@ -602,13 +613,15 @@ const removeSubmission = (): void => {
 	attachment.value = null
 }
 
-// Grading lives on the standalone submission page only. Inside a lesson an
-// instructor viewing their own submission would otherwise grade themselves.
-// Matches enforce_grading_permission: an LMS Instructor alone may not grade.
+// Grading lives on the standalone submission page only. Matches require_grader: an
+// LMS Instructor alone may not grade others, and the server says who grades their own.
 const canGradeSubmission = computed(() => {
 	return (
 		!props.embedded &&
-		Boolean(user.data?.can_grade_assignments) &&
+		(isOwnSubmission.value
+			? Boolean(user.data?.can_review_assessments) &&
+			  Boolean(submissionDoc.value?.can_grade_own)
+			: Boolean(user.data?.can_grade_assignments)) &&
 		currentSubmission.value != 'new'
 	)
 })

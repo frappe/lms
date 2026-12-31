@@ -18,7 +18,7 @@ from lms.lms.access.course import render_condition
 from lms.lms.access.sharing import SharedWithStaffOnly
 from lms.lms.doctype.course_lesson import course_lesson
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
-from lms.lms.files import get_borrowed_files, has_message
+from lms.lms.files import get_borrowed_files, get_private_path, has_message
 from lms.lms.learner_methods import allow_learners
 from lms.lms.quizzes.question_media import (
 	QUESTION_CORRECTNESS_FIELDS,
@@ -214,8 +214,7 @@ def serve_question_resource(file_url: str) -> Response:
 
 	file_url = unquote(file_url)
 
-	if ".." in file_url:
-		frappe.throw(_("Invalid file path"))
+	relative_path = get_private_path(file_url)
 
 	file_row = frappe.db.get_value(
 		"File", {"file_url": file_url, "is_private": 1}, ["file_name"], as_dict=True
@@ -260,8 +259,8 @@ def serve_question_resource(file_url: str) -> Response:
 		_deny_question_resource(file_url, "question media visibility denied for all quizzes")
 		raise frappe.PermissionError
 
-	relative_path = file_url.split("/private", 1)[1] if "/private" in file_url else file_url
-	return course_lesson._serve_private_file(relative_path, file_row.file_name)
+	download_name = course_lesson._download_name(file_row.file_name, relative_path)
+	return course_lesson._serve_private_file(relative_path, download_name)
 
 
 def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:

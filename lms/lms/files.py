@@ -147,6 +147,14 @@ def get_upload(file_url: str) -> Document | None:
 PRIVATE_FILES = "/private/files/"
 
 
+def get_private_path(file_url: str) -> str:
+	"""`file_url` as the path send_private_file takes, refused unless it is under /private/files/:
+	a File may also hold an external URL."""
+	if ".." in file_url or not file_url.startswith(PRIVATE_FILES):
+		frappe.throw(_("Invalid file path"))
+	return file_url.removeprefix("/private")
+
+
 def get_borrowed_files(doc: Document, fields: tuple[str, ...]) -> list[str]:
 	"""Private files of other users that this save newly cites in `fields`. A file uploaded
 	since the last save is new too: its URL was cited before it held anything."""

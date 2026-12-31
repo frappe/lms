@@ -4,13 +4,13 @@ from html import escape
 from urllib.parse import unquote
 
 import frappe
-from frappe import _
 from frappe.query_builder.functions import Locate
 from frappe.rate_limiter import rate_limit
 from werkzeug.wrappers import Response
 
 from lms.lms.discussions.access import can_participate
 from lms.lms.doctype.course_lesson import course_lesson
+from lms.lms.files import get_private_path
 from lms.lms.learner_methods import allow_learners
 
 ENDPOINT = "/api/method/lms.lms.discussions.images.serve_image?file_url="
@@ -26,8 +26,7 @@ def serve_image(file_url: str) -> Response:
 	Only replies written by the uploader count, so pasting someone else's private file URL
 	into a reply does not open it."""
 	file_url = unquote(file_url)
-	if ".." in file_url or not file_url.startswith("/private/files/"):
-		frappe.throw(_("Invalid file path"))
+	relative_path = get_private_path(file_url)
 	uploads = frappe.get_all(
 		"File",
 		filters={"file_url": file_url, "is_private": 1},
@@ -46,7 +45,6 @@ def serve_image(file_url: str) -> Response:
 		)
 		raise frappe.PermissionError
 
-	relative_path = file_url.removeprefix("/private")
 	download_name = course_lesson._download_name(uploads[0].file_name, relative_path)
 	return course_lesson._serve_private_file(relative_path, download_name)
 

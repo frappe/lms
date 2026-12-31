@@ -211,6 +211,26 @@ class TestServeResource(BaseTestUtils):
 		self.assertFalse(self.served(self.student, self.question_file, serve))
 		self.assertTrue(self.served(self.author, self.question_file, serve))
 
+	def test_only_a_file_kept_in_private_files_is_served(self):
+		"""A File may hold an external URL; its path says nothing about this site's disk."""
+		url = f"https://files.example.com/private/notes-{self.course.name}.txt"
+		frappe.set_user(self.author)
+		frappe.new_doc("File", file_name="notes.txt", file_url=url, is_private=1).insert()
+		frappe.set_user("Administrator")
+		self.cite(self.course.lesson, url)
+		frappe.db.set_value("LMS Question", self.question, "question", f'<img src="{url}">')
+		for serve in (serve_resource, serve_question_resource):
+			with self.subTest(serve=serve.__name__), self.assertRaises(frappe.ValidationError):
+				self.served(self.author, url, serve)
+
+	def test_a_question_file_keeps_the_type_it_is_stored_as(self):
+		frappe.db.set_value("File", {"file_url": self.question_file}, "file_name", "prompt.html")
+		frappe.set_user(self.student)
+		with patch.object(course_lesson, "_serve_private_file") as serve:
+			serve_question_resource(self.question_file)
+		stored_name = os.path.basename(self.question_file)
+		serve.assert_called_once_with(f"/files/{stored_name}", stored_name)
+
 	def test_a_question_serves_no_file_whose_name_differs_only_in_case(self):
 		secret = self.private_file(self.victim, f"Prompt-{self.course.name}.png")
 		self.assertEqual(secret.lower(), self.question_file.lower())

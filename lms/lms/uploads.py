@@ -1,4 +1,6 @@
 import hashlib
+import time
+from contextlib import suppress
 from pathlib import Path
 
 import frappe
@@ -108,6 +110,16 @@ def append_chunk(upload: FileStorage) -> bytes | None:
 	content = buffer.read_bytes()
 	buffer.unlink()
 	return content
+
+
+def remove_unfinished_uploads() -> None:
+	"""Daily: delete the buffers of uploads that got no chunk for a day."""
+	oldest = time.time() - 24 * 60 * 60
+	for buffer in Path(frappe.get_site_path("private", "files")).glob(".upload-*"):
+		# Its last chunk may remove one meanwhile.
+		with suppress(FileNotFoundError):
+			if buffer.stat().st_mtime < oldest:
+				buffer.unlink()
 
 
 def check_upload_size(size: int) -> None:

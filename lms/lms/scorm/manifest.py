@@ -49,7 +49,9 @@ def find_manifest(root: str) -> str | None:
 def join_launch_path(folder: str, href: str) -> str:
 	path, mark, rest = href.partition("?") if "?" in href else href.partition("#")
 	joined = posixpath.normpath(posixpath.join(folder, path))
-	if joined.startswith(("../", "/")) or joined == "..":
+	# read_manifest and serve decode the path before they open it.
+	launch = posixpath.normpath(unquote(joined))
+	if launch.startswith(("../", "/")) or launch == "..":
 		frappe.throw(_("The launch file must be inside the package."))
 	return joined + mark + rest
 

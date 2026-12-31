@@ -6,12 +6,15 @@ import mimetypes
 import os
 import re
 from functools import cache
+from itertools import chain
 from urllib.parse import quote, unquote, urlsplit
 
 import frappe
 import werkzeug.utils
+from frappe.sessions import get_expired_threshold
 from werkzeug.exceptions import HTTPException
 from werkzeug.wrappers import Response
+from werkzeug.wsgi import FileWrapper
 
 from lms.lms.compat import hash_sid, x_accel_response
 from lms.lms.scorm import storage, tracking
@@ -20,6 +23,8 @@ from lms.lms.utils import acting_as
 PLAY_PREFIX = "scorm-play/"
 LEGACY_PREFIXES = ("scorm/", "files/scorm/")
 PLAY_TOKEN_TTL = 12 * 60 * 60
+# An API key or OAuth token has no login whose end can be seen, so its link ends sooner.
+API_PLAY_TOKEN_TTL = 60 * 60
 ACCESS_TTL = 60
 
 # Everything a package may need except allow-same-origin, which would hand it the
@@ -46,9 +51,12 @@ LAUNCH_POLICY = f"{SANDBOX}; frame-ancestors 'self'"
 # Types that cannot run script, which nginx may stream without the sandbox header.
 ACCEL_TYPES = re.compile(r"(video|audio|font)/|image/(?!svg)")
 
-_HEAD = re.compile(rb"<head\b[^>]*>", re.IGNORECASE)
-_HTML = re.compile(rb"<html\b[^>]*>", re.IGNORECASE)
-_DOCTYPE = re.compile(rb"<!doctype\b[^>]*>", re.IGNORECASE)
+# A tag stops at the next "<", so an unclosed one is not searched to the end of the file.
+_HEAD = re.compile(rb"<head\b[^<>]*>", re.IGNORECASE)
+_HTML = re.compile(rb"<html\b[^<>]*>", re.IGNORECASE)
+_DOCTYPE = re.compile(rb"<!doctype\b[^<>]*>", re.IGNORECASE)
+# The part of an HTML file that is searched for these tags; the rest is streamed as it is.
+HTML_START_BYTES = 1024 * 1024
 
 
 def get_play_url(package: frappe._dict, lesson: str) -> str:
@@ -67,7 +75,8 @@ def get_play_prefix(package: str, lesson: str) -> str:
 		# A guest or an API key has no login: Frappe gives their user as the session.
 		"session": hash_sid(sid) if sid != user else None,
 	}
-	frappe.cache.set_value(get_cache_key(token), claims, expires_in_sec=PLAY_TOKEN_TTL)
+	ttl = PLAY_TOKEN_TTL if claims["session"] or user == "Guest" else API_PLAY_TOKEN_TTL
+	frappe.cache.set_value(get_cache_key(token), claims, expires_in_sec=ttl)
 	return f"/{PLAY_PREFIX}{token}/{package}/"
 
 
@@ -135,12 +144,13 @@ def check_token_access(token: str, claims: frappe._dict, is_launch: bool) -> Non
 
 
 def has_logged_out(session: str | None) -> bool:
-	"""Whether the login a token was made in is over: logout and a password change delete its row."""
+	"""Whether the login a token was made in is over: logout and a password change delete its row,
+	and an expired one stays until Frappe's daily job."""
+	if not session:
+		return False
 	Sessions = frappe.qb.DocType("Sessions")
-	return (
-		bool(session)
-		and not frappe.qb.from_(Sessions).select(Sessions.sid).where(Sessions.sid == session).run()
-	)
+	is_live = (Sessions.sid == session) & (Sessions.lastupdate > get_expired_threshold())
+	return not frappe.qb.from_(Sessions).select(Sessions.sid).where(is_live).run()
 
 
 def check_access(package: str, lessons: list[str | None]) -> str:
@@ -204,8 +214,11 @@ def file_response(path: str, claims: frappe._dict, is_launch: bool) -> Response:
 	mimetype = mimetypes.guess_type(path)[0] or "application/octet-stream"
 	if mimetype == "text/html":
 		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-security-file-traversal - find_file resolved the path inside the package directory
-		with open(path, "rb") as f:
-			response = Response(inject_bridge(f.read(), claims.user, claims.lesson, claims.package))
+		page = open(path, "rb")
+		start = inject_bridge(page.read(HTML_START_BYTES), claims.user, claims.lesson, claims.package)
+		response = Response(chain([start], FileWrapper(page)))
+		response.content_length = len(start) + os.path.getsize(path) - page.tell()
+		response.call_on_close(page.close)
 		# The HTML carries this learner's saved values; the rest is the same for everyone.
 		response.headers["Cache-Control"] = "private, no-store"
 	elif frappe.local.request.headers.get("X-Use-X-Accel-Redirect") and ACCEL_TYPES.match(mimetype):

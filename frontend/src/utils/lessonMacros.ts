@@ -1,3 +1,5 @@
+import { sanitizeEditorJs } from '@/utils'
+
 interface EditorBlock {
 	type: string
 	data: Record<string, unknown>
@@ -161,5 +163,5 @@ export function convertBodyToBlocks(lessonData: LessonBodyData): EditorBlock[] {
 		})
 	}
 
-	return blocks
+	return sanitizeEditorJs({ blocks }).blocks
 }

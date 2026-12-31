@@ -92,7 +92,7 @@ class TestAssignmentSubmission(AssessmentTestCase):
 			with self.subTest(field=field), self.assertRaises(frappe.PermissionError):
 				frappe.client.set_value("LMS Assignment Submission", name, field, value)
 
-	def test_only_an_evaluator_grades_and_never_their_own_answer(self):
+	def test_only_an_evaluator_grades_others(self):
 		"""C-3: any Course Creator or Batch Evaluator filed graded submissions, for themselves too."""
 		name = self.submit(self.student)
 		for user in (self.instructor, self.other_instructor, self.student):
@@ -106,11 +106,33 @@ class TestAssignmentSubmission(AssessmentTestCase):
 		grade_submission(name, "Pass", "Good.")
 		self.assertEqual(frappe.db.get_value("LMS Assignment Submission", name, "status"), "Pass")
 
-		frappe.set_user("Administrator")
-		self._create_enrollment(self.evaluator, self.course)
+	def test_staff_of_the_course_grade_their_own(self):
+		moderator = self._user("Moderator", Role.MODERATOR)
+		for user in (self.instructor, self.evaluator, moderator, "Administrator"):
+			own = self.submit(user)
+			frappe.set_user(user)
+			with self.subTest(user=user):
+				self.assertTrue(get_assignment_submission(own)["can_grade_own"])
+				grade_submission(own, "Pass")
+				self.assertEqual(frappe.db.get_value("LMS Assignment Submission", own, "status"), "Pass")
+			frappe.set_user("Administrator")
+
+	def test_an_evaluator_without_the_role_does_not_grade_their_own(self):
 		own = self.submit(self.evaluator)
+		frappe.get_doc("User", self.evaluator).remove_roles(Role.EVALUATOR)
 		frappe.set_user(self.evaluator)
-		with self.assertRaises(frappe.PermissionError):
+		with self.assertRaisesRegex(frappe.PermissionError, "your own submission"):
+			grade_submission(own, "Pass")
+
+	def test_a_course_that_shares_the_assignment_does_not_let_its_staff_grade_their_own(self):
+		grader = self._user("Shared Evaluator", Role.EVALUATOR, Role.INSTRUCTOR)
+		shared = self._course_with_lessons(grader).name
+		self._place_in_lesson(shared, "LMS Assignment", self.assignment)
+		self._create_enrollment(grader, self.course)
+		own = self.submit(grader)
+		frappe.set_user(grader)
+		self.assertFalse(get_assignment_submission(own)["can_grade_own"])
+		with self.assertRaisesRegex(frappe.PermissionError, "your own submission"):
 			grade_submission(own, "Pass")
 
 	def test_every_door_records_the_grader_and_refuses_other_statuses(self):
@@ -162,6 +184,13 @@ class TestAssignmentSubmission(AssessmentTestCase):
 		self.assertFalse(frappe.has_permission("LMS Assignment", "read", self.assignment))
 		frappe.set_user(self.evaluator)
 		self.assertTrue(frappe.has_permission("LMS Assignment", "read", self.assignment))
+
+	def test_staff_enrolled_as_learners_get_no_model_answer(self):
+		self._create_enrollment(self.other_instructor, self.course)
+		for user, answer in ((self.other_instructor, None), (self.evaluator, "The model answer.")):
+			frappe.set_user(user)
+			with self.subTest(user=user):
+				self.assertEqual(get_assignment(self.assignment).get("answer"), answer)
 
 	def test_markup_in_answers_and_comments_is_cleaned(self):
 		phishing = '<form action="https://evil.example"><input name="password"></form><b>ok</b>'

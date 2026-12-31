@@ -12,7 +12,11 @@ from lms.lms.batches.notifications import send_notification_for_published_batch
 from lms.lms.bulk_enrollment.batch import add_students_to_batch
 from lms.lms.catalog.batches import get_batches
 from lms.lms.dashboard.batch import get_batch_students
-from lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment import enroll_in_batch
+from lms.lms.doctype.lms_batch_enrollment import lms_batch_enrollment
+from lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment import (
+	enroll_in_batch,
+	send_confirmation_email,
+)
 from lms.lms.doctype.lms_batch_feedback.lms_batch_feedback import submit_feedback
 from lms.lms.payments.checkout import Checkout
 from lms.lms.people import EDITOR, GRADER, LIVE_CLASS_CONDUCTOR
@@ -272,6 +276,18 @@ class TestBatchEnrollment(BatchTestCase):
 		for doctype, name in rows:
 			frappe.delete_doc(doctype, name)
 			self.assertFalse(frappe.db.exists(doctype, name))
+
+	def test_a_confirmation_mail_is_asked_for_by_the_enrollments_name(self):
+		batch = self.batch()
+		self.enroll(self.student, batch)
+		enrollment = frappe.db.get_value("LMS Batch Enrollment", {"batch": batch, "member": self.student})
+		frappe.set_user(self.student)
+		with patch(f"{lms_batch_enrollment.__name__}.queue_confirmation_email") as queue:
+			with self.assertRaises(frappe.ValidationError):
+				send_confirmation_email(frappe.as_json({"name": {"member": self.student}}))
+			queue.assert_not_called()
+			send_confirmation_email(frappe.as_json({"name": enrollment}))
+			queue.assert_called_once()
 
 	def test_joining_a_batch_enrolls_in_its_closed_courses(self):
 		batch = self.batch()

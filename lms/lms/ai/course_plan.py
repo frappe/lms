@@ -326,6 +326,11 @@ def is_busy(course_name: str) -> bool:
 	return material.is_reading(course_name) or bool(frappe.cache.get_value(_rename_due_key(course_name)))
 
 
+def forget_pending(course: str) -> None:
+	"""Leave the next course given a deleted course's name no due rename, nor a yes to a reset."""
+	frappe.cache.delete_value([_rename_due_key(course), _reset_agreed_key(course)])
+
+
 def _rename_due_key(course_name: str) -> str:
 	"""Set while reading holds back a rename the plan brought, cleared when the rename runs."""
 	return f"lms:rename-due:{course_name}"

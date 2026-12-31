@@ -18,7 +18,7 @@ from lms.lms.access.course import (
 	refuse_foreign_outline_rows,
 	render_condition,
 )
-from lms.lms.ai import course_plan
+from lms.lms.ai import course_plan, material
 from lms.lms.ai.course_plan import renamed_away
 from lms.lms.catalog.reviews import get_average_rating
 from lms.lms.course_notifications import send_notification_for_published_course
@@ -329,6 +329,8 @@ class LMSCourse(Document):
 		# Only now: Google cannot take a cancelled meeting back when a link refuses the delete.
 		for request in self.flags.booked_evaluations or []:
 			request.drop_calendar_event()
+		course_plan.forget_pending(self.name)
+		material.forget_reading(self.name)
 
 	def _get_booked_evaluations(self) -> list[Document]:
 		booked = {"course": self.name, "status": "Upcoming", "event": ["is", "set"]}
