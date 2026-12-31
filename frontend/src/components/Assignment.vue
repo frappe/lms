@@ -338,6 +338,7 @@ import type { SessionUser } from '@/types'
 type SubmissionStatus = 'Not Graded' | 'Pass' | 'Fail'
 
 interface AssignmentDetails extends ScheduledAssessment {
+	can_grade_own?: boolean
 	title: string
 	question: string
 	type: 'Document' | 'PDF' | 'URL' | 'Image' | 'Text' | 'Audio' | 'Video'
@@ -346,6 +347,7 @@ interface AssignmentDetails extends ScheduledAssessment {
 interface SubmissionDoc {
 	name: string
 	owner: string
+	member?: string
 	member_name?: string
 	status: SubmissionStatus
 	answer?: string | null
@@ -515,8 +517,11 @@ const addNewSubmission = () => {
 }
 
 const updateSubmission = () => {
+	const isGraded =
+		canGradeSubmission.value && submissionDoc.value?.status != 'Not Graded'
 	const evaluator =
-		submissionDoc.value && submissionDoc.value.owner != user.data?.name
+		submissionDoc.value &&
+		(isGraded || submissionDoc.value.owner != user.data?.name)
 			? user.data?.name
 			: null
 
@@ -576,16 +581,20 @@ const removeSubmission = (): void => {
 
 // Grading lives on the standalone submission page only. Inside a lesson an
 // instructor viewing their own submission would otherwise grade themselves.
-// Matches enforce_grading_permission: a Course Creator alone may not grade.
+// Matches enforce_grading_permission: a Course Creator alone may not grade others,
+// and the server says who grades their own.
 const canGradeSubmission = computed(() => {
 	return (
 		!props.embedded &&
-		Boolean(
-			user.data?.is_moderator ||
-				user.data?.is_evaluator ||
-				user.data?.is_system_manager
-		) &&
-		currentSubmission.value != 'new'
+		(submissionDoc.value?.member == user.data?.name
+			? Boolean(assignment.data?.can_grade_own)
+			: Boolean(
+					user.data?.is_moderator ||
+						user.data?.is_evaluator ||
+						user.data?.is_system_manager
+			  )) &&
+		currentSubmission.value != 'new' &&
+		submissionDoc.value !== null
 	)
 })
 

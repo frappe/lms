@@ -17,7 +17,7 @@ from pypika import Case
 from pypika import functions as fn
 from pypika.terms import LiteralValue, Tuple
 
-from lms.lms.people import EDITOR, GRADER, LIVE_CLASS_CONDUCTOR, can_own, has_role, is_grader
+from lms.lms.people import EDITOR, GRADER, LIVE_CLASS_CONDUCTOR, can_grade, can_own, has_role, is_grader
 from lms.lms.utils import (
 	get_membership,
 	guest_access_allowed,
@@ -1597,6 +1597,36 @@ def can_review_submission(doctype: str, name: str, member: str, *, user: str | N
 		or _batch_staff_reach(doctype, name, member, user)
 		or _batch_course_evaluator_reach(doctype, name, member, user)
 		or _course_evaluator_reach(doctype, name, member, user)
+	)
+
+
+def can_grade_own_submission(doctype: str, name: str) -> bool:
+	"""Whether the caller may grade their own work: Moderators, and instructors and Graders
+	of every course and batch they take the assessment in, or, when they take it in none, of
+	all that place it. A course that shares it grants nothing over another's."""
+	user = frappe.session.user
+	if _is_unrestricted(user):
+		return True
+	placed = {
+		"LMS Course": set(_course_placements(doctype, name)),
+		"LMS Batch": set(_running_batches(doctype, name)),
+	}
+	taken = {
+		"LMS Course": _enrolled_in(placed["LMS Course"], user),
+		"LMS Batch": set(
+			frappe.get_all(
+				"LMS Batch Enrollment",
+				{"member": user, "batch": ("in", list(placed["LMS Batch"]))},
+				pluck="batch",
+			)
+		),
+	}
+	scope = taken if any(taken.values()) else placed
+	return any(scope.values()) and all(
+		names
+		<= set(_taught(parent, user).run(pluck=True))
+		| (set(_role_parents(parent, GRADER, user).run(pluck=True)) if can_grade(user) else set())
+		for parent, names in scope.items()
 	)
 
 
