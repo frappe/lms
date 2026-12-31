@@ -6,7 +6,9 @@ serve endpoint, deny anyone who cannot take a quiz that includes the question.
 """
 
 import base64
+import os
 from datetime import timedelta
+from unittest.mock import patch
 
 import frappe
 from frappe.utils import now_datetime
@@ -114,6 +116,15 @@ class TestServeQuestionResource(BaseTestUtils):
 	def test_non_member_is_denied(self):
 		with self.assertRaises(frappe.PermissionError):
 			self._serve_as(self.outsider.email)
+
+	def test_a_renamed_file_is_served_as_its_stored_type(self):
+		self.image.db_set("file_name", "shape.html")
+		served = []
+		with patch.object(
+			course_lesson, "_serve_private_file", lambda path, filename: served.append(filename)
+		):
+			serve_question_resource(self.file_url)
+		self.assertEqual(served, [os.path.basename(self.file_url)])
 
 	def test_get_quiz_with_questions_rewrites_private_urls(self):
 		frappe.set_user(self.student.email)

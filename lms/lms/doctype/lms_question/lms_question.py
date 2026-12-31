@@ -237,7 +237,7 @@ def _learner_may_receive_question_media(quiz: str, *, explanation_only: bool) ->
 	):
 		return False
 
-	if explanation_only and not can_view_quiz_answers(quiz, row.show_answers):
+	if explanation_only and not can_view_quiz_answers(row.show_answers):
 		return False
 
 	return True
@@ -267,7 +267,7 @@ def serve_question_resource(file_url: str):
 	"""
 	# Local import: course_lesson imports from utils at module load in places that
 	# would cycle if lms_question imported _serve_private_file at the top.
-	from lms.lms.doctype.course_lesson.course_lesson import _serve_private_file
+	from lms.lms.doctype.course_lesson.course_lesson import _download_name, _serve_private_file
 
 	if not isinstance(file_url, str):
 		frappe.throw(_("file_url must be a string"))
@@ -321,4 +321,4 @@ def serve_question_resource(file_url: str):
 		raise frappe.PermissionError
 
 	relative_path = file_url.split("/private", 1)[1] if "/private" in file_url else file_url
-	return _serve_private_file(relative_path, file_row.file_name)
+	return _serve_private_file(relative_path, _download_name(file_row.file_name, relative_path))
