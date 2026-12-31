@@ -113,6 +113,7 @@ permission_query_conditions = {
 	"LMS Quiz Submission": "lms.lms.permissions.quiz_submission_query_conditions",
 	"LMS Assignment Submission": "lms.lms.permissions.assignment_submission_query_conditions",
 	"LMS Programming Exercise Submission": "lms.lms.permissions.programming_exercise_submission_query_conditions",
+	"Notification Log": "lms.lms.permissions.notification_log_query_conditions",
 }
 
 has_permission = {
@@ -140,6 +141,7 @@ has_permission = {
 	"LMS Quiz Submission": "lms.lms.permissions.assessment_submission_has_permission",
 	"LMS Assignment Submission": "lms.lms.permissions.assessment_submission_has_permission",
 	"LMS Programming Exercise Submission": "lms.lms.permissions.assessment_submission_has_permission",
+	"Notification Log": "lms.lms.permissions.notification_log_has_permission",
 }
 
 # DocType Class
