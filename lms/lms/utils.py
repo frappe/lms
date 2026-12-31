@@ -535,7 +535,7 @@ def answers_as_student(doctype: str):
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; the endpoint gates itself (guests get [] unless guest access is on and the course is published). Flagged only because semgrep ci re-scans the whole function when its body changes.
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(list)
 def get_reviews(course: str):
 	from lms.lms.permissions import can_author_course
@@ -1046,7 +1046,7 @@ MAX_CHART_PERIODS = 366
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant; this branch narrows it to the Statistics charts. Flagged only because the body changed.
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(list)
 def get_chart_data(
 	chart_name: str,
@@ -1160,7 +1160,7 @@ def get_chart_details(
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests are served only when guest access is on. Flagged only because the body changed.
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(list)
 def get_course_completion_data():
 	all_membership = frappe.db.count("LMS Enrollment")
@@ -1605,7 +1605,7 @@ def resolve_page_length(limit_page_length=None, default: int = DEFAULT_PAGE_LENG
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(list)
 def get_courses(
 	filters: dict = None, start: int = 0, limit_page_length: int | str = None, order_by: str = None
@@ -1661,7 +1661,7 @@ def get_courses(
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(int)
 def get_course_count(filters: dict = None) -> int:
 	"""How many courses the same filters `get_courses` takes actually match.
@@ -1712,7 +1712,7 @@ def as_filter_conditions(filters: dict) -> list:
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests are served only when guest access is on. Flagged only because the body changed.
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(list)
 def get_course_categories(filters: dict | None = None) -> list:
 	"""The categories of the courses a list tab holds, from the filters `get_courses` takes.
@@ -1751,7 +1751,7 @@ def category_options(categories: list[str]) -> list:
 
 # nosemgrep: security.guest-whitelisted-method - the batch list's own guest grant; guests are served only when guest access is on, and only category names of published batches.
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(list)
 def get_batch_categories(filters: dict | None = None) -> list:
 	"""The categories of the batches a list tab holds, from the filters `get_batches` takes.
@@ -1952,7 +1952,7 @@ def get_course_fields():
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(dict)
 @answers_as_student("LMS Course")
 def get_course_details(course: str, student_view: str | None = None):
@@ -2315,7 +2315,7 @@ def _gate_redirect(course: str) -> dict:
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(dict)
 @answers_as_student("LMS Course")
 def get_lesson(course: str, chapter: int, lesson: int, student_view: str | None = None) -> dict:
@@ -2507,7 +2507,7 @@ def can_view_batch(batch: str) -> bool:
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(dict)
 @answers_as_student("LMS Batch")
 def get_batch_details(batch: str, student_view: str | None = None):
@@ -2829,7 +2829,7 @@ def get_assignment(name: str) -> dict:
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests are served only when guest access is on. Flagged only because the body changed.
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(list)
 @answers_as_student("LMS Batch")
 def get_batch_courses(batch: str, student_view: str | None = None) -> list:
@@ -3312,6 +3312,7 @@ def create_discussion_topic(doctype: str, docname: str) -> str:
 			"reference_docname": docname,
 		}
 	)
+	doc.flags.single_thread = True
 	doc.insert()
 	return doc
 
@@ -3341,10 +3342,10 @@ def get_discussion_replies(topic: str):
 	return hide_user_emails(replies, "owner")
 
 
-# Same ceiling as the lesson and quiz media endpoints: one hit per image, often behind a
-# shared NAT, and a 429 shows only as a broken image.
+# Same ceiling as the lesson and quiz media endpoints: one hit per image, and a
+# 429 shows only as a broken image.
 @frappe.whitelist()
-@rate_limit(limit=20000, seconds=60 * 60)
+@rate_limit(limit=20000, seconds=60 * 60, user_based=True)
 def serve_discussion_resource(file_url: str):
 	"""Stream a private image from a discussion reply to anyone who can read the discussion.
 	Only replies written by the uploader count, so pasting someone else's private file URL
@@ -4287,6 +4288,7 @@ def get_program_details(program_name: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@rate_limit(limit=30, seconds=60 * 60, user_based=True)
 def enroll_in_program(program: str):
 	validate_program_enrollment(program)
 
@@ -4338,7 +4340,7 @@ BATCH_CARD_FIELDS = [
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(list)
 def get_batches(
 	filters: dict = None,
@@ -4393,7 +4395,7 @@ def update_batch_filters(filters: dict) -> None:
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(int)
 def get_batch_count(filters: dict = None) -> int:
 	"""How many batches the same filters `get_batches` takes actually match.
@@ -4547,7 +4549,7 @@ def get_palette(full_name: str) -> list:
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests are served only when guest access is on. Flagged only because the body changed.
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
-@rate_limit(limit=500, seconds=60 * 60)
+@rate_limit(limit=2000, seconds=60 * 60, user_based=True)
 @guest_access_required(list)
 def get_related_courses(course: str) -> list:
 	related_course_details = []
@@ -4565,6 +4567,45 @@ def get_related_courses(course: str) -> list:
 
 def persona_captured():
 	frappe.db.set_single_value("LMS Settings", "persona_captured", 1)
+
+
+@rate_limit(limit=20, seconds=60 * 60, user_based=True)
+def count_discussion_topic():
+	"""Refuse a user's 21st topic in an hour."""
+
+
+@rate_limit(limit=120, seconds=60 * 60, user_based=True)
+def count_discussion_reply():
+	"""Refuse a user's 121st reply in an hour."""
+
+
+@rate_limit(limit=20, seconds=60 * 60, user_based=True)
+def count_discussion_question():
+	"""As many as the topics they open."""
+
+
+def limit_discussion_topics(doc: Document, method: str):
+	# Opening a lesson starts its single thread; the learner posted nothing.
+	if not doc.flags.single_thread:
+		count_discussion_topic()
+
+
+def limit_discussion_replies(doc: Document, method: str):
+	# A question is its topic's first reply, sent after the topic is saved: refused as a reply,
+	# it would leave the topic empty. A lesson's single thread, titled with the lesson's ID, asks none.
+	topic = frappe.db.get_value(
+		"Discussion Topic", doc.topic, ["owner", "title", "reference_docname"], as_dict=True
+	)
+	is_question = (
+		topic
+		and topic.owner == frappe.session.user
+		and topic.title != topic.reference_docname
+		and not frappe.db.exists("Discussion Reply", {"topic": doc.topic})
+	)
+	if is_question:
+		count_discussion_question()
+	else:
+		count_discussion_reply()
 
 
 def validate_discussion_reply(doc: Document, method: str):

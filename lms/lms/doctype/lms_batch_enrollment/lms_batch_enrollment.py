@@ -8,6 +8,7 @@ from frappe import _
 from frappe.email.doctype.email_template.email_template import get_email_template
 from frappe.model.document import Document
 from frappe.query_builder import Bracket
+from frappe.rate_limiter import rate_limit
 from pypika.terms import LiteralValue
 
 from lms.lms.doctype.lms_batch.lms_batch import is_enrollment_open
@@ -23,9 +24,21 @@ from lms.lms.user_emails import get_email_address
 from lms.lms.utils import has_moderator_role
 
 
+@rate_limit(limit=30, seconds=60 * 60, user_based=True)
+def count_batch_enrollment():
+	"""Refuse the 31st batch a learner enrolls themselves in within an hour."""
+
+
 class LMSBatchEnrollment(Document):
 	def after_insert(self):
 		self.validate_against_committed_rows()
+		# Once saved, or refused attempts would use up the hour.
+		if (
+			not self.flags.via_payment
+			and self.member == frappe.session.user
+			and not can_author_batch(self.batch)
+		):
+			count_batch_enrollment()
 		# An instructor walking through their own batch needs no welcome or invites.
 		if self.flags.student_view:
 			return

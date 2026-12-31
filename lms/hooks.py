@@ -218,10 +218,14 @@ doc_events = {
 		"on_trash": "lms.lms.flow.publish_flow_change",
 	},
 	"Discussion Reply": {
+		"before_insert": "lms.lms.utils.limit_discussion_replies",
 		"after_insert": "lms.lms.utils.handle_notifications",
 		"validate": "lms.lms.utils.validate_discussion_reply",
 	},
-	"Discussion Topic": {"validate": "lms.lms.utils.validate_discussion_topic"},
+	"Discussion Topic": {
+		"before_insert": "lms.lms.utils.limit_discussion_topics",
+		"validate": "lms.lms.utils.validate_discussion_topic",
+	},
 	"Notification Log": {"on_change": "lms.lms.utils.publish_notifications"},
 	# One rule, two entry points: a child row whose stored parent is not the one it is
 	# being saved under answers to the parent it is leaving.
@@ -323,6 +327,10 @@ scheduler_events = {
 # ------------------------------
 #
 override_whitelisted_methods = {
+	# One sign-up, so Frappe's keeps to the same limits, reply and log. The test module that
+	# imports it is importable as a method too.
+	"frappe.core.doctype.user.user.sign_up": "lms.lms.user.sign_up",
+	"frappe.core.doctype.user.test_user.sign_up": "lms.lms.user.sign_up",
 	# Finishes Google Calendar sign-in started from an evaluator's Slots tab.
 	"frappe.integrations.doctype.google_calendar.google_calendar.google_callback": "lms.lms.api.google_calendar_callback",
 	# The framework's setup password step saves through this, which also asks on Frappe Cloud v2

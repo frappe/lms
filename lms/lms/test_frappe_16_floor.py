@@ -1,4 +1,5 @@
-"""Learning on version-16 loads on any Frappe 16, so it must not need what later releases added."""
+"""Learning on version-16 loads on Frappe 16.54.0, the first with rate limits for each user
+(see pyproject.toml), so it must not need what later releases added."""
 
 import re
 from pathlib import Path

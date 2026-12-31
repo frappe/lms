@@ -105,10 +105,10 @@ class TestJobPosting(BaseTestUtils):
 		set_request(method="POST", path="/api/method/frappe.client.insert")
 		self.addCleanup(delattr, frappe.local, "request")
 
-	def test_a_learner_posts_at_most_ten_jobs_an_hour(self):
+	def test_a_learner_posts_at_most_three_jobs_an_hour(self):
 		self._start_request()
 		frappe.set_user(self.poster)
-		for _post in range(10):
+		for _post in range(3):
 			self._job().insert()
 		with self.assertRaises(frappe.RateLimitExceededError):
 			self._job().insert()

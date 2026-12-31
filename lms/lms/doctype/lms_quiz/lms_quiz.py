@@ -13,6 +13,7 @@ import frappe
 from frappe import _, safe_decode
 from frappe.core.doctype.file.utils import get_random_filename
 from frappe.model.document import Document
+from frappe.rate_limiter import rate_limit
 from frappe.utils import (
 	cint,
 	comma_and,
@@ -192,6 +193,11 @@ def _validate_quiz_results(results):
 			frappe.throw(_("Invalid quiz results submitted."), frappe.ValidationError)
 
 
+@rate_limit(key="quiz", limit=30, seconds=60 * 60, user_based=True)
+def count_quiz_submission():
+	"""Refuse a user's 31st submission of one quiz in an hour."""
+
+
 @frappe.whitelist(methods=["POST"])
 def submit_quiz(
 	quiz: str,
@@ -237,6 +243,10 @@ def submit_quiz(
 
 	if not can_access_quiz(quiz):
 		frappe.throw(_("You are not authorized to submit this quiz."), frappe.PermissionError)
+
+	# The counter's key. The database finds a quiz by its name in any case.
+	frappe.form_dict.quiz = quiz_details.name
+	count_quiz_submission()
 
 	assert_within_schedule(
 		quiz_details.enable_scheduling,
