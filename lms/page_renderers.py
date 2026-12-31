@@ -3,6 +3,7 @@
 import mimetypes
 import os
 from contextlib import contextmanager
+from itertools import chain
 
 import frappe
 from frappe.website.page_renderers.base_renderer import BaseRenderer
@@ -10,6 +11,7 @@ from werkzeug.wrappers import Response
 from werkzeug.wsgi import wrap_file
 
 from lms.lms.scorm_player import (
+	HEAD_BYTES,
 	HTML_HEADERS,
 	PLAY_HEADERS,
 	SANDBOX_HEADERS,
@@ -154,10 +156,14 @@ class SCORMRenderer(BaseRenderer):
 		mimetype = mimetypes.guess_type(path)[0] or "application/octet-stream"
 		if mimetype == "text/html":
 			# nosemgrep: frappe-semgrep-rules.rules.security.frappe-security-file-traversal - _find_file resolved the path inside the package directory
-			with open(path, "rb") as f:
-				response = Response(inject_bridge(f.read(), user, lesson))
+			f = open(path, "rb")
+			start = inject_bridge(f.read(HEAD_BYTES), user, lesson)
+			rest = wrap_file(frappe.local.request.environ, f)
+			response = Response(chain([start], rest), direct_passthrough=True)
+			response.call_on_close(f.close)
 			response.headers.update(HTML_HEADERS)
 		else:
+			# nosemgrep: frappe-semgrep-rules.rules.security.frappe-security-file-traversal - _find_file resolved the path inside the package directory
 			f = open(path, "rb")
 			response = Response(wrap_file(frappe.local.request.environ, f), direct_passthrough=True)
 			response.headers.update(SANDBOX_HEADERS)
