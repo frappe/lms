@@ -20,6 +20,7 @@ class TestVideoWatchEnrollment(BaseTestUtils):
 		cls.course = cls._create_course(title=f"Video Course {hash}", instructor=cls.instructor.email)
 		cls.chapter = cls._create_chapter(f"VChapter {hash}", cls.course.name)
 		cls.lesson = cls._create_lesson(f"VLesson {hash}", cls.chapter.name, cls.course.name)
+		cls.lesson.db_set("body", '{{ Video("https://example.com/v.mp4") }}')
 		cls._create_enrollment(cls.enrolled.email, cls.course.name)
 		cls.videos = [{"source": "https://example.com/v.mp4", "watch_time": 999}]
 

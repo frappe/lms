@@ -299,17 +299,20 @@ def course_record_has_permission(doc, ptype="read", user=None) -> bool:
 		else frappe.db.get_value(doc.doctype, doc.name, [member_field or "name", "course"], as_dict=True)
 	)
 	source = stored or doc
-	if member_field and source.get(member_field) == user and doc.get(member_field) == user:
-		# The learner's own row. DocPerm still decides whether they may write it.
+	is_own = member_field and source.get(member_field) == user and doc.get(member_field) == user
+	if is_own and not (doc.doctype == "LMS Course Progress" and ptype in ("create", "write", "delete")):
+		# The learner's own row. DocPerm still decides whether they may write it, except for
+		# progress: save_progress writes it for them, after its own checks.
 		return True
 
-	course = source.get("course") if stored else _course_of_new_record(doc)
+	# The course a save files the row under is the lesson's: it is fetched after this check.
+	landing = resolve_lesson_course(doc.lesson) if doc.get("lesson") else doc.get("course")
+	course = source.get("course") if stored else landing
 	if not course and doc.is_new():
 		# Let _validate_mandatory refuse it with a friendlier message.
 		return True
 
-	moved_to = doc.get("course") if stored and doc.get("course") != course else None
-	if course and all(can_author_course(c, user=user) for c in (course, moved_to) if c):
+	if course and all(can_author_course(c, user=user) for c in {course, landing, doc.get("course")} if c):
 		return True
 
 	frappe.logger("lms.security").warning(
@@ -321,14 +324,6 @@ def course_record_has_permission(doc, ptype="read", user=None) -> bool:
 		ptype,
 	)
 	return False
-
-
-def _course_of_new_record(doc) -> str | None:
-	if course := doc.get("course"):
-		return course
-	if lesson := doc.get("lesson"):
-		return frappe.db.get_value("Course Lesson", lesson, "course")
-	return None
 
 
 def course_record_query_conditions(user=None, doctype=None) -> str:

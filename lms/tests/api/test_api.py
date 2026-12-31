@@ -192,6 +192,7 @@ class TestTrackVideoWatchDuration(BaseTestUtils):
 		cls.course = cls._create_course()
 		cls.chapter = cls._create_chapter("Chapter 1", cls.course.name)
 		cls.lesson = cls._create_lesson("Lesson 1", cls.chapter.name, cls.course.name)
+		cls.lesson.db_set("body", '{{ Video("/files/a.mp4") }} {{ Video("/files/b.mp4") }}')
 		# track_video_watch_duration now requires lesson access; the student must be enrolled.
 		cls._create_enrollment(cls.student.email, cls.course.name)
 
@@ -206,25 +207,25 @@ class TestTrackVideoWatchDuration(BaseTestUtils):
 		return frappe.get_all("LMS Video Watch Duration", filters=filters, fields=["name", "watch_time"])
 
 	def test_updates_only_when_greater(self):
-		track_video_watch_duration(self.lesson.name, [{"source": "a.mp4", "watch_time": 12}])
-		rows = self._watch_rows("a.mp4")
+		track_video_watch_duration(self.lesson.name, [{"source": "/files/a.mp4", "watch_time": 12}])
+		rows = self._watch_rows("/files/a.mp4")
 		self.assertEqual(len(rows), 1)
 		self.assertEqual(flt(rows[0].watch_time), 12)
 
 		# A lower watch_time must not create a second row or move the value down.
-		track_video_watch_duration(self.lesson.name, [{"source": "a.mp4", "watch_time": 5}])
-		self.assertEqual(len(self._watch_rows("a.mp4")), 1)
-		self.assertEqual(flt(self._watch_rows("a.mp4")[0].watch_time), 12)
+		track_video_watch_duration(self.lesson.name, [{"source": "/files/a.mp4", "watch_time": 5}])
+		self.assertEqual(len(self._watch_rows("/files/a.mp4")), 1)
+		self.assertEqual(flt(self._watch_rows("/files/a.mp4")[0].watch_time), 12)
 
-		track_video_watch_duration(self.lesson.name, [{"source": "a.mp4", "watch_time": 20}])
-		self.assertEqual(flt(self._watch_rows("a.mp4")[0].watch_time), 20)
+		track_video_watch_duration(self.lesson.name, [{"source": "/files/a.mp4", "watch_time": 20}])
+		self.assertEqual(flt(self._watch_rows("/files/a.mp4")[0].watch_time), 20)
 
 	def test_tracks_multiple_videos(self):
 		track_video_watch_duration(
 			self.lesson.name,
 			[
-				{"source": "a.mp4", "watch_time": 3},
-				{"source": "b.mp4", "watch_time": 7},
+				{"source": "/files/a.mp4", "watch_time": 3},
+				{"source": "/files/b.mp4", "watch_time": 7},
 			],
 		)
 		self.assertEqual(len(self._watch_rows()), 2)
