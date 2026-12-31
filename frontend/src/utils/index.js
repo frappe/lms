@@ -35,6 +35,7 @@ import LessonImage from '@/utils/lessonImage'
 import Table from '@editorjs/table'
 import DOMPurify from 'dompurify'
 import { decodeEntities } from './inertHtml'
+import { sanitizeOnWrite } from '@/utils/sanitizeOnWrite'
 import { escapeHTML } from '@/utils/format'
 import { embedServices } from '@/utils/embeds/providers'
 
@@ -739,7 +740,7 @@ const sanitizeJSON = (node) => {
 		typeof node === 'string' &&
 		(node.includes('<') || node.includes('>'))
 	) {
-		return DOMPurify.sanitize(node)
+		return sanitizeOnWrite(node)
 	}
 	return node
 }

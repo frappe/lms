@@ -126,6 +126,24 @@ class TestServeQuestionResource(BaseTestUtils):
 			serve_question_resource(self.file_url)
 		self.assertEqual(served, [os.path.basename(self.file_url)])
 
+	def _file_with_url(self, file_url):
+		"""A File row of the question's author that holds `file_url`, cited by the question."""
+		file = frappe.copy_doc(self.image)
+		file.file_url = file_url
+		file.db_insert()
+		file.db_set("owner", self.instructor.name)
+		self.question.db_set("question", f'<img src="{self.file_url}"><img src="{file_url}">')
+
+	def test_a_file_url_outside_the_private_files_folder_is_refused(self):
+		url = f"https://example.com{self.file_url}"
+		self._file_with_url(url)
+		with self.assertRaises(frappe.ValidationError):
+			self._serve_as(self.student.email, url)
+
+	def test_a_url_that_differs_only_in_case_is_refused(self):
+		with self.assertRaises(frappe.PermissionError):
+			self._serve_as(self.student.email, self.file_url.replace("quiz_prompt", "QUIZ_prompt"))
+
 	def test_get_quiz_with_questions_rewrites_private_urls(self):
 		frappe.set_user(self.student.email)
 		try:

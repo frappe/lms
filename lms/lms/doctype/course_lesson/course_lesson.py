@@ -3,6 +3,7 @@
 
 import inspect
 import os
+import re
 from functools import cache
 from typing import NamedTuple
 from urllib.parse import unquote
@@ -13,7 +14,8 @@ from frappe.model.document import Document
 from frappe.query_builder import Case
 from frappe.query_builder.functions import Count, Locate
 from frappe.rate_limiter import rate_limit
-from frappe.utils import add_to_date, cint, now_datetime
+from frappe.utils import add_to_date, cint, get_datetime, now_datetime
+from frappe.utils.html_utils import sanitize_html
 from frappe.utils.response import send_private_file
 from frappe.utils.telemetry import capture
 
@@ -40,6 +42,7 @@ from lms.lms.utils import (
 	get_editorjs_blocks,
 	get_ordered_lesson_rows,
 	guest_access_allowed,
+	has_moderator_role,
 	is_demo_course,
 	moderators_among,
 	recalculate_course_progress,
@@ -71,6 +74,7 @@ class CourseLesson(Document):
 		self.content = sanitize_editorjs(self.content)
 		self.instructor_content = sanitize_editorjs(self.instructor_content)
 		self.validate_embeds()
+		self.validate_private_files()
 		self.sync_lesson_assessments()
 
 	def validate_embeds(self):
@@ -78,6 +82,14 @@ class CourseLesson(Document):
 		if rejected:
 			frappe.throw(
 				_("These embeds are turned off or not from a trusted site: {0}").format(", ".join(rejected))
+			)
+
+	def validate_private_files(self):
+		refused = get_unvouched_files(self)
+		if refused:
+			frappe.throw(
+				_("You cannot use the file {0} in this lesson. Upload it yourself.").format(refused[0]),
+				frappe.PermissionError,
 			)
 
 	def sync_lesson_assessments(self):
@@ -307,6 +319,62 @@ def get_permission_query_conditions(user=None):
 STUDENT_CONTENT_FIELDS = ("content", "body")
 
 
+PRIVATE_FILES = "/private/files/"
+
+
+def get_unvouched_files(lesson) -> list[str]:
+	"""Other users' private files this save newly cites and the caller may not open. Once
+	saved, _references_vouched_by_owner could not tell who cited them."""
+	user = frappe.session.user
+	if user == "Administrator" or has_moderator_role(user):
+		return []
+	before = lesson.get_doc_before_save()
+	cited = _cited_text(lesson)
+	stored = _cited_text(before) if before else ""
+	uploads = {}
+	for row in _private_files_in(cited):
+		if row.file_url in cited:
+			# The earliest row is the upload.
+			uploads.setdefault(row.file_url, row)
+	return [
+		url
+		for url, upload in uploads.items()
+		if upload.owner != user
+		# A file uploaded since the last save is new too: its URL held nothing before.
+		and (url not in stored or upload.creation > get_datetime(before.modified))
+		and not _can_open(url)
+	]
+
+
+def _cited_text(lesson) -> str:
+	"""As written, and as Frappe stores it: it cleans the text after validate."""
+	written = [lesson.get(field) or "" for field in (*STUDENT_CONTENT_FIELDS, *INSTRUCTOR_FIELDS)]
+	return "\n".join(written + [sanitize_html(text, always_sanitize=True) for text in written])
+
+
+def _private_files_in(text: str) -> list[dict]:
+	# Each citation with enough after it for its URL, as the text can be long.
+	citations = "\n".join(
+		text[match.start() : match.start() + 300] for match in re.finditer(PRIVATE_FILES, text)
+	)
+	if not citations:
+		return []
+	file = frappe.qb.DocType("File")
+	return (
+		frappe.qb.from_(file)
+		.select(file.file_url, file.owner, file.creation)
+		.where((file.is_private == 1) & file.file_url.like(f"{PRIVATE_FILES}%"))
+		.where(Locate(file.file_url, citations) > 0)
+		.orderby(file.creation, file.name)
+		.run(as_dict=True)
+	)
+
+
+def _can_open(file_url: str) -> bool:
+	vouched = _references_vouched_by_owner(_resolve_lesson_references(file_url))
+	return any(can_access_lesson(lesson, instructor_only=hidden) for lesson, hidden in vouched)
+
+
 class _LessonReference(NamedTuple):
 	"""One claim that `lesson` uses the bytes, plus the evidence behind the claim.
 
@@ -379,13 +447,15 @@ def _resolve_lesson_references(file_url: str) -> list[_LessonReference]:
 	lesson = frappe.qb.DocType("Course Lesson")
 	fields = [(f, False) for f in STUDENT_CONTENT_FIELDS] + [(f, True) for f in INSTRUCTOR_FIELDS]
 	for field, instructor_only in fields:
-		rows = (
+		query = (
 			frappe.qb.from_(lesson)
 			.select(lesson.name, lesson[field])
 			.where(Locate(file_url, lesson[field]) > 0)
-			.run()
 		)
-		for name, value in rows:
+		if file_rows:
+			# A lesson last saved before the upload cited a URL that held nothing.
+			query = query.where(lesson.modified >= file_rows[0].creation)
+		for name, value in query.run():
 			if file_url in value:
 				refs.append(_LessonReference(name, instructor_only, False, canonical_owner, True, True))
 
@@ -475,7 +545,8 @@ def serve_resource(file_url: str):
 	# spaces (%20) resolve and encoded traversal (%2e%2e) is still caught.
 	file_url = unquote(file_url)
 
-	if ".." in file_url:
+	# A File row may hold any other url; only the site's own private files are served.
+	if ".." in file_url or not file_url.startswith(PRIVATE_FILES):
 		frappe.throw(_("Invalid file path"))
 
 	# Just for existence + the filename to serve; ownership is resolved per-reference
@@ -506,7 +577,7 @@ def serve_resource(file_url: str):
 		raise frappe.PermissionError
 
 	# send_private_file expects a path relative to the site's private/ dir.
-	relative_path = file_url.split("/private", 1)[1] if "/private" in file_url else file_url
+	relative_path = file_url.removeprefix("/private")
 	return _serve_private_file(relative_path, _download_name(file_row.file_name, relative_path))
 
 

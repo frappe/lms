@@ -54,7 +54,7 @@ from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 	update_enrollment,
 	update_program_progress,
 )
-from lms.lms.html_sanitizer import sanitize_rich_text
+from lms.lms.html_sanitizer import FORM_CONTROL_TAGS, sanitize_rich_text
 from lms.lms.locking import locked_get_all
 from lms.lms.md import find_macros
 from lms.lms.pricing import get_price
@@ -3564,7 +3564,7 @@ def calculate_discount_amount(base_amount: float, coupon: dict) -> float:
 
 @frappe.whitelist()
 def get_lesson_creation_details(course: str, chapter: int, lesson: int) -> dict:
-	from lms.lms.permissions import can_author_course
+	from lms.lms.permissions import can_author_course, resolve_lesson_course
 
 	if not can_author_course(course):
 		frappe.throw(_("You do not have permission to edit this course."), frappe.PermissionError)
@@ -3572,6 +3572,9 @@ def get_lesson_creation_details(course: str, chapter: int, lesson: int) -> dict:
 	lesson_name = frappe.db.get_value("Lesson Reference", {"parent": chapter_name, "idx": lesson}, "lesson")
 
 	if lesson_name:
+		# An outline row can name any lesson, so the lesson's own course decides.
+		if not can_author_course(resolve_lesson_course(lesson_name)):
+			frappe.throw(_("You do not have permission to edit this lesson."), frappe.PermissionError)
 		lesson_details = frappe.db.get_value(
 			"Course Lesson",
 			lesson_name,
@@ -4757,7 +4760,7 @@ def sanitize_json(node, depth=0):
 	if isinstance(node, list):
 		return [sanitize_json(v, depth + 1) for v in node]
 	if isinstance(node, str) and ("<" in node or ">" in node):
-		return sanitize_html(node, always_sanitize=True)
+		return sanitize_html(node, always_sanitize=True, disallowed_tags=FORM_CONTROL_TAGS)
 	return node
 
 

@@ -6,6 +6,7 @@ from pathlib import Path
 import frappe
 from frappe import _
 from frappe.core.doctype.file.exceptions import MaxFileSizeReachedError
+from frappe.core.doctype.file.file import File
 from frappe.core.doctype.file.utils import get_file_name
 from frappe.handler import ALLOWED_MIMETYPES, check_write_permission
 from frappe.model.document import Document
@@ -54,9 +55,8 @@ def upload_file():
 	if content is None:
 		return None
 
-	return frappe.get_doc(
+	return insert_upload(
 		{
-			"doctype": "File",
 			"attached_to_doctype": form.doctype,
 			"attached_to_name": form.docname,
 			"attached_to_field": form.fieldname,
@@ -66,7 +66,26 @@ def upload_file():
 			"is_private": 1 if is_learner_only() else cint(form.is_private),
 			"content": content,
 		}
-	).insert()
+	)
+
+
+def insert_upload(values: dict) -> File:
+	"""Insert a File with its own copy of the bytes when another user uploaded the same ones first:
+	Frappe gives it that file's address, and an address belongs to its first uploader."""
+	content = values["content"]
+	file = frappe.get_doc({"doctype": "File", **values}).insert()
+	if file.is_private and not is_first_uploader(file.file_url):
+		file.save_file(content=content, ignore_existing_file_check=True)
+		file.db_set({"file_url": file.file_url, "file_name": file.file_name}, update_modified=False)
+	return file
+
+
+def is_first_uploader(file_url: str) -> bool:
+	rows = frappe.get_all(
+		"File", {"file_url": file_url}, ["file_url", "owner"], order_by="creation asc, name asc"
+	)
+	# The column ignores case.
+	return next((row.owner for row in rows if row.file_url == file_url), None) == frappe.session.user
 
 
 def get_upload_content(upload) -> bytes | None:

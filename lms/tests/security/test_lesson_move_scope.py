@@ -7,6 +7,7 @@ import frappe
 
 from lms.lms.api import update_lesson_index, upsert_chapter
 from lms.lms.test_helpers import BaseTestUtils
+from lms.lms.utils import get_lesson_creation_details
 
 
 class TestLessonMoveScope(BaseTestUtils):
@@ -67,6 +68,32 @@ class TestLessonMoveScope(BaseTestUtils):
 		frappe.set_user("Administrator")
 		self.assertNotIn(self.own_lesson, self._references(self.own_chapter))
 		self.assertIn(self.own_lesson, self._references(self.own_second_chapter))
+
+	def _list_another_courses_lesson(self):
+		"""The author's own chapter names a lesson of another course."""
+		lesson = self._create_lesson("Move Foreign Lesson", self.other_chapter, self.other_course).name
+		self._create_lesson_reference(self.own_second_chapter, lesson)
+		self._create_chapter_reference(self.own_course, self.own_second_chapter)
+		return lesson
+
+	def test_another_courses_lesson_listed_in_an_own_chapter_cannot_be_moved(self):
+		lesson = self._list_another_courses_lesson()
+		frappe.set_user(self.author.name)
+		for target in (self.own_chapter, self.own_second_chapter):
+			with self.subTest(target=target), self.assertRaises(frappe.PermissionError):
+				update_lesson_index(lesson, self.own_second_chapter, target, 0)
+		self.assertEqual(frappe.db.get_value("Course Lesson", lesson, "course"), self.other_course)
+
+	def test_another_courses_lesson_listed_in_an_own_chapter_cannot_be_opened_for_editing(self):
+		self._list_another_courses_lesson()
+		frappe.set_user(self.author.name)
+		with self.assertRaises(frappe.PermissionError):
+			get_lesson_creation_details(self.own_course, 1, 1)
+
+	def test_an_author_can_open_their_own_lesson_for_editing(self):
+		self._create_chapter_reference(self.own_course, self.own_chapter)
+		frappe.set_user(self.author.name)
+		self.assertEqual(get_lesson_creation_details(self.own_course, 1, 1)["lesson"].name, self.own_lesson)
 
 	def _upsert(self, user, name, course, title="Retitled"):
 		frappe.set_user(user)

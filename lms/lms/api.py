@@ -79,6 +79,7 @@ from lms.lms.permissions import (
 	can_author_course,
 	can_instruct_batch,
 	is_site_administrator,
+	resolve_lesson_course,
 	stored_authors,
 )
 from lms.lms.pricing import get_primary_currency
@@ -1750,7 +1751,8 @@ def _new_lesson_title_max_length() -> int:
 @frappe.whitelist(methods=["POST"])
 def update_lesson_index(lesson: str, sourceChapter: str, targetChapter: str, idx: int):
 	source_course = frappe.db.get_value("Course Chapter", sourceChapter, "course")
-	if not can_author_course(source_course):
+	# The lesson's own course too: an outline row alone proves nothing about the lesson it names.
+	if not (can_author_course(source_course) and can_author_course(resolve_lesson_course(lesson))):
 		frappe.throw(_("You do not have permission to modify this lesson."), frappe.PermissionError)
 
 	if sourceChapter != targetChapter:
