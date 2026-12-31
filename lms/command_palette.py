@@ -2,6 +2,7 @@ import frappe
 from frappe import _
 from frappe.utils import nowdate
 
+from lms.lms.doctype.lms_program.lms_program import has_authoring_role
 from lms.lms.permissions import authored_batch_condition, courses_authored_by, is_site_administrator
 from lms.lms.utils import has_moderator_role
 
@@ -36,7 +37,7 @@ PERMISSION_CHECKED_DOCTYPES = ("LMS Quiz", "LMS Assignment", "LMS Program")
 # assignment's indexed content is its full question text. They are authoring
 # surfaces, gated in the sidebar the same way, so they are scoped by hand here:
 # a moderator sees all, an instructor sees their own courses', nobody else sees
-# any. LMS Program is left to get_list, which its own hook does constrain.
+# any. LMS Program follows its page: published, joined, or any for its authors.
 COURSE_SCOPED_DOCTYPES = ("LMS Quiz", "LMS Assignment")
 
 AUTHORING_ROLES = ("Moderator", "Course Creator", "Batch Evaluator")
@@ -142,13 +143,7 @@ def is_visible(row, doctype, roles, permitted, authored=None):
 
 
 def get_permitted_names(rows):
-	"""Names the session user may read, one query per doctype rather than one per row.
-
-	Going through get_list means the doctype's own role permissions decide, and a
-	permission_query_conditions hook still applies — LMS Program registers one.
-	A user with no read access to the doctype at all raises, which is that user
-	seeing none of it, not the whole search failing.
-	"""
+	"""Names the session user may see, one query per doctype rather than one per row."""
 	wanted = {}
 	for row in rows:
 		if row["doctype"] in PERMISSION_CHECKED_DOCTYPES:
@@ -158,18 +153,8 @@ def get_permitted_names(rows):
 	for doctype, names in wanted.items():
 		if doctype in COURSE_SCOPED_DOCTYPES:
 			permitted[doctype] = get_authored_names(doctype, names)
-			continue
-		try:
-			permitted[doctype] = set(
-				frappe.get_list(
-					doctype,
-					filters={"name": ("in", list(names))},
-					pluck="name",
-					limit_page_length=0,
-				)
-			)
-		except frappe.PermissionError:
-			permitted[doctype] = set()
+		else:
+			permitted[doctype] = get_visible_programs(names)
 	return permitted
 
 
@@ -203,6 +188,17 @@ def get_authored_batches(names, user):
 		.where(batch.name.isin(list(names)) & authored_batch_condition(batch.name, user))
 		.run(pluck=True)
 	)
+
+
+def get_visible_programs(names):
+	names = list(names)
+	if has_authoring_role(frappe.session.user):
+		return set(names)
+	published = frappe.get_all("LMS Program", {"name": ["in", names], "published": 1}, pluck="name")
+	joined = frappe.get_all(
+		"LMS Program Member", {"parent": ["in", names], "member": frappe.session.user}, pluck="parent"
+	)
+	return {*published, *joined}
 
 
 def get_authored_names(doctype, names):

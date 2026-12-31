@@ -182,9 +182,9 @@ class TestBatchEvaluatorBatchScope(BatchFixtures):
 	def _can(self, ptype, batch, user):
 		return frappe.has_permission("LMS Batch", ptype, batch, user=user)
 
-	def test_an_evaluator_reads_a_published_batch_they_are_not_tagged_on(self):
-		self.assertTrue(self._can("read", self.published, self.evaluator.name))
-		self.assertIn(self.published.name, self._listed("LMS Batch", self.evaluator.name))
+	def test_an_evaluator_does_not_read_a_published_batch_they_are_not_tagged_on(self):
+		self.assertFalse(self._can("read", self.published, self.evaluator.name))
+		self.assertNotIn(self.published.name, self._listed("LMS Batch", self.evaluator.name))
 
 	def test_an_evaluator_does_not_see_an_unpublished_batch_they_are_not_tagged_on(self):
 		self.assertFalse(self._can("read", self.hidden, self.evaluator.name))
@@ -204,11 +204,11 @@ class TestBatchEvaluatorBatchScope(BatchFixtures):
 		self.assertFalse(self._can("write", self.published, self.evaluator.name))
 		self.assertFalse(self._can("delete", self.published, self.evaluator.name))
 
-	def test_the_role_reaches_staff_views_of_published_batches_only(self):
+	def test_the_role_alone_reaches_no_staff_views(self):
 		frappe.set_user(self.evaluator.name)
 		try:
-			get_assessments(self.published.name)
 			get_assessments(self.evaluated.name)
-			self.assertRaises(frappe.ValidationError, get_assessments, self.hidden.name)
+			for batch in (self.published.name, self.hidden.name):
+				self.assertRaises(frappe.ValidationError, get_assessments, batch)
 		finally:
 			frappe.set_user("Administrator")

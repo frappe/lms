@@ -3552,7 +3552,7 @@ def can_start_live_class(batch: str) -> bool:
 	"""Who sees a class's start link: the staff the Start button is shown to."""
 	from lms.lms.permissions import can_author_batch
 
-	return "Batch Evaluator" in frappe.get_roles() or can_author_batch(batch)
+	return can_author_batch(batch)
 
 
 @frappe.whitelist()
@@ -3591,7 +3591,11 @@ def add_students_to_batch(
 	"""Enroll each member in the batch; one who cannot be added is reported in `errors`. For a paid
 	batch, `payment_details` records a received payment per member, `linked_payments` attaches
 	existing ones and `member_payment_details` overrides payment values for named members."""
-	if not isinstance(batch, str) or not frappe.db.exists("LMS Batch", batch):
+	if not isinstance(batch, str):
+		frappe.throw(_("Invalid batch."))
+	if not can_enroll_others("LMS Batch", batch):
+		frappe.throw(_("You cannot enroll students in this batch."), frappe.PermissionError)
+	if not frappe.db.exists("LMS Batch", batch):
 		frappe.throw(_("Invalid batch."))
 	if not isinstance(members, list | str):
 		frappe.throw(_("Members must be a list of users."))

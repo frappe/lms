@@ -114,12 +114,12 @@ class TestEnrollmentStaffExemption(BaseTestUtils):
 		doc = self._enroll_in_batch(self.batch_staff.email, self.restricted_batch)
 		self.assertEqual(doc.member, self.batch_staff.email)
 
-	def test_batch_evaluator_enrolls_others_through_a_batch(self):
+	def test_batch_staff_enroll_others_through_a_batch(self):
 		"""Enrolling someone else stays with validate_owner, and the batch's course rows
 		must not refuse its paid course. Added in this PR."""
 		for batch in (self.restricted_batch, self.paid_course_batch):
 			with self.subTest(batch=batch):
-				doc = self._enroll_in_batch(self.student.email, batch, owner=self.evaluator.email)
+				doc = self._enroll_in_batch(self.student.email, batch, owner=self.batch_staff.email)
 				self.assertEqual(doc.member, self.student.email)
 
 	def test_client_cannot_enroll_another_member(self):

@@ -632,15 +632,11 @@ def has_permission(doc, ptype="read", user=None):
 		stored = None if doc.is_new() else frappe.db.get_value("LMS Live Class", doc.name, "batch_name")
 		return not stored or can_instruct_batch(stored, user=user)
 
-	# "Batch Evaluator" keeps its existing blanket read; any other tagged
-	# instructor/evaluator (e.g. Course Creator) is scoped to their own batch.
-	if "Batch Evaluator" in roles or can_author_batch(doc.batch_name, user=user):
+	if can_author_batch(doc.batch_name, user=user):
 		return True
 
-	return frappe.db.exists(
-		"LMS Batch Enrollment",
-		{"batch": doc.batch_name, "member": user},
-	)
+	# frappe v15 reads None, what exists() gives for no row, as no objection.
+	return bool(frappe.db.exists("LMS Batch Enrollment", {"batch": doc.batch_name, "member": user}))
 
 
 def get_permission_query_conditions(user=None):
@@ -656,7 +652,7 @@ def get_permission_query_conditions(user=None):
 		return ""
 
 	roles = frappe.get_roles(user)
-	if "Moderator" in roles or "Batch Evaluator" in roles:
+	if "Moderator" in roles:
 		return ""
 
 	live_class = frappe.qb.DocType("LMS Live Class")
