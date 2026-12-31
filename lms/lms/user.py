@@ -12,7 +12,7 @@ from frappe.website.utils import cleanup_page_name, is_signup_disabled
 from frappe.www.login import sanitize_redirect
 
 from lms.lms.rate_limits import limit_action
-from lms.lms.utils import get_country_code, get_lms_route
+from lms.lms.utils import get_country_code, get_lms_route, validate_image
 
 
 def validate_username_duplicates(doc, method):
@@ -25,6 +25,13 @@ def validate_username_duplicates(doc, method):
 
 	if len(doc.username) < 4:
 		doc.username = doc.email.replace("@", "").replace(".", "")
+
+
+def publish_profile_images(doc, method=None):
+	"""Everyone sees the profile and cover image, so the user's own upload is made public."""
+	for fieldname in ("user_image", "cover_image"):
+		if doc.get(fieldname) and doc.has_value_changed(fieldname):
+			doc.set(fieldname, validate_image(doc.get(fieldname)))
 
 
 def add_lms_student_role(doc, method):

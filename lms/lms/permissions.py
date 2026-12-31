@@ -14,13 +14,12 @@ from frappe import _
 from frappe.core.doctype.file.file import has_permission as core_file_has_permission
 from frappe.permissions import get_role_permissions
 from frappe.query_builder import Bracket
-from frappe.utils.user import is_website_user
 from pypika import Case
 from pypika import functions as fn
 from pypika.terms import LiteralValue, Tuple
 
+from lms.lms.uploads import is_learner_only
 from lms.lms.utils import (
-	PRIVILEGED_ROLES,
 	can_modify_batch,
 	can_modify_course,
 	get_membership,
@@ -770,13 +769,6 @@ SITE_ADMIN_ROLE = "System Manager"
 # absent because get_doc_permissions passes it for "no ptype asked", and refusing
 # that returns an empty permission map for a user who genuinely holds read.
 NARROWED_PTYPES = ("write", "delete", "create")
-
-
-def is_learner_only(user: str | None = None) -> bool:
-	"""A Website User with no staff role. The staff roles open no Desk, so the user type alone
-	does not tell a learner from a course creator."""
-	user = user or frappe.session.user
-	return bool(is_website_user(user)) and not PRIVILEGED_ROLES & set(frappe.get_roles(user))
 
 
 def notification_log_has_permission(doc, ptype="read", user=None) -> bool | None:

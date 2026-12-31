@@ -60,6 +60,7 @@ from lms.lms.html_sanitizer import FORM_CONTROL_TAGS, sanitize_rich_text
 from lms.lms.locking import locked_get_all
 from lms.lms.md import find_macros
 from lms.lms.rate_limits import limit_action
+from lms.lms.uploads import is_learner_only, is_picture
 
 RE_SLUG_NOTALLOWED = re.compile("[^a-z0-9]+")
 LMS_ROLES = ["Moderator", "Course Creator", "Batch Evaluator", "LMS Student"]
@@ -618,22 +619,36 @@ def get_courses_under_review():
 
 
 def validate_image(path: str) -> str:
-	"""Make the session user's own uploaded image public; leave anyone else's file private."""
+	"""Give the session user's own uploaded image a public copy; leave any other file private."""
 	if not path or "/private" not in path:
 		return path
 
-	own_files = [
-		row.name
-		for row in frappe.get_all(
-			"File", filters={"file_url": path, "owner": frappe.session.user}, fields=["name", "file_url"]
-		)
-		if row.file_url == path
-	]
-	if not own_files:
+	own_file = next(
+		(
+			row.name
+			for row in frappe.get_all(
+				"File", filters={"file_url": path, "owner": frappe.session.user}, fields=["name", "file_url"]
+			)
+			if row.file_url == path
+		),
+		None,
+	)
+	if not own_file:
 		return path
 
-	frappe.db.set_value("File", {"name": ["in", own_files]}, "is_private", 0)
-	return path.replace("/private", "")
+	file = frappe.get_doc("File", own_file)
+	if file.is_remote_file or not file.exists_on_disk():
+		return path
+	if is_learner_only() and not is_picture(file):
+		frappe.throw(_("Please use a PNG, JPEG, GIF or WebP image."))
+
+	# A copy: moving the file also moves every other row with the same bytes.
+	public_file = frappe.get_doc(
+		{"doctype": "File", "file_name": file.file_name, "is_private": 0, "content": file.get_content()}
+	)
+	public_file.flags.shown_to_everyone = True
+	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own upload
+	return public_file.insert(ignore_permissions=True).file_url
 
 
 def get_attachable_files(file_urls: list[str], doc: Document, user: str) -> dict[str, "frappe._dict"]:
