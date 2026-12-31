@@ -296,6 +296,10 @@ enforce_website_user_check = True
 # Overriding Methods
 # ------------------------------
 override_whitelisted_methods = {
+	# One sign-up, so Frappe's keeps to the same limits, reply and log. The test module that
+	# imports it is importable as a method too.
+	"frappe.core.doctype.user.user.sign_up": "lms.lms.users.signup.sign_up",
+	"frappe.core.doctype.user.test_user.sign_up": "lms.lms.users.signup.sign_up",
 	"frappe.desk.search.get_names_for_mentions": "lms.lms.learner_access.get_names_for_mentions",
 	# A read has no document to guard, and an override matches the exact path: the test modules
 	# that import these functions are importable as methods too.

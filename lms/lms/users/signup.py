@@ -1,4 +1,7 @@
+import re
 import time
+from collections.abc import Callable
+from functools import wraps
 
 import frappe
 from frappe import _
@@ -8,6 +11,7 @@ from frappe.model.naming import append_number_if_name_exists
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, escape_html, get_user_by_email, random_string, validate_email_address
 from frappe.website.utils import cleanup_page_name, is_signup_disabled
+from frappe.www.login import sanitize_redirect
 
 from lms.lms.compat import get_signup_limit, get_signup_roles
 from lms.lms.pricing import get_country_code
@@ -37,13 +41,147 @@ def add_lms_student_role(doc: User, method: str | None = None) -> None:
 	doc.append_roles(Role.STUDENT)
 
 
+def get_hourly_signups() -> int:
+	"""Sign-ups accepted from one address in an hour. A school behind one address can
+	raise it with `lms_signups_per_hour` in its site config."""
+	return cint(frappe.conf.get("lms_signups_per_hour")) or 10
+
+
+def get_hourly_signup_attempts() -> int:
+	return 3 * get_hourly_signups()
+
+
+@rate_limit(limit=get_hourly_signups, seconds=60 * 60)
+def count_accepted_signup() -> None:
+	"""Refuse an address's 11th accepted sign-up in an hour, whether or not the account exists:
+	counting new accounts only would tell a guest which addresses have one."""
+
+
+def log_signup(subject: str, status: str, user: str = "Guest") -> None:
+	"""Deferred, so that the entry outlives the rollback of a refused request."""
+	frappe.get_doc(
+		{
+			"doctype": "Activity Log",
+			"subject": subject,
+			"status": status,
+			"user": user,
+			"ip_address": frappe.local.request_ip,
+		}
+	).deferred_insert()
+
+
+def log_refused_signup(email: str, error: Exception) -> None:
+	ip = frappe.local.request_ip
+	if isinstance(error, frappe.RateLimitExceededError):
+		# One entry an hour for each address, or a flood of sign-ups would flood the log.
+		key = frappe.cache.make_key(f"lms_signup_limit_logged:{ip}")
+		if not frappe.cache.set(key, 1, ex=60 * 60, nx=True):  # nosemgrep: frappe-cache-breaks-multitenancy
+			return
+	email = email.strip()
+	name, _at, domain = email.rpartition("@")
+	masked = f"{name[:1]}***@{domain}"[:140]
+	# Frappe's message for a malformed email quotes a part of it, escaped, which the mask would miss.
+	# Any other error, a database one say, can hold the form's values.
+	is_readable = isinstance(error, frappe.ValidationError) and not isinstance(
+		error, frappe.InvalidEmailAddressError
+	)
+	reason = str(error) if is_readable else type(error).__name__
+	if email:
+		reason = re.sub(re.escape(email), lambda _match: masked, reason, flags=re.IGNORECASE)
+	log_signup(escape_html(f"Sign-up refused for {masked}: {reason}"[:500]), "Failed")
+
+
+def logs_refusals(sign_up: Callable) -> Callable:
+	@wraps(sign_up)
+	def wrapper(email: str, *args: object, **kwargs: object) -> tuple[int, str]:
+		try:
+			return sign_up(email, *args, **kwargs)
+		except Exception as error:
+			log_refused_signup(email, error)
+			raise
+
+	return wrapper
+
+
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
 @frappe.whitelist(allow_guest=True, methods=["POST"])
+@logs_refusals
 @rate_limit(limit=get_signup_limit, seconds=60)
-def sign_up(email: str, full_name: str, verify_terms: bool, user_category: str) -> tuple[int, str]:
+@rate_limit(limit=get_hourly_signup_attempts, seconds=60 * 60)
+def sign_up(
+	email: str,
+	full_name: str,
+	verify_terms: bool = False,
+	user_category: str = "",
+	redirect_to: str | None = None,
+) -> tuple[int, str]:
 	"""Answers the same for every address: an account's existence, and whether it
 	is disabled, are not for a guest to learn. No mail goes to an existing
-	address either: the sign-up limit is far looser than the reset limit."""
+	address either: the sign-up limit is far looser than the reset limit.
+
+	Also answers Frappe's own sign-up, whose form sends `redirect_to` and no terms or category."""
+	check_signup_is_open()
+	# Before the lookup too: only a new account would be refused for them.
+	first_name = validate_signup_form(full_name, user_category)
+	# A malformed email signs nobody up, so it must not use up an accepted sign-up.
+	validate_email_address(email, throw=True)
+	redirect_to = sanitize_redirect(redirect_to)
+	count_accepted_signup()
+
+	reply = signed_up_reply()
+	# As Frappe stores it, or an address typed with a space would miss its account here.
+	email = email.strip().lower()
+	if existing := frappe.db.get("User", {"email": email}):
+		log_signup("Sign-up refused: the address has an account", "Failed", existing.name)
+		return reply
+
+	user = insert_signup(
+		{
+			"email": email,
+			"first_name": first_name,
+			"verify_terms": verify_terms,
+			"user_category": user_category,
+			"country": "",
+		}
+	)
+	if not user:
+		log_signup("Sign-up refused: the address has an account", "Failed")
+		return reply
+
+	set_country_from_ip(None, user.name)
+	if redirect_to:
+		frappe.cache.hset("redirect_after_login", user.name, redirect_to)
+	log_signup("Signed up", "Success", user.name)
+	return reply
+
+
+def insert_signup(values: dict) -> User | None:
+	"""The new user, or None when a concurrent sign-up for the same email won the race."""
+	signup_roles = get_signup_roles()
+	# Concurrent signups deadlock on User insert (Frappe doesn't retry 1213); retry, and append roles pre-insert to keep it to one transaction.
+	for attempt in range(3):
+		user = frappe.get_doc({"doctype": "User", "enabled": 1, "new_password": random_string(10), **values})
+		# nosemgrep: lms-unjustified-ignore-permissions - a guest signing up holds no right to make a User
+		user.flags.ignore_permissions = True
+		user.flags.ignore_password_policy = True
+		user.append_roles(*signup_roles)
+		try:
+			return user.insert()
+		except (frappe.DuplicateEntryError, frappe.UniqueValidationError, frappe.QueryDeadlockError) as error:
+			frappe.db.rollback()
+			# Frappe queues "already exists" for the page, which tells a guest of the account.
+			frappe.clear_messages()
+			# v17's user IDs are not emails, so there the email's unique index refuses the loser.
+			if isinstance(error, frappe.DuplicateEntryError) or frappe.db.exists(
+				"User", {"email": values["email"]}
+			):
+				return None
+			if attempt == 2:
+				raise
+			time.sleep(0.1 * (attempt + 1))
+
+
+def check_signup_is_open() -> None:
 	if is_signup_disabled():
 		frappe.throw(_("Sign Up is disabled"), title=_("Not Allowed"))
 
@@ -59,51 +197,6 @@ def sign_up(email: str, full_name: str, verify_terms: bool, user_category: str) 
 			frappe.RateLimitExceededError,
 			title=_("Temporarily Disabled"),
 		)
-
-	# These too: only a new account would be refused for them.
-	first_name = validate_signup_form(full_name, user_category)
-
-	reply = signed_up_reply()
-	# As Frappe stores it, or an address typed with a space would miss its account here.
-	email = email.strip().lower()
-	if frappe.db.get("User", {"email": email}):
-		return reply
-
-	signup_roles = get_signup_roles()
-
-	# Concurrent signups deadlock on User insert (Frappe doesn't retry 1213); retry, and append roles pre-insert to keep it to one transaction.
-	for attempt in range(3):
-		try:
-			user = frappe.get_doc(
-				{
-					"doctype": "User",
-					"email": email,
-					"first_name": first_name,
-					"verify_terms": verify_terms,
-					"user_category": user_category,
-					"country": "",
-					"enabled": 1,
-					"new_password": random_string(10),
-				}
-			)
-			# nosemgrep: lms-unjustified-ignore-permissions - a guest signing up holds no right to make a User
-			user.flags.ignore_permissions = True
-			user.flags.ignore_password_policy = True
-			user.append_roles(*signup_roles)
-			user.insert()
-			break
-		except frappe.DuplicateEntryError:
-			# A concurrent signup for the same email won the race.
-			frappe.db.rollback()
-			return reply
-		except frappe.QueryDeadlockError:
-			frappe.db.rollback()
-			if attempt == 2:
-				raise
-			time.sleep(0.1 * (attempt + 1))
-
-	set_country_from_ip(None, user.name)
-	return reply
 
 
 # The username is made from the name, and may get a number behind it in its 140 characters.
