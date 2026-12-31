@@ -105,6 +105,22 @@ class TestCoursePlan(BaseTestUtils):
 			self.assertEqual(material.knowledge_base(self.course).name, first)
 		self.assertEqual(made, [f"Course {self.course}", first])
 
+	def test_a_new_course_takes_over_nothing_pending_from_a_deleted_one(self):
+		from lms.lms.ai import material
+
+		old = self.course
+		material.set_reading(old, "Policy", 1, 2)
+		with patch("lms.lms.ai.material.is_reading", return_value=True):
+			course_plan.apply_plan(old, _plan())
+		frappe.cache.set_value(course_plan._reset_agreed_key(old), 1)
+		self._remove_course()
+		material.set_reading(old, "Policy", 2, 2)
+		self.assertFalse(material.is_reading(old))
+		self.course = course_plan.create()
+		self.assertEqual(self.course, old)
+		self.assertFalse(course_plan.is_busy(old))
+		self.assertFalse(frappe.cache.get_value(course_plan._reset_agreed_key(old)))
+
 	def test_the_plan_becomes_lessons_and_a_quiz(self):
 		self.course = course_plan.apply_plan(self.course, _plan())
 
