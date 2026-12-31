@@ -276,6 +276,7 @@ scheduler_events = {
 	],
 	"daily": [
 		"lms.lms.scorm.package.remove_superseded",
+		"lms.lms.uploads.remove_unfinished_uploads",
 		"lms.lms.ai.about_learner.forget_expired",
 		"lms.job.doctype.job_opportunity.job_opportunity.update_job_openings",
 		"lms.lms.doctype.lms_payment.lms_payment.send_payment_reminder",

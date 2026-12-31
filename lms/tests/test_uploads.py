@@ -1,6 +1,9 @@
 import base64
 import io
+import os
+import time
 import zipfile
+from pathlib import Path
 from unittest.mock import patch
 
 import frappe
@@ -11,7 +14,7 @@ from werkzeug.wrappers import Request
 
 from lms.lms.course_transfer.upload import upload_zip
 from lms.lms.roles import Role
-from lms.lms.uploads import upload_file, uploads_through_frappe
+from lms.lms.uploads import remove_unfinished_uploads, upload_file, uploads_through_frappe
 from lms.tests.test_helpers import BaseTestUtils
 
 PNG = base64.b64decode(
@@ -91,6 +94,19 @@ class TestUploadFile(UploadRequests):
 		saved = frappe.get_doc("File", file.name)
 		self.assertEqual((saved.owner, saved.is_private), (self.student, 1))
 		self.assertEqual(saved.get_content(), content)
+
+	def test_the_daily_job_removes_only_uploads_left_unfinished_for_a_day(self):
+		files = Path(frappe.get_site_path("private", "files"))
+		before = set(files.glob(".upload-*"))
+		for filename in ("left.mp4", "running.mp4"):
+			chunk = {"chunk_index": 0, "total_chunk_count": 2, "chunk_byte_offset": 0, "total_file_size": 4}
+			self.upload_as(self.student, b"ab", filename, **chunk)
+		left, running = sorted(set(files.glob(".upload-*")) - before, key=lambda path: path.stat().st_mtime)
+		self.addCleanup(running.unlink, missing_ok=True)
+		two_days_ago = time.time() - 2 * 24 * 60 * 60
+		os.utime(left, (two_days_ago, two_days_ago))
+		remove_unfinished_uploads()
+		self.assertEqual((left.exists(), running.exists()), (False, True))
 
 	def test_a_file_cannot_be_attached_to_a_record_the_caller_cannot_write(self):
 		with self.assertRaises(frappe.PermissionError):

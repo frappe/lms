@@ -26,6 +26,7 @@ from lms.lms.access.lesson import (
 )
 from lms.lms.code_runner import refuse_added_exercises
 from lms.lms.embeds import get_rejected_embeds
+from lms.lms.files import get_private_path
 from lms.lms.lessons.assessments import lesson_assessment_rows
 from lms.lms.lessons.completion import get_lesson_course
 from lms.lms.lessons.content import get_editorjs_blocks, sanitize_editorjs
@@ -376,8 +377,7 @@ def serve_resource(file_url: str) -> Response:
 	# spaces (%20) resolve and encoded traversal (%2e%2e) is still caught.
 	file_url = unquote(file_url)
 
-	if ".." in file_url:
-		frappe.throw(_("Invalid file path"))
+	relative_path = get_private_path(file_url)
 
 	# Just for existence + the filename to serve; ownership is resolved per-reference
 	# inside _resolve_lesson_references, not from whichever row this happens to pick.
@@ -406,8 +406,6 @@ def serve_resource(file_url: str) -> Response:
 		_deny(file_url, "can_access_lesson denied for all references")
 		raise frappe.PermissionError
 
-	# send_private_file expects a path relative to the site's private/ dir.
-	relative_path = file_url.split("/private", 1)[1] if "/private" in file_url else file_url
 	return _serve_private_file(relative_path, _download_name(file_row.file_name, relative_path))
 
 

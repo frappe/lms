@@ -125,7 +125,9 @@ def refuse_learner_active_content(doc: Document, method: str | None = None) -> N
 		return
 	for name in (doc.file_name, doc.file_url):
 		extension = os.path.splitext((name or "").split("?")[0])[1].lower()
-		if extension in ACTIVE_FILE_EXTENSIONS or mimetypes.guess_type(name or "")[0] in ACTIVE_FILE_TYPES:
+		file_type = mimetypes.guess_type(name or "")[0] or ""
+		is_active_type = file_type in ACTIVE_FILE_TYPES or file_type.endswith("+xml")
+		if extension in ACTIVE_FILE_EXTENSIONS or is_active_type:
 			frappe.throw(_("Learners cannot upload files that a browser runs."), frappe.PermissionError)
 	content = doc.get("content") or b""
 	start = (content.encode() if isinstance(content, str) else content)[:512].lstrip(b"\xef\xbb\xbf \t\r\n")
