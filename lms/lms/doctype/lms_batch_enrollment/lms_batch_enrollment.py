@@ -17,12 +17,25 @@ from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 )
 from lms.lms.locking import locked_count
 from lms.lms.permissions import authored_batch_condition, can_author_batch, is_site_administrator
+from lms.lms.rate_limits import limit_action
 from lms.lms.utils import has_moderator_role
+
+
+@limit_action(limit=30, seconds=60 * 60, user_based=True)
+def count_batch_enrollment():
+	"""Refuse the 31st batch a learner enrolls themselves in within an hour."""
 
 
 class LMSBatchEnrollment(Document):
 	def after_insert(self):
 		self.validate_against_committed_rows()
+		# Once saved, or refused attempts would use up the hour.
+		if (
+			not self.flags.via_payment
+			and self.member == frappe.session.user
+			and not can_author_batch(self.batch)
+		):
+			count_batch_enrollment()
 		self.send_confirmation_email_or_log()
 		from lms.lms.doctype.lms_live_class.lms_live_class import add_learner_to_live_classes
 

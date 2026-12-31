@@ -7,7 +7,14 @@ from frappe.model.document import Document
 
 from lms.lms.locking import locked_count
 from lms.lms.permissions import validate_filed_for_self
+from lms.lms.rate_limits import limit_action
 from lms.lms.utils import get_attachable_file, read_file_bytes, validate_attachable_file
+
+
+# Each application emails the job's poster.
+@limit_action(limit=30, seconds=60 * 60, user_based=True)
+def count_job_application():
+	"""Refuse a user's 31st application in an hour."""
 
 
 class LMSJobApplication(Document):
@@ -19,6 +26,8 @@ class LMSJobApplication(Document):
 
 	def after_insert(self):
 		self.validate_against_committed_rows()
+		if self.user == frappe.session.user:
+			count_job_application()
 		outgoing_email_account = frappe.get_cached_value(
 			"Email Account", {"default_outgoing": 1, "enable_outgoing": 1}, "name"
 		)

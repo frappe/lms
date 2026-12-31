@@ -112,10 +112,10 @@ class TestJobPosting(BaseTestUtils):
 		self.addCleanup(setattr, frappe.local, "form_dict", frappe.local.form_dict)
 		frappe.local.form_dict = frappe._dict(cmd=method)
 
-	def test_a_learner_posts_at_most_ten_jobs_an_hour(self):
+	def test_a_learner_posts_at_most_three_jobs_an_hour(self):
 		frappe.set_user(self.poster)
 		self._start_request()
-		for _post in range(10):
+		for _post in range(3):
 			self._job().insert()
 		with self.assertRaises(frappe.RateLimitExceededError):
 			self._job().insert()

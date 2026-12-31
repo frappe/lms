@@ -11,6 +11,7 @@ from frappe.utils import cint, escape_html, random_string, validate_email_addres
 from frappe.website.utils import cleanup_page_name, is_signup_disabled
 from frappe.www.login import sanitize_redirect
 
+from lms.lms.rate_limits import limit_action
 from lms.lms.utils import get_country_code, get_lms_route
 
 
@@ -40,19 +41,10 @@ def get_hourly_signup_attempts() -> int:
 	return 3 * get_hourly_signups()
 
 
+@limit_action(limit=get_hourly_signups, seconds=60 * 60)
 def count_accepted_signup() -> None:
 	"""Refuse an address's 11th accepted sign-up in an hour, whether or not the account exists:
 	counting new accounts only would tell a guest which addresses have one."""
-	if not frappe.request:
-		return
-	# Frappe 15 counts by request, not by function, so its rate_limit would add these to the attempts.
-	key = frappe.cache.make_key(f"lms_signups:{frappe.local.request_ip}")
-	frappe.cache.set(key, 0, ex=60 * 60, nx=True)  # nosemgrep: frappe-cache-breaks-multitenancy
-	if frappe.cache.incrby(key, 1) > get_hourly_signups():
-		frappe.throw(
-			_("You hit the rate limit because of too many requests. Please try after sometime."),
-			frappe.RateLimitExceededError,
-		)
 
 
 def log_signup(subject: str, status: str, user: str = "Guest") -> None:

@@ -42,6 +42,7 @@ from lms.lms.doctype.lms_question.lms_question import (
 	QUESTION_POSSIBILITY_FIELDS,
 )
 from lms.lms.lesson_assessments import RenamableAssessment
+from lms.lms.rate_limits import limit_action
 from lms.lms.schedule_utils import assert_within_schedule, validate_schedule_fields
 from lms.lms.utils import (
 	generate_slug,
@@ -183,6 +184,11 @@ def _validate_quiz_results(results):
 			frappe.throw(_("Invalid quiz results submitted."), frappe.ValidationError)
 
 
+@limit_action(key="quiz", limit=30, seconds=60 * 60, user_based=True)
+def count_quiz_submission():
+	"""Refuse a user's 31st submission of one quiz in an hour."""
+
+
 @frappe.whitelist(methods=["POST"])
 def submit_quiz(
 	quiz: str,
@@ -227,6 +233,10 @@ def submit_quiz(
 
 	if not can_access_quiz(quiz):
 		frappe.throw(_("You are not authorized to submit this quiz."), frappe.PermissionError)
+
+	# The counter's key. The database finds a quiz by its name in any case.
+	frappe.form_dict.quiz = quiz_details.name
+	count_quiz_submission()
 
 	assert_within_schedule(
 		quiz_details.enable_scheduling,
