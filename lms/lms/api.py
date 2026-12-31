@@ -2878,6 +2878,7 @@ def delete_evaluation_event(event: str):
 
 
 @frappe.whitelist(methods=["POST"])
+@rate_limit(limit=10, seconds=60 * 60, user_based=True)
 def send_contact_us_email(subject: str, content: str) -> str:
 	"""Email the address configured in LMS Settings, images and all.
 
