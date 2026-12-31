@@ -3228,6 +3228,11 @@ def capture_user_persona(responses: str):
 
 @frappe.whitelist()
 def get_meta_info(type: str, route: str):
+	"""The meta tags of a course or batch page, for those who may edit them; [] for others,
+	since a batch's Graders open its form too."""
+	if not can_edit_meta_tags(type, route):
+		return []
+
 	if frappe.db.exists("Website Meta Tag", {"parent": f"{type}/{route}"}):
 		meta_tags = frappe.get_all(
 			"Website Meta Tag",
@@ -3309,15 +3314,16 @@ def create_meta_tag(tag_properties: dict):
 	new_tag.insert(ignore_permissions=True)
 
 
-def validate_meta_data_permissions(meta_type: str, route: str):
+def can_edit_meta_tags(meta_type: str, route: str) -> bool:
 	if meta_type == "courses":
-		allowed = can_author_course(route)
-	elif meta_type == "batches":
-		allowed = can_instruct_batch(route)
-	else:
-		allowed = False
+		return can_author_course(route)
+	if meta_type == "batches":
+		return can_instruct_batch(route)
+	return False
 
-	if not allowed:
+
+def validate_meta_data_permissions(meta_type: str, route: str):
+	if not can_edit_meta_tags(meta_type, route):
 		frappe.throw(_("You do not have permission to update meta tags."))
 
 
