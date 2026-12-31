@@ -240,7 +240,7 @@ def _learner_may_receive_question_media(quiz: str, *, explanation_only: bool) ->
 	):
 		return False
 
-	if explanation_only and not can_view_quiz_answers(quiz, row.show_answers):
+	if explanation_only and not can_view_quiz_answers(row.show_answers):
 		return False
 
 	return True
