@@ -551,7 +551,7 @@ def has_permission(doc, ptype="read", user=None):
 	user = user or frappe.session.user
 	# validate() fills an empty member with the session user, or refuses another one.
 	is_own = doc.member == user or (doc.is_new() and not doc.member)
-	if is_own and (doc.is_new() or ptype in ("read", "select", "print")):
+	if is_own and (doc.is_new() or ptype in ("read", "select", "print", None)):
 		return True
 	return is_request_staff(doc, user)
 

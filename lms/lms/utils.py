@@ -1025,7 +1025,6 @@ def is_topic_participant(user: str, topic: dict) -> bool:
 	batch = topic.reference_docname
 	return bool(
 		frappe.db.exists("LMS Batch Enrollment", {"batch": batch, "member": user})
-		or has_evaluator_role(user)
 		or can_author_batch(batch, user=user)
 	)
 
@@ -2509,7 +2508,12 @@ def can_view_batch(batch: str) -> bool:
 @guest_access_required(dict)
 @answers_as_student("LMS Batch")
 def get_batch_details(batch: str, student_view: str | None = None):
-	from lms.lms.permissions import can_author_batch, can_instruct_batch, can_run_live_classes
+	from lms.lms.permissions import (
+		can_access_course,
+		can_author_batch,
+		can_instruct_batch,
+		can_run_live_classes,
+	)
 	from lms.lms.student_view import batch_learners, hides_enrollment, is_viewing_as_student
 
 	if not can_view_batch(batch):
@@ -2560,6 +2564,9 @@ def get_batch_details(batch: str, student_view: str | None = None):
 		as_dict=True,
 	)
 
+	if not can_manage:
+		# Only the staff who schedule classes need the conferencing accounts.
+		batch_details.zoom_account = batch_details.google_meet_account = None
 	batch_details.instructors = get_public_instructors("LMS Batch", batch)
 	batch_details.can_manage = can_manage
 	batch_details.can_change_instructors = instructs
@@ -2579,12 +2586,16 @@ def get_batch_details(batch: str, student_view: str | None = None):
 	batch_details.courses = frappe.get_all(
 		"Batch Course", filters={"parent": batch}, fields=["course", "title", "evaluator"]
 	)
+	if not can_manage:
+		batch_details.courses = [row for row in batch_details.courses if can_access_course(row.course)]
 	for course in batch_details.courses:
 		course.has_evaluator = bool(course.evaluator)
 	hide_user_emails(batch_details.courses, "evaluator")
-	batch_details.assessments = frappe.get_all(
-		"LMS Assessment", {"parent": batch}, ["assessment_name", "assessment_type"]
-	)
+	batch_details.assessments = []
+	if can_manage or is_student_enrolled:
+		batch_details.assessments = frappe.get_all(
+			"LMS Assessment", {"parent": batch}, ["assessment_name", "assessment_type"]
+		)
 
 	batch_details.is_student = is_student_enrolled
 	batch_details.student_count = frappe.db.count("LMS Batch Enrollment", batch_learners(batch))
@@ -2837,11 +2848,11 @@ def get_batch_courses(batch: str, student_view: str | None = None) -> list:
 
 @frappe.whitelist()
 def get_assessments(batch: str) -> list:
-	from lms.lms.permissions import can_author_batch, evaluator_role_reads_batch
+	from lms.lms.permissions import can_author_batch
 
 	member = frappe.session.user
 	is_enrolled = frappe.db.exists("LMS Batch Enrollment", {"batch": batch, "member": member})
-	is_admin = evaluator_role_reads_batch(batch, user=member) or can_author_batch(batch, user=member)
+	is_admin = can_author_batch(batch, user=member)
 	if not is_enrolled and not is_admin:
 		frappe.throw(_("You are not authorized to view the assessments of this batch."))
 
@@ -3069,9 +3080,9 @@ def get_quiz_pass_stats(batch: str) -> list:
 @frappe.whitelist()
 def get_batch_chart_data(batch: str) -> list:
 	"""Get completion counts per course and assessment"""
-	from lms.lms.permissions import can_author_batch, evaluator_role_reads_batch
+	from lms.lms.permissions import can_author_batch
 
-	if not evaluator_role_reads_batch(batch) and not can_author_batch(batch):
+	if not can_author_batch(batch):
 		frappe.throw(_("You are not authorized to view the chart data of this batch."))
 	if not frappe.db.exists("LMS Batch", batch):
 		frappe.throw(_("The specified batch does not exist."))
@@ -3226,12 +3237,12 @@ def can_access_topic(doctype: str, docname: str) -> bool:
 		if not is_student and not can_author_course(course):
 			return False
 	elif doctype == "LMS Batch":
-		from lms.lms.permissions import can_author_batch, evaluator_role_reads_batch
+		from lms.lms.permissions import can_author_batch
 
 		is_student = frappe.db.exists(
 			"LMS Batch Enrollment", {"batch": docname, "member": frappe.session.user}
 		)
-		is_admin = evaluator_role_reads_batch(docname) or can_author_batch(docname)
+		is_admin = can_author_batch(docname)
 		if not is_student and not is_admin:
 			return False
 	else:
@@ -4511,13 +4522,12 @@ def validate_course_access(lesson: str):
 
 
 def validate_batch_access(batch: str):
+	from lms.lms.permissions import can_author_batch
+
 	if not frappe.db.exists("LMS Batch", batch):
 		frappe.throw(_("The batch does not exist."))
 
-	if has_moderator_role():
-		return
-
-	if has_evaluator_role():
+	if can_author_batch(batch):
 		return
 
 	enrollment_exists = frappe.db.exists(

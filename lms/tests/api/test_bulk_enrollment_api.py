@@ -90,6 +90,15 @@ class TestBatchBulkEnrollment(BaseTestUtils):
 		result = add_students_to_batch(free, json.dumps(self.students[:2]))
 		self.assertEqual(result, {"added": self.students[:2], "errors": []})
 
+	def test_only_batch_staff_may_add_students(self):
+		"""Refused as a whole: a per-student error would say which accounts exist."""
+		free = self._create_free_batch(f"Bulk Staff Only Batch {self.hash}")
+		self._as(self.students[2])
+		with self.assertRaises(frappe.PermissionError):
+			add_students_to_batch(free, json.dumps([self.students[0], "nobody@example.com"]))
+		with self.assertRaises(frappe.PermissionError):
+			add_students_to_batch("no-such-batch", json.dumps(self.students[:1]))
+
 	# Regression from the bulk-enroll PR (feat/bulk-enroll): the paid batch path skipped
 	# the fifty-student cap, so one call could write a payment row per member unbounded.
 	def test_more_than_fifty_students_with_payments_are_refused(self):
@@ -1113,15 +1122,15 @@ class TestBulkEnrollmentPreview(BulkEnrollmentQueryCase):
 		self.assertEqual(row["status"], "upgrade")
 		self.assertEqual([p["name"] for p in row["linkable_payments"]], [cert])
 
-	def test_an_evaluator_without_payment_rights_gets_no_linkable_payments(self):
+	def test_an_evaluator_of_another_batch_gets_no_preview(self):
 		evaluator = self._create_user(
 			f"bulk-qeval-{self.hash}@example.com", "Bulk", "Evaluator", ["Batch Evaluator"]
 		).name
 		student = self.students[4]
 		self._make_payment(student, doctype="LMS Batch", document=self.batch)
 		self._as(evaluator)
-		rows = self._preview([student], doctype="LMS Batch")["rows"]
-		self.assertEqual((rows[0]["status"], rows[0]["linkable_payments"]), ("ready", []))
+		with self.assertRaises(frappe.PermissionError):
+			self._preview([student], doctype="LMS Batch")
 
 	def test_a_batch_preview_reports_seats_left_and_the_batch_price(self):
 		self._create_batch_enrollment(self.students[0], self.batch)

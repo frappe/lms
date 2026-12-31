@@ -75,5 +75,25 @@ class TestBatchEnrollmentConfirmationEmail(BaseTestUtils):
 			patch.object(lms_batch_enrollment, "send_mail", side_effect=Exception("render failed")),
 			self.assertRaises(Exception) as caught,
 		):
-			lms_batch_enrollment.send_confirmation_email(enrollment)
+			lms_batch_enrollment.send_confirmation_email(enrollment.name)
 		self.assertIn("render failed", str(caught.exception))
+
+	def test_the_resend_works_on_a_stored_enrollment_the_caller_may_use(self):
+		with patch.object(lms_batch_enrollment, "send_mail"):
+			enrollment = self._create_batch_enrollment(self.member.name, self.batch.name)
+		other = self._create_user("be2452-other@example.com", "Other", "Learner", ["LMS Student"])
+
+		with patch.object(lms_batch_enrollment, "queue_confirmation_email") as queue:
+			frappe.set_user(other.name)
+			self.addCleanup(frappe.set_user, "Administrator")
+			own_values = {"name": enrollment.name, "member": other.name, "batch": self.batch.name}
+			with self.assertRaises(frappe.exceptions.FrappeTypeError):
+				lms_batch_enrollment.send_confirmation_email(own_values)
+			for name in (enrollment.name, "no-such-enrollment"):
+				with self.subTest(name=name), self.assertRaises(frappe.PermissionError):
+					lms_batch_enrollment.send_confirmation_email(name)
+			queue.assert_not_called()
+
+			frappe.set_user(self.member.name)
+			lms_batch_enrollment.send_confirmation_email(enrollment.name)
+			self.assertEqual(queue.call_args.args[0].name, enrollment.name)

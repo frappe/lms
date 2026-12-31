@@ -242,22 +242,6 @@ def _exists_batch(batch) -> bool:
 	return isinstance(batch, str) and bool(batch) and bool(frappe.db.exists("LMS Batch", batch))
 
 
-def evaluator_role_reads_batch(batch: str | None, *, user: str | None = None) -> bool:
-	"""The Batch Evaluator role alone reaches a published batch's staff views; an
-	unpublished one needs a tag (:func:`can_author_batch`)."""
-	user = user or frappe.session.user
-	if "Batch Evaluator" not in frappe.get_roles(user):
-		return False
-	return bool(frappe.db.get_value("LMS Batch", batch, "published"))
-
-
-def can_read_all_live_class_attendance(user: str | None = None) -> bool:
-	"""Site administrators, Moderators and Batch Evaluators read every class's attendance."""
-	user = user or frappe.session.user
-	roles = frappe.get_roles(user)
-	return is_site_administrator(user) or "Moderator" in roles or "Batch Evaluator" in roles
-
-
 def _is_course_editor(course: str | None, user: str) -> bool:
 	"""An Editor of the course, mirrored into Course Instructor."""
 	return isinstance(course, str) and bool(

@@ -54,7 +54,7 @@ from lms.lms.dashboard.common import (
 )
 from lms.lms.doctype.lms_batch_feedback.lms_batch_feedback import feedback_rows, feedback_summary
 from lms.lms.feedback import validate_feedback_page
-from lms.lms.permissions import can_author_batch, evaluator_role_reads_batch
+from lms.lms.permissions import can_author_batch
 from lms.lms.student_view import batch_learners, learner_condition
 
 BATCH_FILTERS = (
@@ -926,7 +926,7 @@ def _batch_dashboard_context(batch) -> frappe._dict:
 def _check_batch_dashboard_access(batch) -> None:
 	if not isinstance(batch, str) or not batch:
 		frappe.throw(_("Pass the batch name as text."), title=_("Invalid batch"))
-	if not (evaluator_role_reads_batch(batch) or can_author_batch(batch)):
+	if not can_author_batch(batch):
 		frappe.throw(
 			_("Only this batch's instructors, evaluators and Moderators can see its dashboard."),
 			frappe.PermissionError,

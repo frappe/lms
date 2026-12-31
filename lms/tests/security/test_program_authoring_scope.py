@@ -1,11 +1,11 @@
 # Copyright (c) 2026, FOSS United and Contributors
 # See license.txt
 
-"""Write, create and delete on LMS Program narrow to its `authors`. Read does not.
+"""Write, create and delete on LMS Program narrow to its `authors`. Read goes to every author.
 
 LMS Program is the fifth doctype carrying the field and the only one whose gate is
 composed rather than registered: frappe takes one has_permission entry per doctype
-and LMS Program's own hook already holds the published-or-enrolled read rule. Its
+and LMS Program's own hook already holds the read rule. Its
 hook calls has_authored_content_permission instead, so the five stay one rule, and
 this suite measures the composition rather than the shared predicate.
 
@@ -249,19 +249,14 @@ class TestProgramAuthoringScope(ProgramAuthoringActors):
 		)
 
 
-class TestProgramReadIsNotNarrowed(ProgramAuthoringActors):
+class TestProgramRead(ProgramAuthoringActors):
 	"""The catalogue half, and the pairing between the hook and its query condition."""
 
-	def test_the_single_doc_read_is_unchanged_for_every_actor(self):
+	def test_authors_read_every_program_and_learners_no_document(self):
 		unpublished = self._program(self.author.name, "Unpublished", published=0)
 
-		self.assertTrue(
-			frappe.has_permission("LMS Program", "read", doc=self.program.name, user=self.student.name),
-			"a published program stopped being readable by a student",
-		)
-		self.assertFalse(
-			frappe.has_permission("LMS Program", "read", doc=unpublished.name, user=self.student.name)
-		)
+		for name in (self.program.name, unpublished.name):
+			self.assertFalse(frappe.has_permission("LMS Program", "read", doc=name, user=self.student.name))
 		self.assertTrue(
 			frappe.has_permission("LMS Program", "read", doc=unpublished.name, user=self.colleague.name),
 			"a non-author Course Creator lost the catalogue read this gate must not narrow",
@@ -274,7 +269,6 @@ class TestProgramReadIsNotNarrowed(ProgramAuthoringActors):
 
 		for user, expected in (
 			(self.colleague.name, {self.program.name: True, unpublished.name: True}),
-			(self.student.name, {self.program.name: True, unpublished.name: False}),
 			(self.moderator.name, {self.program.name: True, unpublished.name: True}),
 		):
 			with self._acting_as(user):
@@ -296,7 +290,7 @@ class TestProgramReadIsNotNarrowed(ProgramAuthoringActors):
 				self.assertTrue(lms_program.has_authoring_role(user))
 				self.assertEqual(lms_program.get_permission_query_conditions(user), "")
 		self.assertFalse(lms_program.has_authoring_role(self.student.name))
-		self.assertIn("tabLMS Program Member", lms_program.get_permission_query_conditions(self.student.name))
+		self.assertEqual(lms_program.get_permission_query_conditions(self.student.name), "1 = 0")
 
 
 class TestProgramCompositionDidNotWiden(ProgramAuthoringActors):

@@ -231,9 +231,6 @@
 			"report",
 			"export"
 		],
-		"LMS Student#0": [
-			"read"
-		],
 		"Moderator#0": [
 			"read",
 			"write",
@@ -719,9 +716,6 @@
 		"Course Creator#1": [
 			"read",
 			"write"
-		],
-		"LMS Student#0": [
-			"read"
 		],
 		"Moderator#0": [
 			"read",
