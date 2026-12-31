@@ -1,7 +1,6 @@
 import { defineConfig } from 'vitest/config'
-import type { Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import fs from 'node:fs'
+import frameworkUI from '@framework/ui/vite'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { lucideIconsPlugin } from 'frappe-ui/vite'
@@ -12,22 +11,6 @@ import IconsResolver from 'unplugin-icons/resolver'
 // That is a dependency-freshness notice for whoever bumps packages, and the
 // test output is not where anyone acts on it.
 process.env.BROWSERSLIST_IGNORE_OLD_DATA = 'true'
-
-// On a bench, @framework/ui links to apps/frappe/ui, whose own node_modules
-// hold a dompurify with sourcemaps into that tree. Under preserveSymlinks vite
-// reads those sources as outside the package and warns for each one. CI checks
-// out ui without node_modules, so the warning describes the bench, not the code.
-const quietLinkedSourcemaps: Plugin = {
-	name: 'quiet-linked-sourcemaps',
-	configResolved({ logger }) {
-		const warnOnce = logger.warnOnce
-		logger.warnOnce = (message, options) => {
-			if (!message.includes('points to a source file outside its package')) {
-				warnOnce(message, options)
-			}
-		}
-	},
-}
 
 export default defineConfig({
 	// `import { X } from 'frappe-ui'` resolves the entire barrel (src/index.ts,
@@ -50,8 +33,8 @@ export default defineConfig({
 	// which LMS gives nothing to import. `<LucideX>` tags and @framework/ui's
 	// `~icons/lucide/*` imports still resolve as in the app build.
 	plugins: [
-		quietLinkedSourcemaps,
 		vue(),
+		frameworkUI(),
 		Components({
 			resolvers: [
 				IconsResolver({ prefix: false, enabledCollections: ['lucide'] }),
@@ -78,37 +61,13 @@ export default defineConfig({
 			// them: @tiptap/pm nests a second prosemirror-model, and a node from one
 			// copy fails the other's instanceof checks.
 			deps: {
-				inline: ['frappe-ui', '@framework/ui', /@tiptap\//, /prosemirror-/],
+				inline: ['frappe-ui', /@tiptap\//, /prosemirror-/],
 			},
 		},
 	},
 	resolve: {
-		// Resolve the linked `@framework/ui` through its symlink rather than its real
-		// path. It is `link:../../frappe/ui`, and its own source imports bare deps of
-		// its own: `vuedraggable` in ConditionGroup.vue, plus reka-ui, dompurify and
-		// frappe-ui. Resolution walks up from the *importer*, so following the link to
-		// `apps/frappe/ui/src/...` looks for them under `apps/frappe` — which on a bench
-		// has its own node_modules and in CI is a sparse checkout of `ui` alone. Keeping
-		// the symlinked path walks up through `apps/lms/frontend/node_modules` instead,
-		// where LMS already declares every one of them.
-		//
-		// So it fails only in CI, which is why it was invisible here: locally
-		// `apps/frappe/node_modules/vuedraggable` satisfies the lookup. Both the vitest
-		// run and the SPA build hit it, as "Failed to resolve import vuedraggable from
-		// ...ConditionGroup.vue". Reproduce it by pointing the link at a copy of
-		// apps/frappe/ui that has no node_modules beside it.
-		preserveSymlinks: true,
 		alias: {
 			'@': path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'src'),
-			// Same as vite.config.js: the Phone component's imports from the frappe app.
-			'../../../../frappe': path.join(
-				fs.realpathSync(
-					fileURLToPath(
-						new URL('node_modules/@framework/ui', import.meta.url)
-					)
-				),
-				'../frappe'
-			),
 		},
 		// Match vite.config.js so tests load one ProseMirror and CodeMirror/Lezer
 		// like the build.
@@ -123,8 +82,6 @@ export default defineConfig({
 			'@lezer/common',
 			'@lezer/lr',
 			'@lezer/highlight',
-			'vue',
-			'frappe-ui',
 		],
 	},
 })
