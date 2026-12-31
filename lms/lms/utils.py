@@ -729,7 +729,9 @@ def get_course_details_for_notification(topic: dict):
 		"Course Instructor", {"parent": course, "parenttype": "LMS Course"}, pluck="instructor"
 	)
 
-	users.append(topic.owner)
+	# Whoever asked may have left the course since.
+	if is_topic_participant(topic.owner, topic):
+		users.append(topic.owner)
 	users += instructors
 
 	# Titles are stored as typed; the subject is rendered as HTML.
@@ -884,7 +886,7 @@ def get_mention_recipients(doc: Document, topic: dict) -> list[str]:
 
 
 def is_topic_participant(user: str, topic: dict) -> bool:
-	from lms.lms.permissions import can_author_batch, can_author_course
+	from lms.lms.permissions import can_author_batch, can_author_course, evaluator_role_reads_batch
 
 	if topic.reference_doctype == "Course Lesson":
 		course = frappe.db.get_value("Course Lesson", topic.reference_docname, "course")
@@ -895,7 +897,7 @@ def is_topic_participant(user: str, topic: dict) -> bool:
 	batch = topic.reference_docname
 	return bool(
 		frappe.db.exists("LMS Batch Enrollment", {"batch": batch, "member": user})
-		or has_evaluator_role(user)
+		or evaluator_role_reads_batch(batch, user=user)
 		or can_author_batch(batch, user=user)
 	)
 
@@ -2963,15 +2965,15 @@ def get_assessment_attempt_details(
 
 
 def can_access_topic(doctype: str, docname: str) -> bool:
+	from lms.lms.permissions import can_author_batch, can_author_course, evaluator_role_reads_batch
+
 	is_student = False
 	if doctype == "Course Lesson":
 		course = frappe.db.get_value("Course Lesson", docname, "course")
 		is_student = frappe.db.exists("LMS Enrollment", {"course": course, "member": frappe.session.user})
-		if not is_student and not can_modify_course(course):
+		if not is_student and not can_author_course(course):
 			return False
 	elif doctype == "LMS Batch":
-		from lms.lms.permissions import can_author_batch, evaluator_role_reads_batch
-
 		is_student = frappe.db.exists(
 			"LMS Batch Enrollment", {"batch": docname, "member": frappe.session.user}
 		)
@@ -4168,10 +4170,12 @@ def validate_discussion_reply(doc: Document, method: str):
 
 
 def validate_discussion_topic(doc: Document, method: str):
+	if doc.is_new():
+		if not can_access_topic(doc.reference_doctype, doc.reference_docname):
+			frappe.throw(_("You do not have access to this discussion."), frappe.PermissionError)
+		return
 	# Readers are chosen by the lesson or batch, so a move shows other people's replies to new ones.
-	if not doc.is_new() and (
-		doc.has_value_changed("reference_doctype") or doc.has_value_changed("reference_docname")
-	):
+	if doc.has_value_changed("reference_doctype") or doc.has_value_changed("reference_docname"):
 		frappe.throw(_("A discussion cannot be moved to another lesson or batch."), frappe.PermissionError)
 
 
@@ -4179,15 +4183,7 @@ def validate_course_access(lesson: str):
 	if not frappe.db.exists("Course Lesson", lesson):
 		frappe.throw(_("The lesson does not exist."))
 
-	if has_moderator_role():
-		return
-
-	if has_course_instructor_role():
-		return
-
-	course = frappe.db.get_value("Course Lesson", lesson, "course")
-	enrollment_exists = frappe.db.exists("LMS Enrollment", {"member": frappe.session.user, "course": course})
-	if not enrollment_exists:
+	if not can_access_topic("Course Lesson", lesson):
 		frappe.throw(_("You do not have access to this course."))
 
 
@@ -4195,16 +4191,7 @@ def validate_batch_access(batch: str):
 	if not frappe.db.exists("LMS Batch", batch):
 		frappe.throw(_("The batch does not exist."))
 
-	if has_moderator_role():
-		return
-
-	if has_evaluator_role():
-		return
-
-	enrollment_exists = frappe.db.exists(
-		"LMS Batch Enrollment", {"member": frappe.session.user, "batch": batch}
-	)
-	if not enrollment_exists:
+	if not can_access_topic("LMS Batch", batch):
 		frappe.throw(_("You do not have access to this batch."))
 
 

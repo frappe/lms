@@ -50,7 +50,7 @@ const mountReplies = async (props = batchTopic, user = moderator) => {
 		props,
 		global: {
 			provide: {
-				$socket: { on: vi.fn(), off: vi.fn() },
+				$socket: { on: vi.fn(), off: vi.fn(), emit: vi.fn() },
 				$user: { data: user },
 				$allUsers: allUsers,
 			},

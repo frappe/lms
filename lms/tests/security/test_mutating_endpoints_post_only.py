@@ -115,6 +115,8 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.utils.get_roles",
 	"lms.lms.utils.serve_discussion_resource",
 	"lms.raven_provider.get_raven_setup",
+	# The socket server asks it with a GET, as it asks Frappe's own check.
+	"lms.overrides.discussion_reply.can_join_room",
 )
 
 # Writes on GET because something outside LMS makes the request.

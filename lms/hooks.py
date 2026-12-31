@@ -144,7 +144,9 @@ has_permission = {
 # ---------------
 # Override standard doctype classes
 
+# nosemgrep: override-doctype-class - each extends the frappe class: Discussion Reply tells only its readers, Web Template renders the LMS ones
 override_doctype_class = {
+	"Discussion Reply": "lms.overrides.discussion_reply.LMSDiscussionReply",
 	"Web Template": "lms.overrides.web_template.CustomWebTemplate",
 }
 
@@ -250,6 +252,8 @@ override_whitelisted_methods = {
 	"frappe.core.doctype.user.test_user.sign_up": "lms.lms.user.sign_up",
 	# Finishes Google Calendar sign-in started from an evaluator's Slots tab.
 	"frappe.integrations.doctype.google_calendar.google_calendar.google_callback": "lms.lms.api.google_calendar_callback",
+	# Lets a discussion's readers join its realtime room.
+	"frappe.realtime.can_subscribe_doc": "lms.overrides.discussion_reply.can_join_room",
 }
 #
 # each overriding function accepts a `data` argument;
