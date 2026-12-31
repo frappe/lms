@@ -3,6 +3,7 @@ import { defineAsyncComponent, markRaw } from 'vue'
 // @ts-expect-error utils/dialogs.js is still plain JS, so it has no declarations
 import { createDialog } from '@/utils/dialogs'
 import { reloadSettingsLists } from '@/composables/useSettingsListResource'
+import { usersStore } from '@/stores/user'
 import { cleanError, validateEmail } from '@/utils'
 import LogoFrappeMail from '@/assets/images/frappe-mail.svg'
 import LogoGmail from '@/assets/images/gmail.png'
@@ -56,11 +57,8 @@ export const DOCTYPE = 'Email Account'
  * The endpoints this page reads and writes through, rather than the generic
  * `frappe.client.*` calls it used to.
  *
- * Core Email Account grants a DocPerm to System Manager and to Inbox User and
- * to nobody else, and settings is Moderator-gated — so every one of those
- * generic calls was refused and the page rendered empty over a table that was
- * not. Each of these checks `Moderator` itself, the same shape as Settings >
- * Users, which `lms.lms.api.get_members` fronts for the same reason.
+ * Each of these allows System Managers only, so the page is offered to nobody
+ * else: see canManageEmailAccounts.
  */
 const METHOD = {
 	list: 'lms.lms.email_account.get_email_accounts',
@@ -81,6 +79,10 @@ export { METHOD as EMAIL_ACCOUNT_METHODS }
  * 13.
  */
 export const EMAIL_ACCOUNTS_PAGE_LENGTH = 13
+
+/** The accounts carry all of the site's mail, so a Moderator does not manage them. */
+export const canManageEmailAccounts = (): boolean =>
+	Boolean(usersStore().userResource?.data?.is_system_manager)
 
 /** The one service with an API key instead of a password. */
 export const FRAPPE_MAIL = 'Frappe Mail'

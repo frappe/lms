@@ -93,7 +93,7 @@ class TestUnsplashRequestTimeout(UnitTestCase):
 
 		# unsplash.py imports requests inside the function, so patch it at source.
 		with (
-			patch("frappe.db.get_single_value", return_value="access-key"),
+			patch("lms.unsplash.get_decrypted_password", return_value="access-key"),
 			patch(
 				"requests.get",
 				return_value=MagicMock(raise_for_status=lambda: None, json=lambda: {"results": []}),
@@ -107,7 +107,7 @@ class TestUnsplashRequestTimeout(UnitTestCase):
 		from lms.unsplash import make_unsplash_request
 
 		with (
-			patch("frappe.db.get_single_value", return_value=None),
+			patch("lms.unsplash.get_decrypted_password", return_value=None),
 			patch("requests.get") as mock_get,
 		):
 			self.assertIsNone(make_unsplash_request("/photos"))

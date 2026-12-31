@@ -1,5 +1,5 @@
 <template>
-	<div>
+	<div v-if="canManage">
 		<div class="text-p-lg-semibold text-ink-gray-8 mb-1">
 			{{ __('Default Settings') }}
 		</div>
@@ -63,6 +63,7 @@ import {
 	useSettingsMethodResource,
 } from '@/composables/useSettingsListResource'
 import {
+	canManageEmailAccounts,
 	DOCTYPE,
 	EMAIL_ACCOUNT_METHODS,
 	EMAIL_ACCOUNTS_PAGE_LENGTH,
@@ -86,6 +87,8 @@ interface EmailAccountRow {
 }
 
 type Kind = 'incoming' | 'outgoing'
+
+const canManage = canManageEmailAccounts()
 
 const source = useSettingsMethodResource<EmailAccountRow>({
 	method: EMAIL_ACCOUNT_METHODS.list,
@@ -111,7 +114,7 @@ async function loadRemaining(): Promise<void> {
 		if (source.rows.length === before) return
 	}
 }
-loadAll()
+if (canManage) loadAll()
 
 const accounts = computed(() => source.rows)
 

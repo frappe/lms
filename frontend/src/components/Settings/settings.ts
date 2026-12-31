@@ -5,7 +5,10 @@ import {
 	invitesSettingsPage,
 	membersSettingsPage,
 } from '@/components/Settings/Members/members'
-import { emailAccountsPage } from '@/components/Settings/EmailAccount/emailAccounts'
+import {
+	canManageEmailAccounts,
+	emailAccountsPage,
+} from '@/components/Settings/EmailAccount/emailAccounts'
 import { emailTemplateSettingsPage } from '@/components/Settings/EmailTemplate/emailTemplate'
 import { sidebarSettingsPage } from '@/components/Settings/Sidebar/sidebar'
 // BrandSettings.vue is still `<script setup>` with no `lang="ts"`, so a TS
@@ -314,6 +317,7 @@ export const settingsTree: SettingsGroup[] = [
 				slug: 'email-accounts',
 				icon: 'lucide-mail',
 				records: true,
+				condition: canManageEmailAccounts,
 				page: emailAccountsPage,
 			},
 		],

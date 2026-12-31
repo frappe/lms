@@ -68,14 +68,9 @@ _PORT_FIELDS = ("incoming_port", "smtp_port")
 _DEFAULT_FIELDS = {"incoming": "default_incoming", "outgoing": "default_outgoing"}
 _ENABLED_FIELDS = {"incoming": "enable_incoming", "outgoing": "enable_outgoing"}
 
-# The role that owns Settings > Communication > Email Accounts. Core Email
-# Account grants read to System Manager and Inbox User and to nobody else, so a
-# Moderator who is not a System Manager saw an empty page. Widening that DocPerm
-# would hand every Moderator the site's whole mail configuration, including the
-# accounts other apps own, so the page is fronted by the endpoints below and the
-# role is checked here instead. Same shape as Settings > Users
-# (lms.lms.api.get_members).
-SETTINGS_ROLE = "Moderator"
+# The role that owns Settings > Communication > Email Accounts: these accounts carry
+# all of the site's mail, not only Learning's, so a Moderator does not manage them.
+SETTINGS_ROLE = "System Manager"
 
 # One page of accounts. The settings panel steps `start` by the length of what
 # came back, and offers Load More while a page arrives full, so this is the
@@ -83,9 +78,7 @@ SETTINGS_ROLE = "Moderator"
 # EMAIL_ACCOUNTS_PAGE_LENGTH in the frontend's emailAccounts.ts.
 EMAIL_ACCOUNTS_PAGE_LENGTH = 13
 
-# What the settings page is given back, and nothing else. The caller holds no
-# permission on Email Account, so a field absent here is a field they cannot
-# read at all.
+# What the settings page is given back, and nothing else.
 #
 # The three credentials are absent on purpose. `password` and `api_secret` are
 # Password fields, whose column holds `'*' * len(secret)` — a mask that still
@@ -122,9 +115,7 @@ _SEARCH_FIELDS = ("email_account_name", "email_id")
 _EXAMPLE_ACCOUNTS = ("email_id", "not like", "%example%")
 
 # The fields update_email_account will write, by how each one is checked. A
-# fieldname absent from all four is refused: the caller reaches a doctype they
-# hold no permission on, so the write set is an allowlist rather than whatever
-# they send.
+# fieldname absent from all four is refused.
 _WRITABLE_STRING_FIELDS = (
 	"email_id",
 	"email_server",
@@ -246,9 +237,7 @@ def create_email_account(data: dict) -> str:
 				)
 			email_doc.password = data.get("password")
 
-		# ignore_permissions because the role check above is the authorization
-		# boundary: the caller holds no DocPerm on Email Account. Frappe still
-		# validates the credentials against the live server on save.
+		# Frappe validates the credentials against the live server on save.
 		# nosemgrep: lms-unjustified-ignore-permissions - the role check above is the authorization
 		email_doc.save(ignore_permissions=True)
 		return email_doc.name
@@ -410,8 +399,7 @@ def _account_row(name: str) -> dict:
 def get_email_accounts(search: str = "", start: int = 0) -> list[dict]:
 	"""One page of the accounts Settings > Communication > Email Accounts shows.
 
-	frappe.get_all rather than get_list: the role check above is the
-	authorization boundary, and the caller holds no DocPerm on Email Account.
+	frappe.get_all rather than get_list: the role check is the authorization boundary.
 	"""
 	frappe.only_for(SETTINGS_ROLE)
 
@@ -472,7 +460,7 @@ def update_email_account(name: str, data: dict) -> dict:
 
 	# Frappe validates the credentials against the live server on save, which is
 	# what makes a wrong password an error the form can report.
-	# nosemgrep: lms-unjustified-ignore-permissions - the caller is gated on Moderator above
+	# nosemgrep: lms-unjustified-ignore-permissions - the caller is gated on SETTINGS_ROLE above
 	doc.save(ignore_permissions=True)
 
 	return _account_row(doc.name)
@@ -492,9 +480,8 @@ def rename_email_account(name: str, new_name: str) -> str:
 	if target == account:
 		return account
 
-	# frappe.rename_doc is the whitelisted wrapper and takes no
-	# ignore_permissions, so the underlying one is what this calls: the caller
-	# holds no DocPerm on Email Account, and the role check above is the gate.
+	# frappe.rename_doc is the whitelisted wrapper and takes no ignore_permissions,
+	# so the underlying one is what this calls. The role check above is the gate.
 	from frappe.model.rename_doc import rename_doc
 
 	# nosemgrep: lms-unjustified-ignore-permissions - the rename is gated on the role check above; the inner rename_doc is the one that takes the flag
@@ -506,6 +493,6 @@ def delete_email_account(name: str) -> str:
 	frappe.only_for(SETTINGS_ROLE)
 
 	account = _require_account(name)
-	# nosemgrep: lms-unjustified-ignore-permissions - the caller is gated on Moderator above
+	# nosemgrep: lms-unjustified-ignore-permissions - the caller is gated on SETTINGS_ROLE above
 	frappe.delete_doc("Email Account", account, ignore_permissions=True)
 	return account

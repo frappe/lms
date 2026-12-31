@@ -76,6 +76,20 @@ describe('Services dirty guard', () => {
 		expect((secret.element as HTMLInputElement).value).toBe('')
 	})
 
+	it('saves a key typed after the mask of a stored one without the mask', async () => {
+		sources.length = 0
+		const wrapper = build()
+		const key = wrapper.find('input[aria-label="Unsplash Access Key"]')
+		await key.setValue('*****new-key')
+		const lms = sources[1] as unknown as { doc: Record<string, unknown> }
+		expect(lms.doc.unsplash_access_key).toBe('new-key')
+
+		await key.setValue('***')
+		expect(lms.doc.unsplash_access_key).toBe('new-key')
+		await key.setValue('')
+		expect(lms.doc.unsplash_access_key).toBe('')
+	})
+
 	it('refetches only the documents that hold edits on discard', () => {
 		sources.length = 0
 		build()

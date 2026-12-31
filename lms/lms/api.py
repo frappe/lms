@@ -2074,44 +2074,33 @@ def delete_documents(doctype: str, documents: list):
 
 @frappe.whitelist()
 def get_payment_gateway_details(payment_gateway: str):
+	"""The fields of a gateway's settings, and the document the form loads their values from."""
 	frappe.only_for("Moderator")
 	gateway = frappe.get_doc("Payment Gateway", payment_gateway)
 
-	if gateway.gateway_controller is None:
-		try:
-			data = frappe.get_doc(f"{payment_gateway} Settings").as_dict()
-			meta = frappe.get_meta(f"{payment_gateway} Settings").fields
-			doctype = f"{payment_gateway} Settings"
-			docname = f"{payment_gateway} Settings"
-		except Exception:
-			frappe.throw(_("{0} Settings not found").format(payment_gateway))
-	else:
-		try:
-			data = frappe.get_doc(gateway.gateway_settings, gateway.gateway_controller).as_dict()
-			meta = frappe.get_meta(gateway.gateway_settings).fields
-			doctype = gateway.gateway_settings
-			docname = gateway.gateway_controller
-		except Exception:
-			frappe.throw(_("{0} Settings not found").format(payment_gateway))
+	doctype = f"{payment_gateway} Settings"
+	docname = doctype
+	if gateway.gateway_controller is not None:
+		doctype = gateway.gateway_settings
+		docname = gateway.gateway_controller
 
-	gateway_fields = get_transformed_fields(meta, data)
+	if not frappe.db.exists("DocType", doctype) or not frappe.db.exists(doctype, docname):
+		frappe.throw(_("{0} Settings not found").format(payment_gateway))
+	frappe.has_permission(doctype, "read", throw=True)
 
 	return {
-		"fields": gateway_fields,
-		"data": data,
+		"fields": get_transformed_fields(frappe.get_meta(doctype).fields),
 		"doctype": doctype,
 		"docname": docname,
 	}
 
 
-def get_transformed_fields(meta: list, data: dict = None):
+def get_transformed_fields(meta: list):
 	transformed_fields = []
 	for row in meta:
 		if row.fieldtype not in ["Column Break", "Section Break"]:
 			if row.fieldtype in ["Attach", "Attach Image"]:
 				fieldtype = "Upload"
-				if data and data.get(row.fieldname):
-					data[row.fieldname] = get_file_info(data.get(row.fieldname))
 			elif row.fieldtype == "Check":
 				fieldtype = "checkbox"
 			else:
