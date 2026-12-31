@@ -147,6 +147,8 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.utils.get_roles",
 	"lms.lms.utils.serve_discussion_resource",
 	"lms.raven_provider.get_raven_setup",
+	# The socket server asks it with a GET, as it asks Frappe's own check.
+	"lms.overrides.discussion_reply.can_join_room",
 	# Courses built with AI and the home pages: reads. found_material and outcome_state also
 	# record the flow server's latest turns, which the caller cannot steer; source_file opens a
 	# cited document from a link, so it must stay a GET.

@@ -45,6 +45,8 @@ curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1
 printf '[client]\nskip-ssl\n' > ~/.my.cnf
 mariadb --host "$DB_HOST" --port "$DB_PORT" -u root -p"$DB_ROOT_PASSWORD" -e "SET GLOBAL character_set_server = 'utf8mb4'"
 mariadb --host "$DB_HOST" --port "$DB_PORT" -u root -p"$DB_ROOT_PASSWORD" -e "SET GLOBAL collation_server = 'utf8mb4_unicode_ci'"
+# Pilot and Frappe Cloud turn innodb_snapshot_isolation off; MariaDB 11.8 has it on.
+mariadb --host "$DB_HOST" --port "$DB_PORT" -u root -p"$DB_ROOT_PASSWORD" -e "SET GLOBAL innodb_snapshot_isolation = OFF"
 
 # shellcheck disable=SC2086
 pilot get-app https://github.com/frappe/payments --branch "$PAYMENTS_BRANCH" --skip-assets
