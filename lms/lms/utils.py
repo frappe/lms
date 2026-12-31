@@ -19,6 +19,7 @@ from frappe.query_builder.functions import Locate
 from frappe.rate_limiter import rate_limit
 from frappe.utils import (
 	add_months,
+	add_to_date,
 	cint,
 	date_diff,
 	escape_html,
@@ -3147,11 +3148,13 @@ def deny_discussion_resource(file_url: str, reason: str):
 
 
 @frappe.whitelist()
+@rate_limit(limit=120, seconds=60 * 60, user_based=True)
 def get_order_summary(doctype: str, docname: str, coupon: str | None = None, country: str | None = None):
 	details = get_paid_course_details(docname) if doctype == "LMS Course" else get_paid_batch_details(docname)
 	# Resolved once, so the currency and the GST cannot follow different countries.
 	country = get_billing_country(country)
 
+	regular_currency = details.currency
 	details.amount, details.currency = check_multicurrency(
 		details.amount, details.currency, country, details.amount_usd
 	)
@@ -3159,13 +3162,22 @@ def get_order_summary(doctype: str, docname: str, coupon: str | None = None, cou
 	details.original_amount = details.amount
 	details.original_amount_formatted = fmt_money(details.amount, 0, details.currency)
 
-	adjust_amount_for_coupon(details, coupon, doctype, docname)
+	adjust_amount_for_coupon(details, coupon, doctype, docname, regular_currency)
 	get_gst_details(details, country)
 
 	details.total_amount = details.amount
 	details.total_amount_formatted = fmt_money(details.amount, 0, details.currency)
 
 	return details
+
+
+def can_view_billing_item(doctype: str, docname: str) -> bool:
+	"""Whether the caller may know of the course or batch: hidden and missing read the same."""
+	from lms.lms.permissions import can_access_course, can_author_batch
+
+	if doctype == "LMS Course":
+		return can_access_course(docname)
+	return bool(frappe.db.get_value("LMS Batch", docname, "published")) or can_author_batch(docname)
 
 
 def get_paid_course_details(docname: str) -> dict:
@@ -3184,7 +3196,7 @@ def get_paid_course_details(docname: str) -> dict:
 		as_dict=True,
 	)
 
-	if not details:
+	if not details or not can_view_billing_item("LMS Course", docname):
 		frappe.throw(_("This course does not exist."), frappe.DoesNotExistError)
 
 	if not details.paid_course and not details.paid_certificate:
@@ -3201,7 +3213,7 @@ def get_paid_batch_details(docname: str) -> dict:
 		as_dict=True,
 	)
 
-	if not details:
+	if not details or not can_view_billing_item("LMS Batch", docname):
 		frappe.throw(_("This batch does not exist."), frappe.DoesNotExistError)
 
 	if not details.paid_batch:
@@ -3210,10 +3222,12 @@ def get_paid_batch_details(docname: str) -> dict:
 	return details
 
 
-def adjust_amount_for_coupon(details: dict, coupon: str, doctype: str, docname: str):
+def adjust_amount_for_coupon(details: dict, coupon: str, doctype: str, docname: str, regular_currency: str):
 	if not coupon:
 		return
-	discount_amount, subtotal, coupon_name = apply_coupon(doctype, docname, coupon, details.amount)
+	discount_amount, subtotal, coupon_name = apply_coupon(
+		doctype, docname, coupon, details.amount, details.currency, regular_currency
+	)
 	details.amount = subtotal
 	details.discount_amount = discount_amount
 	details.discount_amount_formatted = fmt_money(discount_amount, 0, details.currency)
@@ -3228,14 +3242,17 @@ def get_gst_details(details: dict, country: str):
 	details.gst_amount_formatted = fmt_money(details.gst_applied, 0, details.currency)
 
 
-def apply_coupon(doctype: str, docname: str, code: str, base_amount: float):
-	coupon_name = frappe.db.exists("LMS Coupon", {"code": code, "enabled": 1})
-	if not coupon_name:
-		frappe.throw(_("The coupon code '{0}' is invalid.").format(code))
-
+def apply_coupon(
+	doctype: str,
+	docname: str,
+	code: str,
+	base_amount: float,
+	currency: str,
+	regular_currency: str,
+):
 	coupon = frappe.db.get_value(
 		"LMS Coupon",
-		coupon_name,
+		{"code": code, "enabled": 1},
 		[
 			"expires_on",
 			"usage_limit",
@@ -3244,38 +3261,33 @@ def apply_coupon(doctype: str, docname: str, code: str, base_amount: float):
 			"percentage_discount",
 			"fixed_amount_discount",
 			"name",
-			"code",
 		],
 		as_dict=True,
 	)
-
-	validate_coupon(code, coupon)
-	validate_coupon_applicability(doctype, docname, coupon_name)
+	# Every refusal reads the same, so the answer does not tell which codes exist.
+	if not coupon or not is_coupon_usable(coupon, doctype, docname, currency, regular_currency):
+		throw_coupon_not_valid()
 
 	discount_amount = calculate_discount_amount(base_amount, coupon)
 	subtotal = max(flt(base_amount) - flt(discount_amount), 0)
 
-	return discount_amount, subtotal, coupon_name
+	return discount_amount, subtotal, coupon.name
 
 
-def validate_coupon(code: str, coupon: dict):
+def throw_coupon_not_valid():
+	frappe.throw(_("This coupon code is not valid for this purchase."))
+
+
+def is_coupon_usable(coupon: dict, doctype: str, docname: str, currency: str, regular_currency: str) -> bool:
 	if coupon.expires_on and getdate(coupon.expires_on) < getdate():
-		frappe.throw(_("This coupon has expired."))
-
+		return False
 	if coupon.usage_limit and cint(coupon.redemption_count) >= cint(coupon.usage_limit):
-		frappe.throw(_("This coupon has reached its maximum usage limit."))
-
-
-def validate_coupon_applicability(doctype: str, docname: str, coupon_name: str):
-	applicable_item = frappe.db.exists(
-		"LMS Coupon Item", {"parent": coupon_name, "reference_doctype": doctype, "reference_name": docname}
-	)
-	if not applicable_item:
-		frappe.throw(
-			_("This coupon is not applicable to this {0}.").format(
-				"Course" if doctype == "LMS Course" else "Batch"
-			)
-		)
+		return False
+	# A fixed amount is in the regular price's currency, so it cannot come off a converted price.
+	if coupon.discount_type == "Fixed Amount" and regular_currency != currency:
+		return False
+	item = {"parent": coupon.name, "reference_doctype": doctype, "reference_name": docname}
+	return bool(frappe.db.exists("LMS Coupon Item", item))
 
 
 def calculate_discount_amount(base_amount: float, coupon: dict) -> float:
@@ -3667,7 +3679,16 @@ def get_payment_doc(payment_name: str) -> dict:
 	return frappe.db.get_value(
 		"LMS Payment",
 		payment_name,
-		["name", "member", "coupon", "payment_for_certificate", "amount", "amount_with_gst"],
+		[
+			"name",
+			"member",
+			"coupon",
+			"payment_for_document_type",
+			"payment_for_document",
+			"payment_for_certificate",
+			"amount",
+			"amount_with_gst",
+		],
 		as_dict=True,
 	)
 
@@ -3706,6 +3727,10 @@ def update_coupon_redemption(payment_doc: dict):
 	if not payment_doc or not payment_doc.coupon:
 		return
 
+	if not get_payment_total(payment_doc):
+		# No money was taken for a fully discounted order, so the limit can still refuse it.
+		hold_coupon(payment_doc)
+
 	# for_update locks the coupon row until this transaction ends, so the read
 	# below and the write that follows cannot interleave with another redemption
 	# and lose one of the two increments.
@@ -3724,20 +3749,65 @@ def update_coupon_redemption(payment_doc: dict):
 	usage_limit = cint(coupon.usage_limit)
 
 	if usage_limit and redemption_count > usage_limit:
-		handle_usage_limit_overshoot(payment_doc, redemption_count, usage_limit)
+		log_usage_limit_overshoot(payment_doc, redemption_count, usage_limit)
 
 	frappe.db.set_value("LMS Coupon", payment_doc.coupon, "redemption_count", redemption_count)
 
 
-def handle_usage_limit_overshoot(payment_doc: dict, redemption_count: int, usage_limit: int):
-	"""The usage limit is enforced before payment, so reaching it here means a
-	redemption slipped through the window between that check and this payment
-	completing. A fully discounted order has taken no money yet, so the limit is
-	still enforceable there. Otherwise the learner has already paid: record the
-	redemption regardless and surface the overshoot to the operator."""
-	if not get_payment_total(payment_doc):
-		frappe.throw(_("This coupon has reached its maximum usage limit."))
+# How long an unpaid order keeps its coupon from other orders.
+COUPON_HOLD_SECONDS = 60 * 60
 
+
+def hold_coupon(payment: dict):
+	"""Refuse an order that would discount more purchases than the coupon's usage limit,
+	counting the unpaid orders of the last hour. The buyer's unpaid orders for this same
+	item are the ones this order replaces, so they do not count.
+
+	Called after the order's own insert, which its gap lock could otherwise deadlock with.
+	A callback locks a payment and then the coupon, so a payment it holds is not waited
+	for: that order is being paid, and counts."""
+	# Without a limit there is nothing to hold, and the buyers never wait for each other.
+	if not cint(frappe.db.get_value("LMS Coupon", payment.coupon, "usage_limit")):
+		return
+	coupon = frappe.db.get_value(
+		"LMS Coupon", payment.coupon, ["usage_limit", "redemption_count"], as_dict=True, for_update=True
+	)
+	left = cint(coupon.usage_limit) - cint(coupon.redemption_count)
+	if left <= 0:
+		throw_coupon_not_valid()
+
+	item_fields = ("payment_for_document_type", "payment_for_document", "payment_for_certificate")
+	filters = {"coupon": payment.coupon}
+	orders = locked_get_all(
+		"LMS Payment",
+		filters,
+		["name", "member", "creation", "payment_received", *item_fields],
+		skip_locked=True,
+	)
+	being_paid = frappe.db.count(
+		"LMS Payment",
+		{**filters, "payment_received": 0, "name": ("not in", [order.name for order in orders])},
+	)
+	oldest = add_to_date(None, seconds=-COUPON_HOLD_SECONDS, as_datetime=True)
+	unpaid = [order for order in orders if not order.payment_received and order.creation > oldest]
+	others = [order for order in unpaid if order.member != payment.member]
+	own = [
+		order
+		for order in unpaid
+		if order.member == payment.member and any(order[field] != payment.get(field) for field in item_fields)
+	]
+	if being_paid + len(others) + len(own) < left:
+		return
+	if own:
+		frappe.throw(
+			_("You already used this coupon on another order. Pay for that order, or try again in an hour.")
+		)
+	frappe.throw(_("This coupon is being used in another purchase. Try again in an hour."))
+
+
+def log_usage_limit_overshoot(payment_doc: dict, redemption_count: int, usage_limit: int):
+	"""An order is held against the limit for an hour, so one paid later can pass it. The
+	learner has already paid: record the redemption regardless and tell the operator."""
 	# defer_insert keeps the Error Log write out of this transaction, so a
 	# failure to log cannot roll back an enrollment the learner paid for.
 	frappe.log_error(
