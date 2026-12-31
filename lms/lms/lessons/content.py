@@ -9,6 +9,8 @@ import frappe
 from frappe.utils import escape_html, get_url
 from frappe.utils.html_utils import sanitize_html
 
+from lms.lms.html_sanitizer import FORM_CONTROL_TAGS
+
 
 def sanitize_editorjs(raw: str | None) -> str | None:
 	"""Sanitise lesson content without treating the JSON envelope as HTML.
@@ -76,7 +78,7 @@ def sanitize_json(node: Any, depth: int = 0) -> Any:
 	if isinstance(node, list):
 		return [sanitize_json(v, depth + 1) for v in node]
 	if isinstance(node, str) and ("<" in node or ">" in node):
-		return sanitize_html(node, always_sanitize=True)
+		return sanitize_html(node, always_sanitize=True, disallowed_tags=FORM_CONTROL_TAGS)
 	return node
 
 

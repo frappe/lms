@@ -38,6 +38,7 @@ import DOMPurify from 'dompurify'
 import { decodeEntities } from './inertHtml'
 import { escapeHTML } from '@/utils/format'
 import { embedServices } from '@/utils/embeds/providers'
+import { SAFE_HTML_LEVELS } from '@/directives/safeHtmlLevels'
 
 const readOnlyMode = window.read_only_mode
 
@@ -698,7 +699,7 @@ const sanitizeJSON = (node) => {
 		typeof node === 'string' &&
 		(node.includes('<') || node.includes('>'))
 	) {
-		return DOMPurify.sanitize(node)
+		return DOMPurify.sanitize(node, SAFE_HTML_LEVELS.rich)
 	}
 	return node
 }

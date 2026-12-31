@@ -65,6 +65,12 @@ class TestEditorJsSanitisation(unittest.TestCase):
 		self.assertIn("&lt;img", stored)
 		self.assertNotIn("u003c", stored.lower())
 
+	def test_form_controls_leave_only_their_text(self):
+		text = '<b>Log in</b><form action="https://example.com"><input name="pwd"><button>Go</button></form>'
+		raw = json.dumps({"blocks": [{"type": "paragraph", "data": {"text": text}}]})
+		stored = json.loads(sanitize_editorjs(raw))["blocks"][0]["data"]["text"]
+		self.assertEqual(stored, "<b>Log in</b>Go")
+
 	def test_a_repair_reads_the_text_once(self):
 		opening = r'="\&quot;'
 		self.assertEqual(
