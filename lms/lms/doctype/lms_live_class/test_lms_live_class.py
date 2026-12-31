@@ -783,6 +783,58 @@ class TestLMSLiveClass(BaseTestUtils):
 
 				check(frappe.get_doc("Event", event_name))
 
+	def test_a_save_keeps_the_event_lms_made(self):
+		live_class = self._create_live_class()
+		live_class.reload()
+		own_event = live_class.event
+		other = self._someone_elses_event()
+
+		live_class.update({"event": other.name, "invite_status": "Retrying", "title": "Renamed"})
+		live_class.save()
+
+		live_class.reload()
+		self.assertEqual(live_class.event, own_event)
+		self.assertFalse(live_class.invite_status)
+		self.assertIn("Renamed", frappe.db.get_value("Event", own_event, "subject"))
+		self.assertEqual(frappe.db.get_value("Event", other.name, "subject"), "Private plans")
+
+	def test_a_new_class_ignores_a_named_event(self):
+		other = self._someone_elses_event()
+		live_class = self._create_live_class(event=other.name)
+		live_class.reload()
+		self.assertNotIn(live_class.event, (None, other.name))
+		self.assertEqual(frappe.db.get_value("Event", other.name, "subject"), "Private plans")
+
+	def test_a_class_leaves_an_event_of_someone_else_alone(self):
+		from lms.lms.doctype.lms_live_class.lms_live_class import send_learner_invites
+
+		live_class = self._create_live_class()
+		other = self._someone_elses_event()
+		live_class.db_set("event", other.name)
+		self._create_batch_enrollment(self._student(), self.batch.name)
+
+		live_class.reload()
+		live_class.title = "Renamed"
+		with self.assertRaises(frappe.PermissionError):
+			live_class.save()
+		send_learner_invites(live_class.name)
+		self.assertFalse(frappe.db.exists("Event Participants", {"parent": other.name}))
+		frappe.delete_doc("LMS Live Class", live_class.name, force=True)
+		self.assertEqual(frappe.db.get_value("Event", other.name, "subject"), "Private plans")
+
+	def _someone_elses_event(self):
+		event = frappe.get_doc(
+			{
+				"doctype": "Event",
+				"subject": "Private plans",
+				"starts_on": now_datetime(),
+				"event_type": "Private",
+				"google_calendar": self.google_calendar.name,
+			}
+		).insert()
+		event.db_set("owner", self.admin.name)
+		return event
+
 	def test_delete_live_class_deletes_event(self):
 		"""Deleting a live class should delete the linked Frappe Event."""
 		live_class = self._create_live_class()
@@ -817,6 +869,48 @@ class TestLMSLiveClass(BaseTestUtils):
 
 		with self.assertRaises(frappe.exceptions.ValidationError):
 			self.batch.save()
+
+	# --- Attendance ---
+
+	def test_a_class_whose_attendance_fails_does_not_stop_the_next(self):
+		from lms.lms.doctype.lms_live_class import lms_live_class
+
+		zoom = {"provider": "Zoom", "zoom_account": self._zoom_account(), "date": nowdate()}
+		failing, held, old = (
+			self._create_live_class(uuid=uuid, **zoom).name for uuid in ("failing", "held", "old")
+		)
+		frappe.db.set_value("LMS Live Class", old, "date", add_days(nowdate(), -30))
+		student = self._student()
+		times = {"join_time": "2026-12-01 10:00:00", "leave_time": "2026-12-01 11:00:00", "duration": 3600}
+
+		def participants(live_class):
+			if live_class.name == failing:
+				raise frappe.ValidationError
+			return [{"user_email": student, **times}, {"user_email": "guest@elsewhere.example", **times}]
+
+		with patch.object(lms_live_class, "get_attendance", side_effect=participants) as fetch:
+			lms_live_class.update_attendance()
+
+		self.assertNotIn(old, [call.args[0].name for call in fetch.call_args_list])
+		self.assertEqual(frappe.db.get_value("LMS Live Class", held, "attendees"), 2)
+		self.assertFalse(frappe.db.get_value("LMS Live Class", failing, "attendees"))
+		self.assertEqual(
+			frappe.get_all("LMS Live Class Participant", {"live_class": held}, pluck="member"), [student]
+		)
+
+	def test_a_class_zoom_has_no_record_of_is_not_an_error(self):
+		from lms.lms.doctype.lms_live_class import lms_live_class
+
+		live_class = frappe._dict(uuid="never-held", zoom_account="x")
+		with (
+			patch.object(lms_live_class, "authenticate", return_value="token"),
+			patch.object(lms_live_class.requests, "get") as get,
+		):
+			get.return_value.status_code = 404
+			self.assertEqual(lms_live_class.get_attendance(live_class), [])
+			for uuid, encoded in (("a/b==", "a%2Fb%3D%3D"), ("/a", "%252Fa"), ("a//b", "a%252F%252Fb")):
+				lms_live_class.get_attendance(frappe._dict(uuid=uuid, zoom_account="x"))
+				self.assertIn(f"/past_meetings/{encoded}/", get.call_args.args[0])
 
 	# --- Same-day reminders: a class scheduled for today after the daily run still reaches its learners ---
 
