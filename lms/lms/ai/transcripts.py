@@ -11,10 +11,12 @@ YouTube's streams and Vimeo's are protected, so those two are captions only.
 """
 
 import json
+import os
 import re
 import shutil
 import subprocess
 import tempfile
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -23,6 +25,7 @@ import frappe
 import requests
 from frappe.utils import add_days, now_datetime
 
+from lms.lms.ai import public_web
 from lms.lms.utils import get_editorjs_blocks
 
 TRANSCRIPT_DOCTYPE = "LMS Video Transcript"
@@ -273,7 +276,11 @@ def _fetch_vtt(url: str) -> str | None:
 		return None
 	if url.startswith("//"):
 		url = "https:" + url
-	response = requests.get(url, headers=HTTP_HEADERS, timeout=HTTP_TIMEOUT)
+	try:
+		# The video's owner may set redirects on the address, so each step must be public.
+		response = public_web.fetch("GET", url, allow_redirects=True, timeout=HTTP_TIMEOUT)
+	except (frappe.ValidationError, ValueError):  # not a public address, or no web address at all
+		return None
 	if not response.ok or "WEBVTT" not in response.text[:200]:
 		return None
 	return vtt_text(response.text)
@@ -316,10 +323,12 @@ def _media_url(video: Video) -> str | None:
 	"""Where ffmpeg can listen to the video, when the platform allows it."""
 	if video.provider == "file":
 		try:
-			return frappe.get_doc("File", {"file_url": video.id}).get_full_path()
+			path = frappe.get_doc("File", {"file_url": video.id}).get_full_path()
 		except frappe.DoesNotExistError:
 			frappe.clear_last_message()
 			return None
+		# Only a file on this server.
+		return path if os.path.isfile(path) else None
 	if video.provider == "cloudflare":
 		return f"https://{video.id}/manifest/video.m3u8"
 	if video.provider == "bunny":
@@ -368,36 +377,53 @@ def _speech(media: str, hint: str) -> Reading:
 
 def _audio_chunks(media: str, folder: Path) -> list[Path]:
 	"""The video's sound as small mono MP3 pieces, each one request to the speech service."""
-	subprocess.run(
-		[
-			"ffmpeg",
-			"-nostdin",
-			"-loglevel",
-			"error",
-			"-y",
-			"-i",
-			media,
-			"-vn",
-			"-ac",
-			"1",
-			"-ar",
-			"16000",
-			"-c:a",
-			"libmp3lame",
-			"-b:a",
-			"32k",
-			"-f",
-			"segment",
-			"-segment_time",
-			str(SPEECH_CHUNK_SECONDS),
-			"-reset_timestamps",
-			"1",
-			str(folder / "part-%03d.mp3"),
-		],
-		check=True,
-		capture_output=True,
-		timeout=60 * 60,
-	)
+	environment, proxy = os.environ.copy(), nullcontext()
+	if media.startswith("https://"):
+		# The video's owner decides what a playlist names: never this server's files or plain http,
+		limits = ["-protocol_whitelist", "https,httpproxy,tls,tcp,crypto"]
+		# nor an address inside the network. A server with an outbound proxy of its own keeps to it.
+		# Any no_proxy, even an empty one, makes ffmpeg reach some hosts without the proxy.
+		environment.pop("no_proxy", None)
+		if not environment.get("http_proxy"):
+			proxy = public_web.public_proxy()
+	else:
+		# The demuxers of VIDEO_FILE_TYPES.
+		limits = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm,ogg"]
+	with proxy as address:
+		if address:
+			environment["http_proxy"] = address
+		subprocess.run(
+			[
+				"ffmpeg",
+				"-nostdin",
+				"-loglevel",
+				"error",
+				"-y",
+				*limits,
+				"-i",
+				media,
+				"-vn",
+				"-ac",
+				"1",
+				"-ar",
+				"16000",
+				"-c:a",
+				"libmp3lame",
+				"-b:a",
+				"32k",
+				"-f",
+				"segment",
+				"-segment_time",
+				str(SPEECH_CHUNK_SECONDS),
+				"-reset_timestamps",
+				"1",
+				str(folder / "part-%03d.mp3"),
+			],
+			check=True,
+			capture_output=True,
+			timeout=60 * 60,
+			env=environment,
+		)
 	return sorted(folder.glob("part-*.mp3"))
 
 
