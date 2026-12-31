@@ -4715,11 +4715,16 @@ def get_user_certificates(username: str) -> list:
 	if not member:
 		return []
 
-	return frappe.get_list(
+	certificates = frappe.get_all(
 		"LMS Certificate",
 		filters={"member": member},
-		fields=["name", "course_title", "batch_title", "issue_date", "template"],
+		fields=["name", "course_title", "batch_title", "issue_date", "template", "published"],
 	)
+	return [
+		row
+		for row in certificates
+		if row.pop("published") or frappe.has_permission("LMS Certificate", "read", doc=row.name)
+	]
 
 
 @frappe.whitelist(methods=["POST"])
