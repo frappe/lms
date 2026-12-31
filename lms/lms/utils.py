@@ -856,7 +856,9 @@ def get_course_details_for_notification(topic: dict):
 		"Course Instructor", {"parent": course, "parenttype": "LMS Course"}, pluck="instructor"
 	)
 
-	users.append(topic.owner)
+	# Whoever asked may have left the course since.
+	if is_topic_participant(topic.owner, topic):
+		users.append(topic.owner)
 	users += instructors
 
 	# Titles are stored as typed; the subject is rendered as HTML.
@@ -4558,10 +4560,12 @@ def validate_discussion_reply(doc: Document, method: str):
 
 
 def validate_discussion_topic(doc: Document, method: str):
+	if doc.is_new():
+		if not can_access_topic(doc.reference_doctype, doc.reference_docname):
+			frappe.throw(_("You do not have access to this discussion."), frappe.PermissionError)
+		return
 	# Readers are chosen by the lesson or batch, so a move shows other people's replies to new ones.
-	if not doc.is_new() and (
-		doc.has_value_changed("reference_doctype") or doc.has_value_changed("reference_docname")
-	):
+	if doc.has_value_changed("reference_doctype") or doc.has_value_changed("reference_docname"):
 		frappe.throw(_("A discussion cannot be moved to another lesson or batch."), frappe.PermissionError)
 
 

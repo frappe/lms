@@ -26,18 +26,18 @@ class TestDiscussionReferenceScope(BaseTestUtils):
 
 	@classmethod
 	def _topic(cls, doctype, docname):
-		return (
-			frappe.get_doc(
-				{
-					"doctype": "Discussion Topic",
-					"title": docname,
-					"reference_doctype": doctype,
-					"reference_docname": docname,
-				}
-			)
-			.insert()
-			.name
+		# Written straight to the table, as a topic under another record cannot be started any more.
+		topic = frappe.get_doc(
+			{
+				"doctype": "Discussion Topic",
+				"title": docname,
+				"reference_doctype": doctype,
+				"reference_docname": docname,
+			}
 		)
+		topic.name = frappe.generate_hash(length=10)
+		topic.db_insert()
+		return topic.name
 
 	def _reply(self, topic):
 		return frappe.get_doc({"doctype": "Discussion Reply", "topic": topic, "reply": "A reply"}).insert()

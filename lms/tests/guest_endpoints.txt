@@ -34,3 +34,5 @@ lms.lms.utils.get_courses
 lms.lms.utils.get_lesson
 lms.lms.utils.get_related_courses
 lms.lms.utils.get_reviews
+# Frappe's own frappe.realtime.has_permission is open to guests; each room is checked.
+lms.overrides.discussion_reply.can_join_room

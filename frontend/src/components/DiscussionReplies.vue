@@ -176,16 +176,18 @@ const props = defineProps({
 	},
 })
 
+// The server tells only this room that a reply changed. A lost connection leaves it.
+const room = ['LMS Discussion', props.topic.name]
+const joinRoom = () => socket.emit('doc_subscribe', ...room)
+
+const onReplyChange = (data) => {
+	if (data.topic === props.topic.name) replies.reload()
+}
+
 onMounted(() => {
-	socket.on('publish_message', (data) => {
-		replies.reload()
-	})
-	socket.on('update_message', (data) => {
-		replies.reload()
-	})
-	socket.on('delete_message', (data) => {
-		replies.reload()
-	})
+	joinRoom()
+	socket.on('connect', joinRoom)
+	socket.on('lms_discussion_reply', onReplyChange)
 	fetchMentionUsers()
 })
 
@@ -288,8 +290,8 @@ const deleteReply = (reply) => {
 }
 
 onUnmounted(() => {
-	socket.off('publish_message')
-	socket.off('update_message')
-	socket.off('delete_message')
+	socket.off('connect', joinRoom)
+	socket.off('lms_discussion_reply', onReplyChange)
+	socket.emit('doc_unsubscribe', ...room)
 })
 </script>

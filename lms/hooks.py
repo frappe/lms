@@ -179,7 +179,9 @@ has_permission = {
 # ---------------
 # Override standard doctype classes
 
+# nosemgrep: override-doctype-class - each extends the frappe class: Discussion Reply tells only its readers, Web Template renders the LMS ones
 override_doctype_class = {
+	"Discussion Reply": "lms.overrides.discussion_reply.LMSDiscussionReply",
 	"Web Template": "lms.overrides.web_template.CustomWebTemplate",
 }
 
@@ -302,6 +304,8 @@ override_whitelisted_methods = {
 	# The framework's setup password step saves through this, which also asks on Frappe Cloud v2
 	# and sites with email login links; drop it once the framework's own check does.
 	"frappe.core.doctype.user.user.set_first_password": "lms.lms.onboarding.set_first_password",
+	# Lets a discussion's readers join its realtime room.
+	"frappe.realtime.has_permission": "lms.overrides.discussion_reply.can_join_room",
 }
 #
 # each overriding function accepts a `data` argument;
