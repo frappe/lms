@@ -241,6 +241,7 @@ class TestScormExtractionDirIsUniquePerChapter(BaseTestUtils):
 			self.package = frappe.get_doc(
 				{"doctype": "File", "file_name": f"spc-k-{hash}.zip", "is_private": 1, "content": f.read()}
 			).insert()
+			self.package.db_set("owner", self.instructor.name)
 
 		course_scorm_dir = os.path.join(
 			os.path.realpath(frappe.get_site_path("private", "scorm")), self.course.name
@@ -309,9 +310,11 @@ class TestRejectedScormReplacementPreservesWorkingFiles(BaseTestUtils):
 			for entry_name, content in entries:
 				zf.writestr(entry_name, content)
 		with open(zip_path, "rb") as f:
-			return frappe.get_doc(
+			package = frappe.get_doc(
 				{"doctype": "File", "file_name": file_name, "is_private": 1, "content": f.read()}
 			).insert()
+		package.db_set("owner", self.instructor.name)
+		return package
 
 	def test_a_rejected_replacement_leaves_the_working_package_intact(self):
 		good_package = self._upload(

@@ -2205,18 +2205,21 @@ def upsert_chapter(
 
 		stored = _stored_scorm_values(name, scorm_package.name)
 		if stored:
-			# The File row was deleted out from under the chapter, but the package
-			# was already extracted to disk. Re-extracting is impossible and is not
+			# The File row was deleted out from under the chapter, or is a co-author's,
+			# but the package was already extracted to disk. Extracting it again is not
 			# what a title edit asked for, so keep the extraction and let the save
 			# through — otherwise the chapter can never be renamed again.
 			#
-			# scorm_package itself is cleared rather than rewritten: it is a Link to
+			# With no File, scorm_package is cleared rather than rewritten: it is a Link to
 			# File, and save() validates every non-empty Link unconditionally, so
 			# putting the missing name back would just trade this error for a
 			# LinkValidationError. The chapter stays playable off scorm_package_path.
 			values.update(stored)
-			values["scorm_package"] = None
+			if not frappe.db.exists("File", scorm_package.name):
+				values["scorm_package"] = None
 		else:
+			if not may_extract_package(scorm_package.name):
+				frappe.throw(_("Upload the SCORM package yourself to use it."), frappe.PermissionError)
 			extract_path = extract_package(course, chapter.name, scorm_package)
 			values.update(
 				{
@@ -2247,20 +2250,30 @@ def upsert_chapter(
 	return chapter
 
 
+def may_extract_package(file_name: str) -> bool:
+	"""Learners get the extracted files, so a new package must be the author's own upload."""
+	owner = frappe.db.get_value("File", file_name, "owner")
+	if not owner or owner == frappe.session.user:
+		return bool(owner)
+	return bool(has_moderator_role() or is_site_administrator()) and frappe.has_permission(
+		"File", "read", file_name
+	)
+
+
 def _stored_scorm_values(name: str | None, posted_package: str) -> dict | None:
 	"""The extraction already on `name`, when `posted_package` cannot be extracted.
 
 	Returns None — meaning "extract normally" — unless all three hold:
 
 	- this is an edit of an existing chapter,
-	- the File behind the posted package is gone, so extraction is impossible,
+	- the File behind the posted package is gone or is not the caller's to use,
 	- and the caller posted the package the chapter already has.
 
 	That last condition is what keeps this to the rename case. Without it, a
 	creator replacing a package whose File row happened to be missing would get a
 	success response and a chapter still serving the old content.
 	"""
-	if not name or frappe.db.exists("File", posted_package):
+	if not name or may_extract_package(posted_package):
 		return None
 	stored = frappe.db.get_value(
 		"Course Chapter",
