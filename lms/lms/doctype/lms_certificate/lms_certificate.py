@@ -273,6 +273,10 @@ def has_permission(doc: Document, ptype: str = "read", user: str | None = None) 
 		if certifies_course_or_its_batch(doc.course, doc.batch_name, user=user):
 			return True
 		return is_assigned_evaluator(doc, user)
+	# A course's staff file nothing under a batch that does not offer it. An issued row stays
+	# theirs when the batch drops the course.
+	if doc.is_new() and doc.course and doc.batch_name and not batch_offers_course(doc.batch_name, doc.course):
+		return False
 	roles = frappe.get_roles(user)
 	# member, course and batch_name are set_only_once, so a save cannot re-home the row.
 	if Role.INSTRUCTOR in roles and certifies_course_or_its_batch(doc.course, doc.batch_name, user=user):
