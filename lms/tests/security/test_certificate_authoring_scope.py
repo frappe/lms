@@ -106,3 +106,18 @@ class TestCertificateAuthoringScope(BaseTestUtils):
 		self.assertTrue(self._can(self.batch_author, "create", in_batch))
 		self.assertFalse(self._can(self.batch_author, "create", outside))
 		self.assertFalse(self._can(self.author, "create", outside))
+
+	def test_a_course_author_files_one_only_under_a_batch_that_offers_the_course(self):
+		in_batch = self._certificate(course=self.course, batch_name=self.batch)
+		outside = self._certificate(course=self.other_course, batch_name=self.batch)
+		self.assertTrue(self._can(self.author, "create", in_batch))
+		self.assertFalse(self._can(self.other_creator, "create", outside))
+
+		own = self._certificate(course=self.other_course).insert()
+		own.batch_name = self.batch
+		self.assertFalse(self._can(self.other_creator, "write", own))
+
+	def test_a_filed_certificate_stays_editable_once_its_batch_drops_the_course(self):
+		filed = self._certificate(course=self.course, batch_name=self.batch).insert()
+		frappe.db.delete("Batch Course", {"parent": self.batch, "course": self.course})
+		self.assertTrue(self._can(self.author, "write", filed))
