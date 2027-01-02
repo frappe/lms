@@ -212,6 +212,12 @@
 						</div>
 					</div>
 
+					<component
+						v-else-if="field.type == 'custom'"
+						:is="field.component"
+						:field="field"
+					/>
+
 					<div
 						v-else-if="field.type == 'checkbox'"
 						:data-setting-field="field.name"

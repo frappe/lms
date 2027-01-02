@@ -97,6 +97,7 @@ declare module 'vue' {
     DashboardTabActions: typeof import('./src/components/Dashboard/DashboardTabActions.vue')['default']
     DeleteConfirmDialog: typeof import('./src/components/Settings/Raven/DeleteConfirmDialog.vue')['default']
     DesktopLayout: typeof import('./src/components/Layouts/pages/desktop/DesktopLayout.vue')['default']
+    DisableSignup: typeof import('./src/components/Settings/Signup/DisableSignup.vue')['default']
     DiscussionModal: typeof import('./src/components/Modals/DiscussionModal.vue')['default']
     DiscussionReplies: typeof import('./src/components/DiscussionReplies.vue')['default']
     Discussions: typeof import('./src/components/Discussions.vue')['default']

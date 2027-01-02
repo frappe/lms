@@ -30,6 +30,7 @@ import { canManageLessonEmbeds } from '@/components/Settings/LessonEmbeds/lesson
 import { googleCalendarSettingsPage } from '@/components/Settings/GoogleCalendar/googleCalendar'
 import RavenSettings from '@/components/Settings/Raven/RavenSettings.vue'
 import Preferences from '@/components/Settings/Preferences.vue'
+import DisableSignup from '@/components/Settings/Signup/DisableSignup.vue'
 import EmailAccounts from '@/components/Settings/EmailAccounts.vue'
 import CloudPanel from '@/components/Settings/CloudPanel.vue'
 import { hasCloudSettings } from '@/composables/cloudSettings'
@@ -99,7 +100,8 @@ export const settingsTree: SettingsGroup[] = [
 								{
 									label: __('Disable signup'),
 									name: 'disable_signup',
-									type: 'checkbox',
+									type: 'custom',
+									component: markRaw(DisableSignup),
 									description: __(
 										'New users will have to be manually registered by Admins.'
 									),

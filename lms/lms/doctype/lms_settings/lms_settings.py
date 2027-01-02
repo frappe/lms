@@ -79,7 +79,6 @@ class LMSSettings(Document):
 		default_currency: DF.Link | None
 		demo_data_present: DF.Check
 		disable_pwa: DF.Check
-		disable_signup: DF.Check
 		disabled_embed_services: DF.Table[LMSDisabledEmbedService]
 		enforce_assignment_completion: DF.Check
 		enforce_assignment_passing: DF.Check
@@ -124,7 +123,6 @@ class LMSSettings(Document):
 
 	def validate(self) -> None:
 		self.validate_google_settings()
-		self.validate_signup()
 		self.validate_contact_us_details()
 		self.validate_livecode_url()
 		self.validate_lesson_dwell_time()
@@ -198,10 +196,6 @@ class LMSSettings(Document):
 						frappe.bold("Evaluator Schedule"),
 					)
 				)
-
-	def validate_signup(self) -> None:
-		if self.has_value_changed("disable_signup"):
-			frappe.db.set_single_value("Website Settings", "disable_signup", self.disable_signup)
 
 	def validate_contact_us_details(self) -> None:
 		if self.contact_us_email and not validate_email_address(self.contact_us_email):
@@ -335,6 +329,21 @@ def set_system_preferences(language: str | None = None, time_zone: str | None = 
 		frappe.db.set_single_value("System Settings", "time_zone", time_zone)
 
 	frappe.clear_cache()
+
+
+@frappe.whitelist(methods=["GET"])
+def get_disable_signup() -> bool:
+	"""Whether Website Settings, which the login page reads, disables sign-up."""
+	frappe.has_permission("LMS Settings", "read", throw=True)
+	return bool(frappe.db.get_single_value("Website Settings", "disable_signup"))
+
+
+@frappe.whitelist(methods=["POST"])
+def set_disable_signup(disabled: bool) -> None:
+	"""Set it in Website Settings, for whoever may edit LMS Settings."""
+	frappe.has_permission("LMS Settings", "write", throw=True)
+	# Not a save: that checks every other field, and can refuse or change one this user may not see.
+	frappe.db.set_single_value("Website Settings", "disable_signup", cint(disabled))
 
 
 def validate_sidebar_items(settings: "LMSSettings") -> None:

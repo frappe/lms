@@ -72,6 +72,8 @@ interface DisplayFallback {
  * mistyped `type` would render silently instead of failing to compile.
  */
 export type SettingsField =
+	/** Loads and saves its own value, which the page's document does not hold. */
+	| (FieldBase & { type: 'custom'; component: Component })
 	| (FieldBase & {
 			type: 'text' | 'email' | 'password' | 'number'
 			/**
