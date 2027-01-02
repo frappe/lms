@@ -11,6 +11,7 @@ from frappe.utils import getdate, set_request
 
 from lms.install import give_user_list_permission
 from lms.lms.doctype.lms_badge.lms_badge import assign_badge
+from lms.lms.doctype.lms_settings.lms_settings import set_disable_signup
 from lms.lms.evaluations.availability import search_evaluators
 from lms.lms.learner_access import get_names_for_mentions
 from lms.lms.profile import calculate_current_streak, get_profile_details
@@ -65,6 +66,14 @@ class TestSignupReplies(BaseTestUtils):
 			"registered, with a space": self._sign_up(f" {self.enabled.upper()}"),
 			"disabled": self._sign_up(self.disabled),
 		}
+
+	def test_a_moderator_closes_sign_up_and_a_learner_may_not(self):
+		moderator = self._create_user(f"su-mod-{self.hash}@example.com", "Mod", "Erator", ["Moderator"]).name
+		frappe.set_user(self.enabled)
+		self.assertRaises(frappe.PermissionError, set_disable_signup, True)
+		frappe.set_user(moderator)
+		set_disable_signup(True)
+		self.assertEqual(frappe.db.get_single_value("Website Settings", "disable_signup"), 1)
 
 	def test_every_address_gets_the_same_reply_with_mail(self):
 		with patch(OUTGOING, return_value=frappe._dict(name="Outgoing")), patch("frappe.sendmail"):

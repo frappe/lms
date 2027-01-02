@@ -182,6 +182,8 @@ declare module './sdk/types' {
 		'lms.lms.doctype.lms_settings.lms_settings.send_contact_us_email': { params: { subject: string; content: string }; result: string }
 		'lms.lms.doctype.lms_settings.lms_settings.get_system_preferences': { params: {}; result: Record<string, any> }
 		'lms.lms.doctype.lms_settings.lms_settings.set_system_preferences': { params: { language?: string | null; time_zone?: string | null }; result: null }
+		'lms.lms.doctype.lms_settings.lms_settings.get_disable_signup': { params: {}; result: boolean | 0 | 1 }
+		'lms.lms.doctype.lms_settings.lms_settings.set_disable_signup': { params: { disabled: boolean | 0 | 1 }; result: null }
 		'lms.lms.doctype.lms_source.lms_source.search_sources': { params: { doctype: string; txt: string; searchfield: string; start: number; page_len: number; filters: Record<string, any> }; result: any[] }
 		'lms.lms.doctype.lms_video_watch_duration.lms_video_watch_duration.track_video_watch_duration': { params: { lesson: string; videos: Array<Record<string, any>> }; result: null }
 		'lms.lms.embeds.get_embed_settings': { params: {}; result: Record<string, any> }

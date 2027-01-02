@@ -64,6 +64,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.profile.get_profile_details",
 	"lms.lms.branding.get_pwa_manifest",
 	"lms.lms.profile.get_streak_info",
+	"lms.lms.doctype.lms_settings.lms_settings.get_disable_signup",
 	"lms.lms.doctype.lms_settings.lms_settings.get_system_preferences",
 	"lms.lms.profile.get_user_certificates",
 	"lms.lms.users.session.get_user_info",

@@ -47,7 +47,6 @@
 		"signup_settings_section",
 		"column_break_9",
 		"user_category",
-		"disable_signup",
 		"custom_signup_content",
 		"sidebar_tab",
 		"items_in_sidebar_section",
@@ -336,12 +335,6 @@
 			"options": "Email Template"
 		},
 		{
-			"default": "1",
-			"fieldname": "disable_signup",
-			"fieldtype": "Check",
-			"label": "Disable Signup"
-		},
-		{
 			"fieldname": "seo_tab",
 			"fieldtype": "Tab Break",
 			"label": "SEO"
@@ -582,7 +575,7 @@
 	"index_web_pages_for_search": 1,
 	"issingle": 1,
 	"links": [],
-	"modified": "2026-12-10 12:00:00.000000",
+	"modified": "2027-01-02 18:00:00.000000",
 	"modified_by": "Administrator",
 	"module": "LMS",
 	"name": "LMS Settings",
