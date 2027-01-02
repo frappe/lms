@@ -98,7 +98,7 @@
 							{{ __('View Certificate') }}
 						</Button>
 						<Button
-							v-else-if="userIsEvaluator()"
+							v-else-if="userIsEvaluator() && event.venue"
 							@click="openCallLink(event.venue)"
 						>
 							<template #prefix>
