@@ -29,11 +29,7 @@ def book_calendar_event(eval_name: str) -> None:
 
 	# Frappe pushes an Event to Google only with push_to_google_calendar on. Without it
 	# the Event below would mark the request scheduled with no invite ever sent.
-	calendar = frappe.db.get_value(
-		"Google Calendar",
-		{"user": evaluation.evaluator, "enable": 1, "push_to_google_calendar": 1},
-		"name",
-	)
+	calendar = get_invite_calendar(evaluation.evaluator)
 	if not calendar:
 		return
 
@@ -46,6 +42,12 @@ def book_calendar_event(eval_name: str) -> None:
 	except Exception:
 		cancel_google_event(event)
 		raise
+
+
+def get_invite_calendar(evaluator: str) -> str | None:
+	return frappe.db.get_value(
+		"Google Calendar", {"user": evaluator, "enable": 1, "push_to_google_calendar": 1}, "name"
+	)
 
 
 def get_locked_evaluation(eval_name: str) -> frappe._dict:

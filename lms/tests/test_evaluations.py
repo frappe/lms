@@ -353,6 +353,13 @@ class TestBookingGuards(BaseTestUtils):
 		with self.assertRaises(frappe.DoesNotExistError):
 			schedule_meeting("no-such-request")
 
+	def test_a_meet_link_is_refused_when_the_evaluator_has_no_connected_calendar(self):
+		frappe.set_user(self.learner)
+		request = self.book()
+		frappe.set_user(self.evaluator)
+		with self.assertRaisesRegex(frappe.ValidationError, "connected Google Calendar"):
+			schedule_meeting(request)
+
 	def test_a_learner_sees_only_the_free_slots_of_a_course_they_may_book(self):
 		frappe.set_user(self.other_learner)
 		booked = self.book()
