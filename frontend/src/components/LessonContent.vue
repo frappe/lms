@@ -100,7 +100,6 @@
 import type { ComponentPublicInstance } from 'vue'
 import Quiz from '@/components/QuizBlock.vue'
 import PdfBlock from '@/components/PdfBlock.vue'
-// @ts-expect-error markdown-it ships no type declarations
 import MarkdownIt from 'markdown-it'
 import { extractYoutubeID, getMacroArg } from '@/utils/lessonMacros'
 import { usesWebkitPdfViewer } from '@/utils/pdfViewer'
@@ -113,6 +112,8 @@ const markdown = new MarkdownIt({
 	html: true,
 	linkify: true,
 })
+// Off by default since markdown-it 15; lessons link www.example.com without https.
+markdown.linkify.set({ fuzzyLink: true })
 
 // The directive sanitizes at the rich level, which is where the anchor-target
 // hook and the form-tag blocklist live. This only does the markdown pass.

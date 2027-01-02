@@ -5,8 +5,8 @@ import html
 import json
 import os
 import re
-import warnings
 from binascii import Error as BinasciiError
+from difflib import SequenceMatcher
 from functools import partial
 
 import frappe
@@ -26,12 +26,6 @@ from frappe.utils import (
 )
 from frappe.utils.file_manager import safe_b64decode
 from frappe.utils.html_utils import sanitize_html
-
-# fuzzywuzzy warns on import unless python-Levenshtein is installed. That
-# package scores differently from difflib and would change which answers pass.
-with warnings.catch_warnings():
-	warnings.filterwarnings("ignore", message="Using slow pure-python SequenceMatcher")
-	from fuzzywuzzy import fuzz
 
 from lms.lms.doctype.course_lesson.course_lesson import (
 	get_lesson_course,
@@ -899,11 +893,25 @@ def check_choice_answers(question: str, answers: list):
 	return is_correct
 
 
+def answer_similarity(expected: str, answer: str) -> int:
+	"""How alike two answers are, from 0 to 100, ignoring case, punctuation and word order."""
+	expected, answer = _sorted_words(expected), _sorted_words(answer)
+	if expected == answer:
+		return 100
+	return round(100 * SequenceMatcher(None, expected, answer).ratio())
+
+
+def _sorted_words(text: str) -> str:
+	# Accented Latin letters are dropped, as fuzzywuzzy did, so the same answers keep passing.
+	text = re.sub("[\x80-\xff]", "", text)
+	return " ".join(sorted(re.sub(r"\W", " ", text).lower().split()))
+
+
 def check_input_answers(question: str, answer: str):
 	question_details = frappe.db.get_value("LMS Question", question, QUESTION_POSSIBILITY_FIELDS, as_dict=1)
 	for field in QUESTION_POSSIBILITY_FIELDS:
 		possibility = question_details[field]
-		if possibility and fuzz.token_sort_ratio(possibility, answer) > 85:
+		if possibility and answer_similarity(possibility, answer) > 85:
 			return 1
 	return 0
 

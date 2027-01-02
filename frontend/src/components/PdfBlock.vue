@@ -58,11 +58,7 @@
 					v-external
 					:aria-label="__('Open in new tab')"
 				>
-					<ExternalLink
-						:size="16"
-						:stroke-width="1.5"
-						class="rtl:-scale-x-100"
-					/>
+					<ExternalLink :size="16" :stroke-width="1.5" />
 				</a>
 			</div>
 		</div>
@@ -106,7 +102,7 @@ import {
 	Maximize2,
 	ExternalLink,
 	Loader2,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import { safeUrl } from '@/utils/safeUrl'
 
 const props = defineProps({
@@ -174,6 +170,7 @@ async function load() {
 			cMapUrl: `${base}pdfjs/cmaps/`,
 			cMapPacked: true,
 			standardFontDataUrl: `${base}pdfjs/standard_fonts/`,
+			wasmUrl: `${base}pdfjs/wasm/`,
 		})
 		task = loadingTask
 		pdfDoc = await loadingTask.promise
@@ -386,7 +383,7 @@ onBeforeUnmount(() => {
 	}
 	renderTasks = []
 	try {
-		pdfDoc?.destroy()
+		pdfDoc?.loadingTask.destroy()
 		// A load that never resolved leaves pdfDoc null, so cancel the task too.
 		task?.destroy()
 	} catch (e) {

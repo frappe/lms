@@ -48,7 +48,7 @@ const state = vi.hoisted(() => ({
 
 const makePdf = () => ({
 	numPages: 3,
-	destroy: state.destroy,
+	loadingTask: { destroy: state.destroy },
 	getPage: vi.fn(async () => ({
 		getViewport: () => ({ width: 600, height: 800 }),
 		render: () => ({ promise: Promise.resolve(), cancel: state.cancel }),
@@ -176,11 +176,10 @@ describe('PdfBlock', () => {
 	})
 
 	it('ref-counts the shared worker across instances', async () => {
-		const { default: PdfBlock } = await import('@/components/PdfBlock.vue')
-		const a = mount(PdfBlock, { props: { file: '/files/a.pdf' } })
-		const b = mount(PdfBlock, { props: { file: '/files/b.pdf' } })
-		await flushPromises()
-		await flushPromises()
+		// One after the other: vitest hands the second of two simultaneous
+		// imports the real pdf.js instead of the mock.
+		const a = await mountPdf()
+		const b = await mountPdf()
 		// one worker shared by both
 		expect(createPdfWorker).toHaveBeenCalledTimes(1)
 
@@ -198,7 +197,7 @@ describe('PdfBlock', () => {
 
 	// The bug this pins: via GlobalWorkerOptions.workerPort, pdf.js records the
 	// SHARED worker on each document's loading task, so one viewer's
-	// pdfDoc.destroy() tears down the port-level message handler its siblings
+	// loadingTask.destroy() tears down the port-level message handler its siblings
 	// are still listening on. Their load then never resolves *and never
 	// rejects*, leaving a permanent "Loading PDF…". Passing `worker` explicitly
 	// makes pdf.js skip that ownership assignment.
@@ -217,8 +216,8 @@ describe('PdfBlock', () => {
 	it('cancels a loading task that has not resolved yet', async () => {
 		const { default: PdfBlock } = await import('@/components/PdfBlock.vue')
 		const pdf = await import('pdfjs-dist/legacy/build/pdf.mjs')
-		// A load still in flight at unmount: pdfDoc is null, so pdfDoc.destroy()
-		// is a no-op and only task.destroy() can cancel it. Settled at the end of
+		// A load still in flight at unmount: pdfDoc is null, so there is no
+		// document to destroy and only task.destroy() can cancel it. Settled at the end of
 		// the test rather than left dangling: a pending load that outlives
 		// vi.resetModules() re-imports the REAL pdf.js and leaks a rejection.
 		let settle: (v: unknown) => void = () => {}

@@ -130,13 +130,10 @@ const restack = () => {
 		if (!openedAt.has(popper)) openedAt.set(popper, ++opened)
 	}
 
-	// A popper with no dialog under it is back in the root stacking context and is
-	// handed back its own `auto`.
+	// A popper with no dialog under it goes back to its own z-index. That inline
+	// value is never written here: reka sets it once and would not restore it.
 	if (!open.length) {
-		for (const popper of poppers()) {
-			popper.removeAttribute(LAYER_ATTR)
-			popper.style.zIndex = ''
-		}
+		for (const popper of poppers()) popper.removeAttribute(LAYER_ATTR)
 		return
 	}
 
@@ -207,10 +204,6 @@ const restack = () => {
 		const layer = ceiling + 1
 		ensureLayerRule(layer)
 		popper.setAttribute(LAYER_ATTR, String(layer))
-		// Belt and braces. The inline value is what holds until floating-ui's
-		// next reposition rewrites the style object; the rule is what holds
-		// after it.
-		popper.style.zIndex = String(layer)
 	}
 }
 

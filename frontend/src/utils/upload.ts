@@ -5,7 +5,7 @@ import PdfBlock from '@/components/PdfBlock.vue'
 import UploadPlugin from '@/components/UploadPlugin.vue'
 import { h, createApp } from 'vue'
 import type { App } from 'vue'
-import { Upload as UploadIcon } from 'lucide-vue-next'
+import { Upload as UploadIcon } from '@lucide/vue'
 // @ts-expect-error utils/dialogs.js has no type declarations yet
 import { createDialog } from '@/utils/dialogs'
 import { usesWebkitPdfViewer } from '@/utils/pdfViewer'

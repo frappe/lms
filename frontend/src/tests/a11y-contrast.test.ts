@@ -36,7 +36,7 @@ const TEXT_DIRECTIVES = new Set(['text', 'html', 'safe-html'])
 const iconImports = (source: string) => {
 	const names = new Set(['LoadingIndicator'])
 	const imports = source.matchAll(
-		/import\s+(?:\*\s+as\s+(\w+)|\{([^}]*)\}|(\w+))\s+from\s+'(lucide-vue-next|@\/components\/Icons\/[^']+)'/g
+		/import\s+(?:\*\s+as\s+(\w+)|\{([^}]*)\}|(\w+))\s+from\s+'(@lucide\/vue|@\/utils\/lucideIcons|@\/components\/Icons\/[^']+)'/g
 	)
 	for (const [, namespace, named, fallback] of imports) {
 		const list = namespace ?? fallback ?? named
@@ -114,7 +114,7 @@ describe('text-ink-gray-5 contrast ratchet', () => {
 	// editor's text colours. Introduced across many PRs; test added with the
 	// a11y audit remediation.
 	const sfc = (template: string) =>
-		`<template>${template}</template>\n<script setup>\nimport { Users } from 'lucide-vue-next'\n</script>`
+		`<template>${template}</template>\n<script setup>\nimport { Users } from '@lucide/vue'\n</script>`
 
 	it.each([
 		[sfc('<span class="text-ink-gray-5">{{ n }}</span>'), ['<span>']],
