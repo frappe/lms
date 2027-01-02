@@ -7,9 +7,21 @@ from functools import cache
 from urllib.parse import urlsplit
 
 import frappe
+from frappe.sessions import get_expired_threshold
+
+try:
+	from frappe.sessions import hash_sid
+except ImportError:
+
+	def hash_sid(sid: str) -> str:
+		"""This Frappe version stores the session ID as it is."""
+		return sid
+
 
 PLAY_PREFIX = "/scorm-play/"
 PLAY_TOKEN_TTL = 12 * 60 * 60
+# An API key or OAuth token has no login whose end can be seen, so its link ends sooner.
+API_PLAY_TOKEN_TTL = 60 * 60
 
 # Everything a package may need except allow-same-origin, which would hand it the
 # site's cookies, and top navigation, which would let it replace the LMS page.
@@ -30,9 +42,12 @@ HTML_HEADERS = {**SANDBOX_HEADERS, "Cache-Control": "private, no-store"}
 # no cookie is involved, so any origin may read what the token already opens.
 PLAY_HEADERS = {"Access-Control-Allow-Origin": "*"}
 
-_HEAD = re.compile(rb"<head\b[^>]*>", re.IGNORECASE)
-_HTML = re.compile(rb"<html\b[^>]*>", re.IGNORECASE)
-_DOCTYPE = re.compile(rb"<!doctype\b[^>]*>", re.IGNORECASE)
+# How far into a page its head is looked for; a package can hold a page of any size.
+HEAD_BYTES = 256 * 1024
+
+_HEAD = re.compile(rb"<head\b[^>]{0,1000}>", re.IGNORECASE)
+_HTML = re.compile(rb"<html\b[^>]{0,1000}>", re.IGNORECASE)
+_DOCTYPE = re.compile(rb"<!doctype\b[^>]{0,1000}>", re.IGNORECASE)
 
 
 def get_play_url(launch_file: str, lesson: str) -> str | None:
@@ -45,10 +60,13 @@ def get_play_url(launch_file: str, lesson: str) -> str | None:
 		return None
 
 	token = frappe.generate_hash(length=32)
+	sid, user = frappe.session.sid, frappe.session.user
+	# A guest or an API key has no login: Frappe gives their user as the session.
+	session = hash_sid(sid) if sid != user else None
 	frappe.cache.set_value(
 		_cache_key(token),
-		{"user": frappe.session.user, "course": parts[0], "package": parts[1], "lesson": lesson},
-		expires_in_sec=PLAY_TOKEN_TTL,
+		{"user": user, "course": parts[0], "package": parts[1], "lesson": lesson, "session": session},
+		expires_in_sec=PLAY_TOKEN_TTL if session or user == "Guest" else API_PLAY_TOKEN_TTL,
 	)
 	return f"{PLAY_PREFIX}{token}/{'/'.join(parts)}"
 
@@ -56,8 +74,24 @@ def get_play_url(launch_file: str, lesson: str) -> str | None:
 def read_play_token(token: str) -> frappe._dict | None:
 	if not token or not re.fullmatch(r"[0-9a-f]{32}", token):
 		return None
-	claims = frappe.cache.get_value(_cache_key(token))
-	return frappe._dict(claims) if claims else None
+	claims = frappe._dict(frappe.cache.get_value(_cache_key(token)) or {})
+	if (
+		not claims
+		or has_logged_out(claims.session)
+		or not frappe.db.get_value("User", claims.user, "enabled")
+	):
+		return None
+	return claims
+
+
+def has_logged_out(session: str | None) -> bool:
+	"""Whether the login a token was made in is over: logout and a password change delete its row,
+	and an expired one stays until Frappe's daily job."""
+	if not session:
+		return False
+	Sessions = frappe.qb.DocType("Sessions")
+	is_live = (Sessions.sid == session) & (Sessions.lastupdate > get_expired_threshold())
+	return not frappe.qb.from_(Sessions).select(Sessions.sid).where(is_live).run()
 
 
 def _cache_key(token: str) -> str:

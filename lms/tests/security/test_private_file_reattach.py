@@ -30,7 +30,7 @@ class TestPrivateFileReattach(BaseTestUtils):
 		self._place_in_lesson(course, "LMS Assignment", self.assignment)
 		self._create_enrollment(self.student, course)
 
-	def _upload(self, owner, file_name):
+	def _upload(self, owner, file_name, content=None):
 		frappe.set_user(owner)
 		# nosemgrep: lms-unjustified-ignore-permissions - stands in for upload_file, which owns the row the same way
 		file = frappe.get_doc(
@@ -38,7 +38,7 @@ class TestPrivateFileReattach(BaseTestUtils):
 				"doctype": "File",
 				"file_name": file_name,
 				"is_private": 1,
-				"content": f"{owner} {file_name} {self.hash}".encode(),
+				"content": content or f"{owner} {file_name} {self.hash}".encode(),
 			}
 		).insert(ignore_permissions=True)
 		self.addCleanup(self._remove_from_disk, file.get_full_path())
@@ -255,12 +255,22 @@ class TestPrivateFileReattach(BaseTestUtils):
 		self.assertEqual(self._stored(secret).is_private, 1)
 
 	def test_own_company_logo_is_made_public(self):
-		own = self._upload(self.student, f"logo-{self.hash}.png")
+		content = b"\x89PNG\r\n\x1a\n" + self.hash.encode()
+		own = self._upload(self.student, f"logo-{self.hash}.png", content)
 
 		job = self._post_job(company_logo=own.file_url)
 
-		self.assertEqual(job.company_logo, own.file_url.replace("/private", ""))
-		self.assertEqual(self._stored(own).is_private, 0)
+		logo = frappe.get_doc("File", {"file_url": job.company_logo})
+		self.addCleanup(self._remove_from_disk, logo.get_full_path())
+		self.assertTrue(logo.file_url.startswith("/files/"))
+		self.assertTrue(logo.exists_on_disk())
+		self.assertEqual((logo.is_private, logo.attached_to_name), (0, job.name))
+
+	def test_company_logo_of_a_learner_must_be_a_picture(self):
+		own = self._upload(self.student, f"logo-{self.hash}.png")
+
+		with self.assertRaisesRegex(frappe.ValidationError, "PNG, JPEG, GIF or WebP"):
+			self._post_job(company_logo=own.file_url)
 
 	def test_course_image_cannot_name_another_users_file(self):
 		creator = self._create_user(

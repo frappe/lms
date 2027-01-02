@@ -972,7 +972,8 @@ const getVideoDetails = (): WatchedVideo[] => {
 		videos.forEach((video) => {
 			if (isVideoComplete(video.currentTime, video.duration)) markProgress()
 			details.push({
-				source: video.src,
+				// A `<source>` child leaves `src` empty.
+				source: video.currentSrc || video.src,
 				watch_time: video.currentTime,
 			})
 		})

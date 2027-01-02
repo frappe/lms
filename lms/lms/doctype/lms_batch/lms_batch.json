@@ -437,7 +437,7 @@
    "link_fieldname": "payment_for_document"
   }
  ],
- "modified": "2026-10-01 00:00:00.000000",
+ "modified": "2026-12-30 10:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Batch",
@@ -488,10 +488,6 @@
    "role": "Course Creator",
    "share": 1,
    "write": 1
-  },
-  {
-   "read": 1,
-   "role": "LMS Student"
   }
  ],
  "row_format": "Dynamic",

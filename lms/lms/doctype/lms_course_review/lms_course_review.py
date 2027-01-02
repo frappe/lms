@@ -7,6 +7,7 @@ from frappe.model.document import Document
 from frappe.utils import cint
 
 from lms.lms.html_sanitizer import to_plain_text
+from lms.lms.locking import locked_count
 
 
 class LMSCourseReview(Document):
@@ -17,8 +18,17 @@ class LMSCourseReview(Document):
 		self.validate_enrollment()
 		self.validate_if_already_reviewed()
 
+	def after_insert(self):
+		# validate_if_already_reviewed reads a snapshot that misses a review committed while
+		# this request waited on the enrollment lock.
+		if locked_count("LMS Course Review", {"course": self.course, "owner": self.owner}) > 1:
+			self.throw_already_reviewed()
+
 	def validate_enrollment(self):
-		enrollment = frappe.db.exists("LMS Enrollment", {"course": self.course, "member": self.owner})
+		# Locked, so one member's review saves run in turn.
+		enrollment = frappe.db.get_value(
+			"LMS Enrollment", {"course": self.course, "member": self.owner}, "name", for_update=True
+		)
 		if not enrollment:
 			frappe.throw(_("You must be enrolled in the course to submit a review"))
 
@@ -29,4 +39,12 @@ class LMSCourseReview(Document):
 			"LMS Course Review",
 			{"course": self.course, "owner": self.owner, "name": ("!=", self.name)},
 		):
-			frappe.throw(_("You have already reviewed this course"))
+			self.throw_already_reviewed()
+
+	def throw_already_reviewed(self):
+		frappe.throw(_("You have already reviewed this course"))
+
+
+def on_doctype_update():
+	# after_insert locks the reviews it counts: without this, every review of the course.
+	frappe.db.add_index("LMS Course Review", ["course", "owner"])

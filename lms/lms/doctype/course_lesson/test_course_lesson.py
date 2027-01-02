@@ -445,6 +445,10 @@ class TestLessonContentSurvivesSave(BaseTestUtils):
 		self.assertIn('href="https://frappe.io/"', saved)
 		self.assertIn('rel="noopener noreferrer"', saved)
 
+	def test_form_controls_are_dropped_and_their_text_kept_on_save(self):
+		markup = '<form action="https://example.com"><label>Name</label><input><button>Go</button></form>'
+		self.assertEqual(self._saved_text(markup, "Form Controls"), "NameGo")
+
 	def test_markup_that_is_not_json_is_escaped_on_save(self):
 		markup = "<img src=x onerror=alert(1)>"
 		lesson = self._create_lesson("Lesson plain markup", self.chapter.name, self.course.name, markup)

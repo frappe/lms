@@ -89,11 +89,7 @@
 						class="flex items-center gap-x-2 text-ink-gray-9 mt-auto"
 					>
 						<a
-							v-if="
-								user.data?.is_moderator ||
-								user.data?.is_evaluator ||
-								batch.data?.can_manage
-							"
+							v-if="user.data?.is_moderator || batch.data?.can_manage"
 							:href="safeUrl(startUrl(cls))"
 							v-external
 							class="cursor-pointer inline-flex items-center justify-center gap-2 transition-colors text-ink-gray-8 bg-surface-gray-2 hover:bg-surface-gray-3 active:bg-surface-gray-4 h-7 text-base px-2 rounded-4"
@@ -319,11 +315,7 @@ const emptyState = computed(() => {
 const openSettings = () => router.push({ ...route, hash: '#settings' })
 
 const isAdmin = () => {
-	return (
-		user.data?.is_moderator ||
-		user.data?.is_evaluator ||
-		Boolean(props.batch.data?.can_manage)
-	)
+	return user.data?.is_moderator || Boolean(props.batch.data?.can_manage)
 }
 
 // The start link is not sent to every instructor, so Start goes through the

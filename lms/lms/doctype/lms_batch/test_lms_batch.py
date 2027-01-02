@@ -1,6 +1,8 @@
 # Copyright (c) 2022, Frappe and Contributors
 # See license.txt
 
+from unittest.mock import patch
+
 import frappe
 from frappe.utils import add_days, nowdate
 
@@ -89,3 +91,26 @@ class TestLMSBatch(BaseTestUtils):
 		batch.update({"start_date": add_days(nowdate(), 1), "end_date": add_days(nowdate(), 4)})
 		with self.assertRaisesRegex(frappe.ValidationError, "Date cannot be outside"):
 			batch.save()
+
+	def test_a_batch_is_announced_once_however_often_it_is_published(self):
+		from lms.lms.doctype.lms_batch.lms_batch import send_notification_for_published_batch
+
+		frappe.db.set_single_value("LMS Settings", "send_notification_for_published_batches", "Email")
+		batch = self._reloaded_batch()
+		batch.published = 1
+		batch.save()
+		queued_twice = frappe.get_doc("LMS Batch", batch.name)
+
+		with patch("frappe.sendmail") as sendmail:
+			send_notification_for_published_batch(batch)
+			send_notification_for_published_batch(queued_twice)
+
+			batch.reload()
+			batch.update({"notification_sent": 0, "published": 0})
+			batch.save()
+			batch.published = 1
+			batch.save()
+			send_notification_for_published_batch(batch)
+
+		sendmail.assert_called_once()
+		self.assertEqual(frappe.db.get_value("LMS Batch", batch.name, "notification_sent"), 1)

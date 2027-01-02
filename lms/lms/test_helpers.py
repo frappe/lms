@@ -1,3 +1,4 @@
+import calendar
 import json
 import re
 from contextlib import contextmanager
@@ -293,6 +294,16 @@ class BaseTestUtils(FrappeTestCase):
 		)
 		evaluator.save()
 		return evaluator
+
+	@classmethod
+	def _offer_slots(cls, evaluator: str, *slots: tuple[str, str]):
+		"""The same slots every day, so a learner in a test can book any date."""
+		doc = frappe.get_doc("Course Evaluator", evaluator)
+		doc.schedule = []
+		for day in calendar.day_name:
+			for start_time, end_time in slots:
+				doc.append("schedule", {"day": day, "start_time": start_time, "end_time": end_time})
+		doc.save()
 
 	@classmethod
 	def _create_batch(

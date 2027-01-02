@@ -173,7 +173,7 @@ describe('BatchStudentForm as a route', () => {
 		expect(form(wrapper).props('refusal')).toBe('')
 	})
 
-	it('refuses a visitor who is neither moderator nor evaluator', async () => {
+	it('refuses a visitor who is not on this batch', async () => {
 		const router = makeRouter()
 		await openForm(router)
 		const wrapper = await mountForm(router, outsider)
@@ -181,13 +181,12 @@ describe('BatchStudentForm as a route', () => {
 		expect(form(wrapper).props('refusal')).toContain('do not have permission')
 	})
 
-	// BatchDetail's isAdmin() was moderator OR evaluator, both from $user alone.
-	it('lets a batch evaluator through', async () => {
+	it('refuses an evaluator of other batches', async () => {
 		const router = makeRouter()
 		await openForm(router)
 		const wrapper = await mountForm(router, evaluator)
 
-		expect(form(wrapper).props('refusal')).toBe('')
+		expect(form(wrapper).props('refusal')).toContain('do not have permission')
 	})
 
 	it('lets someone tagged on this batch through', async () => {

@@ -567,12 +567,21 @@ class TestEvaluatorAvailability(BaseTestUtils):
 		self._booking(self.evaluator.email, "2030-03-05").validate_unavailability()
 
 	def test_time_off_days_include_both_ends(self):
-		from lms.lms.doctype.course_evaluator.course_evaluator import get_unavailable_dates
+		self._set_time_off(self.evaluator.email, "2030-05-07", "2030-05-13")
 
-		self._set_time_off(self.evaluator.email, "2030-05-01", "2030-05-03")
+		self.assertEqual(self._open_mondays(), ["2030-04-29", "2030-05-06", "2030-05-20"])
 
-		days = [str(day) for day in get_unavailable_dates(self.evaluator.email)]
-		self.assertEqual(days, ["2030-05-01", "2030-05-02", "2030-05-03"])
+	def test_time_off_without_an_end_in_sight_leaves_the_days_before_it_open(self):
+		self._set_time_off(self.evaluator.email, "2030-05-07", "9999-12-31")
+
+		self.assertEqual(self._open_mondays(), ["2030-04-29", "2030-05-06"])
+
+	def _open_mondays(self):
+		"""The days with a slot in four weeks, for the fixture's Monday schedule."""
+		from lms.lms.doctype.course_evaluator.course_evaluator import get_all_slots
+
+		slots = get_all_slots(self.evaluator.email, "2030-04-29", "2030-05-26")
+		return [str(slot.date) for slot in slots]
 
 	# --- daily clear of past time off -------------------------------------------
 

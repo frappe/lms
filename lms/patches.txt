@@ -150,3 +150,10 @@ lms.patches.v2_0.keep_quiz_completion_on_passing
 lms.patches.v2_0.move_public_scorm_to_private
 lms.patches.v2_0.add_course_progress_member_course_index
 lms.patches.v2_0.mark_batch_announcements
+lms.patches.v2_0.revoke_staff_course_evaluator_read
+execute:from lms.patches.v2_0.revoke_learner_document_read import revoke; revoke(["LMS Batch", "LMS Program"])
+execute:from lms.patches.v2_0.revoke_learner_document_read import revoke; revoke(["LMS Certificate"])
+execute:from lms.patches.v2_0.reconcile_custom_docperm_permlevels import reconcile; reconcile(["LMS Certificate"])
+lms.patches.v2_0.remove_job_application_shares
+lms.patches.v2_0.encrypt_unsplash_access_key
+execute:from lms.patches.v2_0.reconcile_custom_docperm_permlevels import reconcile; reconcile(["LMS Quiz"])

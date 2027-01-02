@@ -2,9 +2,10 @@
 # See license.txt
 
 import threading
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import frappe
+from frappe.utils import add_to_date
 
 from lms.lms.doctype.lms_payment.lms_payment import (
 	UNIQUE_PAYMENT_ID,
@@ -12,12 +13,19 @@ from lms.lms.doctype.lms_payment.lms_payment import (
 )
 from lms.lms.payments import get_payment_link
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import complete_enrollment, update_coupon_redemption, update_payment_record
+from lms.lms.utils import (
+	complete_enrollment,
+	hold_coupon,
+	update_coupon_redemption,
+	update_payment_record,
+)
 from lms.tests.fixtures.gateway import record_gateway_request
 from lms.tests.fixtures.razorpay import mock_razorpay
 
 # A worker that never reaches the barrier must not hang the whole suite.
 THREAD_TIMEOUT = 30
+
+CHECKOUT_URL = "https://pay.example.com/checkout"
 
 BILLING_ADDRESS = {
 	"billing_name": "Coupon Tester",
@@ -388,6 +396,100 @@ class TestCouponRedemption(_CouponRedemptionFixtures, BaseTestUtils):
 		self.assertEqual(address.address_line1, "42 New Street")
 
 
+class TestCouponHold(_CouponRedemptionFixtures, BaseTestUtils):
+	"""An open order keeps its coupon from other orders for an hour."""
+
+	def setUp(self):
+		super().setUp()
+		self._new_course_fixture()
+		self._mock_razorpay()
+		self.second_course = self._create_second_course()
+		gateway = MagicMock()
+		gateway.get_payment_url.return_value = CHECKOUT_URL
+		patcher = patch("lms.lms.payments.get_controller", return_value=gateway)
+		patcher.start()
+		self.addCleanup(patcher.stop)
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.buyer, self.other = self._student("buyer"), self._student("other")
+		self._create_source()
+
+	def _student(self, name):
+		return self._create_user(
+			f"hold-{name}-{frappe.generate_hash(length=6)}@example.com", "Hold", name.title(), ["LMS Student"]
+		).name
+
+	def _limited_coupon(self, percentage_discount=10):
+		coupon = self._create_coupon(usage_limit=1, percentage_discount=percentage_discount)
+		coupon.append(
+			"applicable_items",
+			{"reference_doctype": "LMS Course", "reference_name": self.second_course.name},
+		)
+		return coupon.save()
+
+	def _order(self, user, course, coupon):
+		frappe.set_user(user)
+		return get_payment_link("LMS Course", course.name, BILLING_ADDRESS, 0, coupon.code)
+
+	def _open_orders(self, coupon):
+		return frappe.get_all("LMS Payment", {"coupon": coupon.name, "payment_received": 0}, pluck="name")
+
+	def test_an_open_order_counts_against_the_limit(self):
+		coupon = self._limited_coupon()
+		self.assertEqual(self._order(self.buyer, self.course, coupon), CHECKOUT_URL)
+
+		with self.assertRaisesRegex(frappe.ValidationError, "Pay for that order"):
+			self._order(self.buyer, self.second_course, coupon)
+		with self.assertRaisesRegex(frappe.ValidationError, "another purchase"):
+			self._order(self.other, self.course, coupon)
+
+	def test_a_buyer_may_open_the_same_order_again(self):
+		coupon = self._limited_coupon()
+		for _attempt in range(2):
+			self.assertEqual(self._order(self.buyer, self.course, coupon), CHECKOUT_URL)
+
+	def test_a_free_order_does_not_take_the_use_an_open_order_holds(self):
+		coupon = self._limited_coupon()
+		self._order(self.buyer, self.course, coupon)
+		frappe.db.set_value("LMS Coupon", coupon.name, "percentage_discount", 100)
+
+		with self.assertRaisesRegex(frappe.ValidationError, "another purchase"):
+			self._order(self.other, self.second_course, coupon)
+
+	def test_the_hold_ends_after_an_hour_and_a_late_payment_still_enrolls(self):
+		coupon = self._limited_coupon()
+		self._order(self.buyer, self.course, coupon)
+		late = self._open_orders(coupon)[0]
+		frappe.db.set_value("LMS Payment", late, "creation", add_to_date(None, hours=-2))
+
+		self.assertEqual(self._order(self.other, self.second_course, coupon), CHECKOUT_URL)
+		in_time = next(name for name in self._open_orders(coupon) if name != late)
+		for name, course in ((in_time, self.second_course), (late, self.course)):
+			frappe.db.set_value("LMS Payment", name, "payment_received", 1)
+			complete_enrollment(name, "LMS Course", course.name)
+
+		self.assertTrue(
+			frappe.db.exists("LMS Enrollment", {"member": self.buyer, "course": self.course.name})
+		)
+		self.assertEqual(self._count(coupon), 2)
+
+	def test_an_order_whose_payment_is_arriving_counts(self):
+		"""A payment callback holds the row, so the locked read passes over it."""
+		coupon = self._limited_coupon()
+		self._order(self.buyer, self.course, coupon)
+		with (
+			patch("lms.lms.utils.locked_get_all", return_value=[]),
+			self.assertRaisesRegex(frappe.ValidationError, "another purchase"),
+		):
+			self._order(self.other, self.second_course, coupon)
+
+	def test_a_coupon_without_a_limit_is_never_locked(self):
+		coupon = self._create_coupon()
+		with patch("lms.lms.utils.locked_get_all") as lock:
+			self._order(self.buyer, self.course, coupon)
+			self._order(self.other, self.course, coupon)
+		lock.assert_not_called()
+
+
 class TestCouponRedemptionConcurrency(_CouponRedemptionFixtures, BaseTestUtils):
 	"""These tests commit from worker threads (see _in_parallel), which would
 	release BaseTestUtils' per-test savepoint out from under it. This class
@@ -460,6 +562,37 @@ class TestCouponRedemptionConcurrency(_CouponRedemptionFixtures, BaseTestUtils):
 			self.assertEqual(self._in_parallel(coupon, deliver, payments), 1)
 		finally:
 			add_unique_payment_id_constraint()
+
+	def test_parallel_checkouts_do_not_pass_the_usage_limit(self):
+		coupon = self._create_coupon(usage_limit=1)
+		payments = [self._create_payment(coupon) for _ in range(2)]
+		for number, payment in enumerate(payments):
+			payment.db_set({"member": f"holder-{number}@example.com", "coupon": None})
+		held = []
+
+		def order(payment):
+			# Its own write first, as a checkout inserts its order before it holds the coupon.
+			frappe.db.set_value("LMS Payment", payment.name, "coupon", coupon.name)
+			try:
+				hold_coupon(frappe.get_doc("LMS Payment", payment.name))
+				held.append(payment.name)
+			except frappe.ValidationError:
+				frappe.db.rollback()
+
+		self._in_parallel(coupon, order, payments)
+		self.assertEqual(len(held), 1)
+
+	def test_a_checkout_and_a_payment_callback_do_not_deadlock(self):
+		coupon = self._create_coupon(usage_limit=5)
+		paid, opened = self._create_payment(coupon), self._create_payment(coupon)
+
+		def work(payment):
+			if payment is paid:
+				self._callback(paid, "pay_first")
+			else:
+				hold_coupon(opened)
+
+		self.assertEqual(self._in_parallel(coupon, work, [paid, opened]), 1)
 
 	def _in_parallel(self, coupon, work, items) -> int:
 		"""Run work(item) once per item, each on its own connection, all at the

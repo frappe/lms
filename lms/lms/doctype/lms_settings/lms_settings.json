@@ -280,7 +280,7 @@
 		},
 		{
 			"fieldname": "unsplash_access_key",
-			"fieldtype": "Data",
+			"fieldtype": "Password",
 			"label": "Unsplash Access Key"
 		},
 		{
@@ -589,7 +589,7 @@
 	"index_web_pages_for_search": 1,
 	"issingle": 1,
 	"links": [],
-	"modified": "2026-10-26 16:30:00.000000",
+	"modified": "2026-12-30 10:00:00.000000",
 	"modified_by": "Administrator",
 	"module": "LMS",
 	"name": "LMS Settings",

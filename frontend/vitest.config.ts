@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
+import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { lucideIcons } from 'frappe-ui/vite'
@@ -73,6 +74,15 @@ export default defineConfig({
 		preserveSymlinks: true,
 		alias: {
 			'@': path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'src'),
+			// Same as vite.config.js: the Phone component's imports from the frappe app.
+			'../../../../frappe': path.join(
+				fs.realpathSync(
+					fileURLToPath(
+						new URL('node_modules/@framework/ui', import.meta.url)
+					)
+				),
+				'../frappe'
+			),
 		},
 		// Match vite.config.js so tests load one ProseMirror and CodeMirror/Lezer
 		// like the build.

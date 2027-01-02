@@ -4,6 +4,7 @@
 from urllib.parse import quote, urlencode
 
 import frappe
+from frappe.utils.password import get_decrypted_password
 
 base_url = "https://api.unsplash.com"
 
@@ -28,7 +29,9 @@ def make_unsplash_request(path):
 	"""Return None when the integration is unconfigured. Callers that hand the
 	result to the UI must coerce that to an empty result; an unconfigured site
 	is the default, not an error."""
-	unsplash_access_key = frappe.db.get_single_value("LMS Settings", "unsplash_access_key")
+	unsplash_access_key = get_decrypted_password(
+		"LMS Settings", "LMS Settings", "unsplash_access_key", raise_exception=False
+	)
 	if not unsplash_access_key:
 		return
 

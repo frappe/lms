@@ -170,6 +170,23 @@ class TestLockedReadsConcurrency(BaseTestUtils):
 		self.assertEqual(len(errors), 1, errors)
 		self.assertIn("already booked", str(errors[0][1]))
 
+	def test_one_member_cannot_book_two_slots_at_once(self):
+		course = self._course()
+		evaluator = self._evaluator()
+		frappe.db.set_value("LMS Course", course.name, "evaluator", evaluator)
+		member = self._member()
+		self._create_enrollment(member, course.name)
+
+		errors = self._in_parallel(
+			lambda days: self._book(course.name, evaluator, member, add_days(nowdate(), days)),
+			[30, 31],
+			user=member,
+		)
+
+		self.assertEqual(frappe.db.count("LMS Certificate Request", {"member": member}), 1)
+		self.assertEqual(len(errors), 1, errors)
+		self.assertIn("already have an evaluation", str(errors[0][1]))
+
 	def test_concurrent_lesson_completions_count_every_lesson(self):
 		"""Regression as old as the app (#316): progress was recounted from a snapshot.
 		Added for audit finding #46."""
@@ -320,6 +337,7 @@ class TestLockedReadsConcurrency(BaseTestUtils):
 	def _evaluator(self):
 		evaluator = self._user("eval", ["Batch Evaluator"])
 		self._create_evaluator(evaluator)
+		self._offer_slots(evaluator, ("10:00:00", "11:00:00"))
 		self.created.append(("Course Evaluator", evaluator))
 		return evaluator
 

@@ -9,6 +9,8 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 const created = vi.hoisted(() => ({ list: [] as any[] }))
 const editorState = vi.hoisted(() => ({
 	saveData: {} as Record<string, any>,
+	// What each mocked BlockEditor.render() was given, keyed the same way.
+	rendered: {} as Record<string, any>,
 	// When true, the instructor editor's isReady() never resolves, so the form's
 	// initial load never completes (initialLoadComplete stays false), modelling a
 	// title autosave that fires before the saved notes have rendered.
@@ -72,7 +74,9 @@ vi.mock('@/components/BlockEditor.vue', async () => {
 						field === 'instructor_content' && editorState.holdInstructorReady
 							? new Promise(() => {})
 							: Promise.resolve(),
-					render: async () => {},
+					render: async (data: any) => {
+						editorState.rendered[field] = data
+					},
 					focus: () => {},
 					save: async () => {
 						if (field === 'content' && editorState.rejectBodySave) {
@@ -116,7 +120,7 @@ vi.mock('@/composables/useKeyboardShortcuts', () => ({
 
 vi.mock('@/utils', () => ({
 	enablePlyr: () => {},
-	sanitizeEditorJs: (x: any) => x,
+	sanitizeEditorJs: (x: any) => ({ ...x, sanitized: true }),
 }))
 
 vi.mock('@/utils/video', () => ({ hasVideoContent: () => false }))
@@ -199,6 +203,7 @@ describe('LessonForm teardown autosave', () => {
 	beforeEach(() => {
 		created.list.length = 0
 		editorState.saveData = {}
+		editorState.rendered = {}
 		editorState.holdInstructorReady = false
 		editorState.rejectBodySave = false
 		editorState.rejectNotesSave = false
@@ -211,6 +216,17 @@ describe('LessonForm teardown autosave', () => {
 			// already unmounted by the test
 		}
 		document.body.innerHTML = ''
+	})
+
+	it('sanitizes the blocks it makes from an older lesson body and its notes', async () => {
+		wrapper = await mountLoaded({
+			body: 'Old body',
+			instructor_notes: 'Old notes',
+		})
+		for (const field of ['content', 'instructor_content']) {
+			expect(editorState.rendered[field].sanitized).toBe(true)
+			expect(editorState.rendered[field].blocks).toHaveLength(1)
+		}
 	})
 
 	it('folds in instructor-note edits even when unmount flushes during the body save', async () => {
@@ -363,6 +379,7 @@ describe('LessonForm title is single-line', () => {
 	beforeEach(() => {
 		created.list.length = 0
 		editorState.saveData = {}
+		editorState.rendered = {}
 	})
 
 	afterEach(() => {
@@ -498,6 +515,7 @@ describe('LessonForm with unreadable stored content', () => {
 	beforeEach(() => {
 		created.list.length = 0
 		editorState.saveData = {}
+		editorState.rendered = {}
 		editorState.holdInstructorReady = false
 		editorState.rejectBodySave = false
 		editorState.rejectNotesSave = false

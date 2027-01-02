@@ -243,6 +243,17 @@ class TestServeResourceExactUrl(BaseTestUtils):
 		with self.assertRaises(frappe.PermissionError):
 			self._served_path(self.student.email, self.victim_file.file_url)
 
+	def test_a_file_url_outside_the_private_files_folder_is_refused(self):
+		url = f"https://example.com{self.victim_file.file_url}"
+		file = frappe.copy_doc(self.lesson_file)
+		file.file_url = url
+		file.db_insert()
+		file.db_set("owner", self.instructor.name)
+		self.lesson.content = json.dumps({"blocks": [{"type": "upload", "data": {"file_url": url}}]})
+		self.lesson.save()
+		with self.assertRaises(frappe.ValidationError):
+			self._served_path(self.student.email, url)
+
 	def test_a_case_variant_matching_only_lesson_content_is_refused(self):
 		frappe.db.set_value(
 			"File", self.lesson_file.name, {"attached_to_doctype": None, "attached_to_name": None}

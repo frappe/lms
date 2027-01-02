@@ -101,7 +101,7 @@ class TestBatchEnrollmentPaymentScope(BaseTestUtils):
 	def test_untagged_batch_evaluator_cannot_enroll_another_member_without_payment(self):
 		"""#2311 let any Batch Evaluator enroll others for free. Added in #2847,
 		where only an evaluator or instructor tagged on this batch can."""
-		with self.assertRaises(frappe.ValidationError):
+		with self.assertRaises(frappe.PermissionError):
 			self._enroll(self.student.email, owner=self.untagged_evaluator.email)
 		self.assertFalse(self._enrolled(self.student.email))
 

@@ -22,7 +22,6 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.api.get_admin_live_classes",
 	"lms.lms.api.get_all_users",
 	"lms.lms.api.get_announcements",
-	"lms.lms.api.get_application_users",
 	"lms.lms.api.get_badges",
 	"lms.lms.api.get_branding",
 	"lms.lms.api.get_bulk_enrollment_preview",
@@ -39,6 +38,9 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.api.get_doc_permissions_many",
 	"lms.lms.api.get_evaluator_details",
 	"lms.lms.api.get_heatmap_data",
+	"lms.lms.api.download_resume",
+	"lms.lms.api.get_job_applications",
+	"lms.lms.api.get_job_applications_count",
 	"lms.lms.api.get_job_details",
 	"lms.lms.api.get_job_opportunities",
 	"lms.lms.api.get_job_opportunities_count",
@@ -54,6 +56,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.api.get_new_gateway_fields",
 	"lms.lms.api.get_notifications",
 	"lms.lms.api.get_own_assignment_submission",
+	"lms.lms.api.get_unread_notification_count",
 	"lms.lms.api.get_payment_field_meta",
 	"lms.lms.api.get_payment_gateway_details",
 	"lms.lms.api.get_profile_details",
@@ -115,6 +118,8 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.utils.get_roles",
 	"lms.lms.utils.serve_discussion_resource",
 	"lms.raven_provider.get_raven_setup",
+	# The socket server asks it with a GET, as it asks Frappe's own check.
+	"lms.overrides.discussion_reply.can_join_room",
 )
 
 # Writes on GET because something outside LMS makes the request.

@@ -241,3 +241,27 @@ describe('the assignment card', () => {
 		expect(wrapper.find('[data-testid="url-input"]').exists()).toBe(false)
 	})
 })
+
+describe('grading a submission', () => {
+	it('is offered on others, and on their own where the server allows it', async () => {
+		state.assignment = { title: 'Essay', type: 'Text', question: '<p>Q</p>' }
+		const others = await mountAssignment(
+			evaluator,
+			learnerSubmission({ member: learner.name })
+		)
+		expect(others.text()).toContain('Grading')
+
+		const own = await mountAssignment(
+			evaluator,
+			learnerSubmission({ owner: evaluator.name, member: evaluator.name })
+		)
+		expect(own.text()).not.toContain('Grading')
+
+		state.assignment = { ...state.assignment, can_grade_own: true }
+		const allowed = await mountAssignment(
+			learner,
+			learnerSubmission({ member: learner.name })
+		)
+		expect(allowed.text()).toContain('Grading')
+	})
+})

@@ -115,12 +115,12 @@ class TestQuizAnswerDisclosure(BaseTestUtils):
 		# The control: the answer this payload must not give away.
 		self.assertEqual(frappe.db.get_value("LMS Question", self.question.name, "is_correct_2"), 1)
 
-	# -- no regression ----------------------------------------------------
-
-	def test_learner_who_has_submitted_still_gets_explanations(self):
+	def test_an_attempt_does_not_add_explanations_when_answers_are_off(self):
 		self._submit(self.student.name)
 		row = self._row(self.student.name)
-		self.assertEqual(row.get("explanation_2"), EXPLANATION)
+		self.assertEqual([key for key in row if key.startswith("explanation_")], [])
+
+	# -- no regression ----------------------------------------------------
 
 	def test_privileged_users_still_get_explanations(self):
 		for case, user in (("moderator", self.moderator.name), ("course_creator", self.author.name)):

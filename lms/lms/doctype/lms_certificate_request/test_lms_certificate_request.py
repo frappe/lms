@@ -27,6 +27,7 @@ class TestLMSCertificateRequest(MemberOwnershipTestMixin, BaseTestUtils):
 			"rtv.cr.evaluator@example.com", "Eval", "Uator", ["Batch Evaluator"]
 		)
 		cls._create_evaluator("rtv.cr.evaluator@example.com")
+		cls._offer_slots(cls.evaluator_user.name, ("10:00:00", "10:30:00"))
 		# _create_course() defaults instructor="frappe@example.com"; create it so the
 		# course's instructor Link resolves on a fresh DB (mirrors TestLMSCourse.setUp).
 		cls.instructor = cls._create_user(
@@ -73,6 +74,7 @@ class TestEvaluationCalendarEvents(BaseTestUtils):
 			"rtv.ce.evaluator@example.com", "Eval", "Uator", ["Batch Evaluator"]
 		)
 		cls._create_evaluator(cls.evaluator_user.name)
+		cls._offer_slots(cls.evaluator_user.name, ("10:00:00", "10:30:00"))
 		cls._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"])
 		cls.course = cls._create_course(title="Calendar Event Course")
 		frappe.db.set_value("LMS Course", cls.course.name, "evaluator", cls.evaluator_user.name)

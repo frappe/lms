@@ -13,6 +13,7 @@ from frappe import _
 from frappe.utils import escape_html, get_files_path, validate_email_address
 from frappe.utils.file_manager import is_safe_path
 
+from lms.lms.uploads import get_first_uploader, insert_upload
 from lms.lms.utils import create_user as create_lms_user
 from lms.lms.utils import get_editorjs_blocks, has_moderator_role
 
@@ -485,14 +486,14 @@ def import_course_zip(zip_file_path):
 		if not course_data:
 			frappe.throw(_("Invalid course ZIP: Missing course.json"))
 
-		create_assets(zip_file)
+		renamed_assets = create_assets(zip_file)
 		if is_moderator():
 			create_user_for_instructors(zip_file)
 			create_evaluator(zip_file)
 		course_doc = create_course_doc(course_data)
 		chapter_docs = create_chapter_docs(zip_file, course_doc.name)
 		create_assessment_docs(zip_file)
-		create_lesson_docs(zip_file, course_doc.name, chapter_docs)
+		create_lesson_docs(zip_file, course_doc.name, chapter_docs, renamed_assets)
 		save_course_structure(zip_file, course_doc, chapter_docs)
 		return course_doc.name
 
@@ -831,7 +832,7 @@ def replace_values_in_content(zip_file, content):
 	# replace_assets(content)
 
 
-def create_lesson_docs(zip_file, course_name, chapter_docs):
+def create_lesson_docs(zip_file, course_name, chapter_docs, renamed_assets):
 	lesson_docs = []
 	for file in zip_file.namelist():
 		if file.startswith("lessons/") and file.endswith(".json"):
@@ -840,6 +841,7 @@ def create_lesson_docs(zip_file, course_name, chapter_docs):
 			if lesson_data:
 				lesson_doc = frappe.new_doc("Course Lesson")
 				lesson_doc.update(lesson_data)
+				cite_renamed_assets(lesson_doc, renamed_assets)
 				lesson_doc.course = course_name
 				lesson_doc.chapter = get_chapter_name_for_lesson(zip_file, lesson_data, chapter_docs)
 				lesson_doc.content = (
@@ -848,6 +850,32 @@ def create_lesson_docs(zip_file, course_name, chapter_docs):
 				lesson_doc.insert(ignore_permissions=True)
 				lesson_docs.append(lesson_doc)
 	return lesson_docs
+
+
+LESSON_TEXT_FIELDS = ("content", "body", "instructor_content", "instructor_notes")
+
+
+def cite_renamed_assets(lesson, renamed_assets):
+	# Imported here: course_lesson reaches this module through lms.lms.api.
+	from lms.lms.doctype.course_lesson.course_lesson import get_unvouched_files
+
+	replace_asset_urls(lesson, renamed_assets)
+	# Another user's file that the archive names but does not hold: the lesson imports without it.
+	refused = get_unvouched_files(lesson)
+	if refused:
+		replace_asset_urls(lesson, dict.fromkeys(refused, ""))
+		frappe.log_error(title="Course import: asset skipped", message="\n".join(refused))
+
+
+def replace_asset_urls(lesson, urls):
+	for field in LESSON_TEXT_FIELDS:
+		for cited, created in urls.items():
+			if lesson.get(field):
+				# The whole URL: another asset's name may start with this one's.
+				lesson.set(
+					field,
+					re.sub(rf"{re.escape(cited)}(?![\w-]|\.\w)", lambda _: created, lesson.get(field)),
+				)
 
 
 def drop_source_site_authors(data):
@@ -973,17 +1001,14 @@ def existing_asset_urls(file_urls):
 
 
 def create_asset_doc(asset_name, content, is_private, existing):
-	"""Create the File the content cites, unless the site already serves that URL."""
+	"""Create the File the content cites, unless the site already serves that URL. Returns its URL:
+	a private one that another user uploaded is theirs, so the importer's gets a name of its own."""
 	file_url = asset_file_url(asset_name, is_private)
-	if file_url in existing:
-		return
-	asset_doc = frappe.new_doc("File")
-	asset_doc.file_name = asset_name
-	asset_doc.content = content
-	# Explicit: File.set_is_private infers only from file_url, which this row has
+	if file_url in existing and not (is_private and get_first_uploader(file_url) != frappe.session.user):
+		return file_url
+	# is_private is explicit: File.set_is_private infers only from file_url, which this row has
 	# not got yet, so an unset flag silently means public.
-	asset_doc.is_private = is_private
-	asset_doc.insert()
+	return insert_upload({"file_name": asset_name, "content": content, "is_private": is_private}).file_url
 
 
 def is_safe_zip_member(name: str) -> bool:
@@ -1055,10 +1080,10 @@ def asset_is_private(privacy, member, referenced_paths):
 
 def process_asset_file(zip_file, file, is_private, existing):
 	if not is_safe_zip_member(file):
-		return
+		return None
 	asset_name = base_name(file)
 	content = read_zip_member(zip_file, file, MAX_IMPORTED_ASSET_BYTES)
-	create_asset_doc(asset_name, content, is_private, existing)
+	return create_asset_doc(asset_name, content, is_private, existing)
 
 
 def validate_assets(members):
@@ -1113,15 +1138,20 @@ def asset_members(zip_file, privacy, referenced_paths):
 
 
 def create_assets(zip_file):
+	"""Returns the new URL of each private asset that could not keep the one its lessons cite."""
 	privacy, referenced_paths = get_asset_citations(zip_file)
 	members = asset_members(zip_file, privacy, referenced_paths)
 	validate_assets([info for info, _ in members])
 	existing = existing_asset_urls(
 		{asset_file_url(base_name(info.filename), is_private) for info, is_private in members}
 	)
+	renamed = {}
 	for info, is_private in members:
+		cited = asset_file_url(base_name(info.filename), is_private)
 		try:
-			process_asset_file(zip_file, info.filename, is_private, existing)
+			created = process_asset_file(zip_file, info.filename, is_private, existing)
+			if is_private and created and created != cited:
+				renamed[cited] = created
 		except Exception:
 			# One bad asset must not abort the import. The title stays constant because
 			# the member name is attacker-supplied and Error Log stores it in a Data
@@ -1130,6 +1160,7 @@ def create_assets(zip_file):
 				title="Course import: asset skipped",
 				message=f"{info.filename}\n\n{frappe.get_traceback()}",
 			)
+	return renamed
 
 
 def get_lesson_title(zip_file, lesson_name):

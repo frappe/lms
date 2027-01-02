@@ -221,6 +221,33 @@ class TestImportedCourseMediaPrivacy(BaseTestUtils):
 			"the public file of that name swallowed the private asset",
 		)
 
+	def _lesson_content(self, course):
+		return frappe.db.get_value("Course Lesson", {"course": course}, "content")
+
+	def test_a_private_asset_whose_name_a_colleague_took_gets_its_own(self):
+		theirs = frappe.new_doc("File", file_name=self.private_asset, is_private=1)
+		theirs.content = ONE_PIXEL_PNG + b"theirs"
+		theirs.insert()
+		course, _, _ = self._import()
+		own = frappe.db.get_value(
+			"File",
+			{"owner": self.importer, "is_private": 1, "file_name": ("like", "secret-%")},
+			"file_url",
+			order_by="creation desc",
+		)
+		self.assertNotEqual(own, theirs.file_url)
+		content = self._lesson_content(course)
+		self.assertIn(f'"{own}"', content)
+		self.assertNotIn(f'"{theirs.file_url}"', content)
+
+	def test_a_colleagues_file_missing_from_the_archive_does_not_stop_the_import(self):
+		theirs = frappe.new_doc("File", file_name=self.private_asset, is_private=1)
+		theirs.content = ONE_PIXEL_PNG + b"theirs"
+		theirs.insert()
+		with patch("lms.lms.course_import_export.asset_members", return_value=[]):
+			course, _, _ = self._import()
+		self.assertNotIn(theirs.file_url, self._lesson_content(course))
+
 	def test_two_archive_paths_sharing_a_file_name_create_one_asset(self):
 		"""Greptile P1 on frappe/lms#2768. assets/a/x.png and assets/b/x.png reduce to
 		one file name. The pre-loop existence snapshot cannot see the first insert, so

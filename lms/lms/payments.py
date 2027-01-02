@@ -2,10 +2,12 @@ import frappe
 from frappe import _
 
 from lms.lms import telemetry
+from lms.lms.api import verify_billing_access
 from lms.lms.utils import (
 	complete_enrollment,
 	get_lms_route,
 	get_order_summary,
+	hold_coupon,
 )
 
 GATEWAY_NOT_CONFIGURED_TITLE = "Payment Gateway Not Configured"
@@ -62,6 +64,20 @@ def get_payment_link(
 		frappe.throw(_("Please select the country of your billing address."))
 	redirect_to = get_redirect_url(doctype, docname, payment_for_certificate)
 
+	# Checkout is reachable from a stale tab or the back button. Paying again for
+	# access the learner already has would charge them twice, count another
+	# coupon redemption, and grant nothing. The billing details they typed are
+	# still worth keeping.
+	if already_has_access(doctype, docname, payment_for_certificate):
+		save_address(address)
+		return redirect_to
+
+	if doctype != "LMS Course":
+		# Seats and the enrollment window are checked before any money is taken.
+		has_access, message = verify_billing_access("LMS Batch", docname, "batch")
+		if not has_access:
+			frappe.throw(message)
+
 	details = frappe._dict(get_order_summary(doctype, docname, coupon=coupon_code, country=address.country))
 	title = details.title
 	currency = details.currency
@@ -72,14 +88,6 @@ def get_payment_link(
 	amount_with_gst = get_amount_with_gst(amount, gst_amount)
 	coupon = details.get("coupon")
 	total_amount = amount_with_gst if amount_with_gst else amount
-
-	# Checkout is reachable from a stale tab or the back button. Paying again for
-	# access the learner already has would charge them twice, count another
-	# coupon redemption, and grant nothing. The billing details they typed are
-	# still worth keeping.
-	if already_has_access(doctype, docname, payment_for_certificate):
-		save_address(address)
-		return redirect_to
 
 	# Resolve the controller before writing anything: get_controller validates the
 	# gateway and fails with an actionable message, so a misconfigured gateway
@@ -105,6 +113,9 @@ def get_payment_link(
 		telemetry.payment_received(payment.name)
 		complete_enrollment(payment.name, doctype, docname)
 		return redirect_to
+
+	if coupon:
+		hold_coupon(payment)
 
 	payment_details = {
 		"amount": total_amount,

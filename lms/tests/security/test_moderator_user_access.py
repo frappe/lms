@@ -140,6 +140,29 @@ class TestModeratorUserAccess(BaseTestUtils):
 		with self.assertRaises(frappe.PermissionError):
 			update_member(self.admin.name, {"first_name": "Changed"})
 
+	def test_a_moderator_changes_the_numbers_of_other_learning_members(self):
+		frappe.set_user(self.moderator.name)
+		update_member(self.creator.name, {"phone": "111", "mobile_no": "222"})
+
+		row = frappe.db.get_value("User", self.creator.name, ["phone", "mobile_no"])
+		self.assertEqual(row, ("111", "222"))
+
+	def test_a_moderator_keeps_the_numbers_of_an_account_with_more_roles(self):
+		author = self._create_user(
+			f"muawm-{self.hash}@example.com", "Wes", "Author", ["Website Manager"], user_type="System User"
+		)
+		author.db_set({"phone": "333", "mobile_no": None})
+		frappe.set_user(self.moderator.name)
+
+		for changed in ({"phone": "111"}, {"mobile_no": "222"}, {"phone": None}):
+			with self.subTest(changed=changed), self.assertRaises(frappe.PermissionError):
+				update_member(author.name, changed)
+
+		# The members form sends every field, changed or not.
+		update_member(author.name, {"last_name": "Renamed", "phone": "333", "mobile_no": ""})
+		row = frappe.db.get_value("User", author.name, ["last_name", "phone"])
+		self.assertEqual(row, ("Renamed", "333"))
+
 	def test_a_moderator_cannot_delete_a_system_manager(self):
 		frappe.set_user(self.moderator.name)
 		with self.assertRaises(frappe.PermissionError):

@@ -6,14 +6,13 @@ from frappe import _
 from frappe.model.document import Document
 
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
-from lms.lms.permissions import has_authored_content_permission
-from lms.lms.utils import guest_access_allowed
+from lms.lms.permissions import has_authored_content_permission, is_site_administrator
 
 # The roles this doctype has always treated as its authoring population. The role
 # still admits them to the question; `authors` now decides the answer.
 PROGRAM_AUTHORING_ROLES = ("Moderator", "Course Creator")
 
-# The types the published-or-enrolled rule answers. Everything else -- `email` and
+# The types the read rule answers. Everything else -- `email` and
 # `share` included -- is an authoring ask, exactly as before this change.
 PROGRAM_READ_PTYPES = ("read", "select", "print")
 
@@ -80,39 +79,14 @@ def has_program_authoring_permission(doc, ptype: str | None, user: str) -> bool:
 def has_permission(doc, ptype="read", user=None):
 	user = user or frappe.session.user
 
-	if user == "Guest" and not guest_access_allowed():
-		return False
-
 	if ptype not in PROGRAM_READ_PTYPES:
 		return has_program_authoring_permission(doc, ptype, user)
 
-	if has_authoring_role(user):
-		return True
-
-	is_enrolled = frappe.db.exists("LMS Program Member", {"parent": doc.name, "member": user})
-	if is_enrolled:
-		return True
-
-	is_program_published = frappe.db.get_value("LMS Program", doc.name, "published")
-	if is_program_published:
-		return True
-
-	return False
+	# Learners read a program through LMS methods: the document names its authors and members.
+	return is_site_administrator(user) or has_authoring_role(user)
 
 
 def get_permission_query_conditions(user=None):
-	"""List-read counterpart of has_permission above: published, or a member."""
+	"""List-read counterpart of has_permission above."""
 	user = user or frappe.session.user
-	if user == "Administrator":
-		return ""
-
-	if user == "Guest" and not guest_access_allowed():
-		return "1 = 0"
-
-	if has_authoring_role(user):
-		return ""
-
-	escaped = frappe.db.escape(user)
-	return f"""(`tabLMS Program`.published = 1 or `tabLMS Program`.name in (
-		select parent from `tabLMS Program Member` where member = {escaped}
-	))"""
+	return "" if is_site_administrator(user) or has_authoring_role(user) else "1 = 0"

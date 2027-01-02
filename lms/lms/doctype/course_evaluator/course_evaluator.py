@@ -89,6 +89,10 @@ class CourseEvaluator(Document):
 
 @frappe.whitelist()
 def get_schedule(course: str, batch: str = None):
+	# Only for someone who may book it: the booking's own rule, asked before there is one.
+	frappe.new_doc(
+		"LMS Certificate Request", course=course, batch_name=batch, member=frappe.session.user
+	).enforce_course_membership()
 	evaluator = get_evaluator(course, batch)
 	start_date = nowdate()
 	end_date = get_schedule_range_end_date(start_date, batch)
@@ -100,13 +104,13 @@ def get_schedule(course: str, batch: str = None):
 
 def get_all_slots(evaluator, start_date, end_date):
 	schedule = get_evaluator_schedule(evaluator)
-	unavailable_dates = get_unavailable_dates(evaluator)
+	time_off = get_evaluator_availability(evaluator)
 	all_slots = []
 	current_date = getdate(start_date)
 	end_date = getdate(end_date)
 
 	while current_date <= end_date:
-		if current_date in unavailable_dates:
+		if is_time_off(time_off, current_date):
 			current_date = add_days(current_date, 1)
 			continue
 		day_of_week = current_date.strftime("%A")
@@ -150,6 +154,16 @@ def get_evaluator_schedule(evaluator):
 	)
 
 
+def offers_slot(evaluator, date, start_time, end_time) -> bool:
+	"""Whether the evaluator's weekly schedule has this exact slot, as get_schedule offers it."""
+	day = getdate(date).strftime("%A")
+	wanted = (get_time(start_time), get_time(end_time))
+	return any(
+		slot.day == day and (get_time(slot.start_time), get_time(slot.end_time)) == wanted
+		for slot in get_evaluator_schedule(evaluator)
+	)
+
+
 def get_booked_slots(evaluator, start_date, end_date):
 	date = ["between", [start_date, end_date]]
 	return frappe.get_all(
@@ -159,21 +173,22 @@ def get_booked_slots(evaluator, start_date, end_date):
 			"date": date,
 			"status": ["!=", "Cancelled"],
 		},
-		fields=["start_time", "day", "date"],
+		fields=["start_time", "end_time", "date"],
 	)
 
 
 def remove_booked_slots(all_slots, booked_slots):
-	slots_to_remove = []
-	for slot in all_slots:
-		for booked in booked_slots:
-			if slot.date == booked.date and slot.start_time == booked.start_time:
-				slots_to_remove.append(slot)
-
-	for slot in slots_to_remove:
-		all_slots.remove(slot)
-
-	return all_slots
+	"""Leave out each slot a booking overlaps, as LMSCertificateRequest.slot_filters refuses it."""
+	return [
+		slot
+		for slot in all_slots
+		if not any(
+			slot.date == booked.date
+			and slot.start_time < booked.end_time
+			and slot.end_time > booked.start_time
+			for booked in booked_slots
+		)
+	]
 
 
 def group_slots_by_display_date(all_slots, timezone):
@@ -235,17 +250,12 @@ def get_evaluator_availability(evaluator):
 	)
 
 
-def get_unavailable_dates(evaluator):
-	availability = get_evaluator_availability(evaluator)
-	unavailable_dates = []
-	if availability.unavailable_from and availability.unavailable_to:
-		current_date = getdate(availability.unavailable_from)
-		end_date = getdate(availability.unavailable_to)
-
-		while current_date <= end_date:
-			unavailable_dates.append(current_date)
-			current_date = add_days(current_date, 1)
-	return unavailable_dates
+def is_time_off(time_off, date) -> bool:
+	return bool(
+		time_off.unavailable_from
+		and time_off.unavailable_to
+		and time_off.unavailable_from <= date <= time_off.unavailable_to
+	)
 
 
 def clear_expired_time_off():

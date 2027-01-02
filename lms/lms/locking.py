@@ -10,8 +10,12 @@ def locked_count(doctype: str, filters: dict) -> int:
 	return query.run()[0][0]
 
 
-def locked_get_all(doctype: str, filters: dict, fields: list[str]) -> list[dict]:
+def locked_get_all(
+	doctype: str, filters: dict, fields: list[str], *, skip_locked: bool = False
+) -> list[dict]:
 	"""locked_count's rows, for when the filters must stay narrow enough to pick one
 	index and the rest of the condition is applied in Python."""
-	query = frappe.qb.get_query(doctype, filters=filters, fields=fields, for_update=True)
+	query = frappe.qb.get_query(
+		doctype, filters=filters, fields=fields, for_update=True, skip_locked=skip_locked
+	)
 	return query.run(as_dict=True)

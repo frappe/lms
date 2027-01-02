@@ -59,6 +59,8 @@ class TestDiscussionTopics(BaseTestUtils):
 		lesson = self._create_lesson(f"First {suffix}", chapter, course).name
 		other_lesson = self._create_lesson(f"Second {suffix}", chapter, course).name
 
+		self._create_enrollment(student, course)
+
 		frappe.set_user(student)
 		topic = frappe.get_doc(
 			{

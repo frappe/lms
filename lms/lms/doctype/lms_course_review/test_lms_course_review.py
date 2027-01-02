@@ -1,8 +1,11 @@
 # Copyright (c) 2026, Frappe and Contributors
 # See license.txt
 
+from unittest.mock import patch
+
 import frappe
 
+from lms.lms.doctype.lms_course_review.lms_course_review import LMSCourseReview
 from lms.lms.html_sanitizer import sanitize_rich_text, to_plain_text
 from lms.lms.test_helpers import BaseTestUtils
 from lms.widgets import Widgets
@@ -34,6 +37,19 @@ class TestLMSCourseReview(BaseTestUtils):
 		finally:
 			frappe.set_user("Administrator")
 		return doc
+
+	def test_a_review_committed_by_another_request_is_counted(self):
+		"""The other request's review is missing from this one's snapshot, so only the check
+		after the insert can see it."""
+		self._review("First")
+		frappe.set_user(self.learner)
+		self.addCleanup(frappe.set_user, "Administrator")
+		second = frappe.new_doc("LMS Course Review", course=self.course, review="Second", rating=1)
+		with (
+			patch.object(LMSCourseReview, "validate_if_already_reviewed"),
+			self.assertRaisesRegex(frappe.ValidationError, "already reviewed"),
+		):
+			second.insert()
 
 	def test_a_review_is_stored_as_the_text_it_was_written_as(self):
 		self.assertEqual(self._review("a & b <3 loved it").review, "a & b <3 loved it")
