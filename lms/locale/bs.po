@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: frappe\n"
 "Report-Msgid-Bugs-To: jannat@frappe.io\n"
 "POT-Creation-Date: 2026-12-18 20:15+0000\n"
-"PO-Revision-Date: 2026-12-21 11:35\n"
+"PO-Revision-Date: 2026-12-31 11:38\n"
 "Last-Translator: jannat@frappe.io\n"
 "Language-Team: Bosnian\n"
 "MIME-Version: 1.0\n"
@@ -2470,7 +2470,7 @@ msgstr "Naplatite naknadu za registraciju grupe."
 
 #: frontend/src/pages/Courses/CoursePublishSettings.vue:43
 msgid "Charge learners to enroll in this course."
-msgstr "Naplati polaznicima upis na ovaj kurs."
+msgstr "Naplati učesnicima upis na ovaj kurs."
 
 #: frontend/src/components/Quiz.vue:567
 msgid "Check"
@@ -2570,7 +2570,7 @@ msgstr "Odaberi pružatelja usluga za konfiguriranje njegovih podataka."
 
 #: lms/lms/utils.py:999
 msgid "Choose a shorter date range, or show the chart by a longer period."
-msgstr "Odaberite kraći vremenski period ili prikažite grafikon za duži period."
+msgstr "Odaberi kraći vremenski period ili prikažite grafikon za duži period."
 
 #: frontend/src/components/Quiz.vue:2158
 msgid "Choose all answers that apply"
@@ -3915,7 +3915,7 @@ msgstr "Kursevi u ovom programu"
 
 #: frontend/src/pages/Courses/Courses.vue:392
 msgid "Courses marked as upcoming show up here, so learners can see what is coming next."
-msgstr "Kursevi odabrani kao predstojeći prikazuju se ovdje, tako da polaznici mogu vidjeti šta slijedi."
+msgstr "Kursevi odabrani kao predstojeći prikazuju se ovdje, tako da učesnici mogu vidjeti šta slijedi."
 
 #: frontend/src/pages/Programs/ProgramDetail.vue:97
 msgid "Courses must be completed in order. You can only start the next course after completing the previous one."
@@ -6435,7 +6435,7 @@ msgstr "Google Kalendar nije prihvatio novo ime. Pokušaj ponovo za nekoliko min
 
 #: lms/lms/doctype/lms_live_class/lms_live_class.py:407
 msgid "Google Calendar didn't take their invites. Open the class and select Retry to send them."
-msgstr "Google Kalendar nije prihvatio njihove pozivnice. Otvorite čas i odaberite Ponovo pokušaj da im pošaljete."
+msgstr "Google Kalendar nije prihvatio njihove pozivnice. Otvorite čas i odaberi Ponovo pokušaj da im pošaljete."
 
 #: frontend/src/components/Profile/ProfileEvaluatorCalendar.vue:335
 msgid "Google Calendar disabled"
@@ -7439,7 +7439,7 @@ msgstr "Izdaj Certifikat"
 #: frontend/src/pages/Courses/CoursePublishSettings.vue:74
 #: frontend/src/pages/Courses/CoursePublishSettings.vue:87
 msgid "Issue a free certificate when learners complete the course."
-msgstr "Izdavanje besplatnog certifikata nakon što polaznici završe kurs."
+msgstr "Izdavanje besplatnog certifikata nakon što učesnici završe kurs."
 
 #: frontend/src/pages/Courses/components/CourseStudentSheet.vue:505
 msgid "Issue certificate"
@@ -8047,7 +8047,7 @@ msgstr "Učesniki ne mogu preskočiti najudaljeniju tačku koju su pogledali. Om
 #: lms/lms/doctype/lms_live_class/lms_live_class.py:405
 #, python-brace-format
 msgid "Learners haven't been invited to {0}"
-msgstr "Polaznici nisu bili pozvani na {0}"
+msgstr "Učesnici nisu bili pozvani na {0}"
 
 #: frontend/src/pages/Setup.vue:275
 msgid "Learners see this name and logo everywhere."
@@ -8055,7 +8055,7 @@ msgstr "Učenici vide ovo ime i logo svuda."
 
 #: frontend/src/pages/CertifiedParticipants.vue:154
 msgid "Learners who finish a course with a certificate show up here. Add one to a course to begin."
-msgstr "Polaznici koji završe kurs sa certifikatom pojavljuju se ovdje. Dodaj jednog na kurs da biste počeli."
+msgstr "Učesnici koji završe kurs sa certifikatom pojavljuju se ovdje. Dodaj jednog na kurs da biste počeli."
 
 #: frontend/src/pages/ProgrammingExercises/ProgrammingExercises.vue:120
 msgid "Learners write and run code in the browser, and test cases check their answers."
@@ -9403,7 +9403,7 @@ msgstr "Nove korisnike će morati ručno registrovati Administratori."
 #: frontend/src/components/Discussions.vue:122
 #, python-brace-format
 msgid "New {0}"
-msgstr "Novi {0}"
+msgstr "Novi/a {0}"
 
 #: frontend/src/components/Dashboard/DashboardStudentList.vue:184
 #: frontend/src/components/LessonNavButtons.vue:12
@@ -10557,7 +10557,7 @@ msgstr "Honorarno"
 
 #: lms/lms/uploads.py:87
 msgid "Part of the upload is missing. Please upload the file again."
-msgstr ""
+msgstr "Nedostaje dio otpremljene datoteke. Molimo vas da ponovo otpremite datoteku."
 
 #. Option for the 'Status' (Select) field in DocType 'LMS Course Progress'
 #: lms/lms/doctype/lms_course_progress/lms_course_progress.json:55
@@ -10910,7 +10910,7 @@ msgstr "Odaberi Zoom ili Google Meet za ovu grupu u Postavkama, a zatim odavde z
 
 #: frontend/src/components/Dashboard/ExportAnalyticsDialog.vue:190
 msgid "Pick a date on or after the from date."
-msgstr "Odaberite datum na ili nakon datuma od."
+msgstr "Odaberi datum na ili nakon datuma od."
 
 #: frontend/src/components/Dashboard/AnalyticsPreviewPane.vue:72
 msgid "Pick a date range"
@@ -10975,7 +10975,7 @@ msgstr "Priložite SCORM paket prije spremanja ovog poglavlja."
 
 #: lms/lms/uploads.py:37
 msgid "Please choose a file to upload."
-msgstr ""
+msgstr "Molimo odaberi datoteku za otpremanje."
 
 #: lms/templates/emails/community_course_membership.html:7
 msgid "Please click on the following button to set your new password"
@@ -15281,7 +15281,7 @@ msgstr "Za recenziju"
 
 #: frontend/src/components/LessonHelp.vue:77
 msgid "To upload Image, Video, Audio or PDF from your system, click on the add icon and select upload from the menu. Then choose the file you want to add to the lesson and it gets added to your lesson."
-msgstr "Da biste učitali sliku, video, audio ili PDF sa svog sistema, klikni na ikonu za dodavanje i izaberite učitaj iz menija. Zatim odaberite datoteku koju želite dodati lekciji i ona će se dodati vašoj lekciji."
+msgstr "Da biste učitali sliku, video, audio ili PDF sa svog sistema, klikni na ikonu za dodavanje i izaberite učitaj iz menija. Zatim odaberi datoteku koju želite dodati lekciji i ona će se dodati vašoj lekciji."
 
 #: frontend/src/components/CourseReviews.vue:215
 msgid "Today"
@@ -16194,7 +16194,7 @@ msgstr "Kada se kurs pošalje na pregled, biće naveden ovdje."
 
 #: frontend/src/pages/Statistics.vue:128
 msgid "When learners finish a course, you will see how many completed out of everyone enrolled."
-msgstr "Kada polaznici završe kurs, vidjet ćete koliko ih je završilo od svih upisanih."
+msgstr "Kada učesnici završe kurs, vidjet ćete koliko ih je završilo od svih upisanih."
 
 #: frontend/src/pages/LessonForm.vue:25 frontend/src/pages/LessonForm.vue:45
 msgid "When on, anyone can preview this lesson without enrolling. Otherwise it is visible only to enrolled students."
@@ -16371,7 +16371,7 @@ msgstr "Nemate ovlaštenje za pregled odgovora u diskusiji za ovu temu."
 
 #: lms/lms/utils.py:3016
 msgid "You are not authorized to view the discussion topics for this item."
-msgstr "Niste ovlašteni za pregled tema diskusije za ovu stavku."
+msgstr "Niste ovlašteni za pregled tema diskusije za ovu artikal."
 
 #: lms/lms/utils.py:2741
 msgid "You are not authorized to view the students of this batch."
@@ -16527,7 +16527,7 @@ msgstr "Ne možete zakazivati časove uživo za ovu grupu. Pitaj jednog od instr
 
 #: lms/lms/doctype/lms_batch/lms_batch.py:306
 msgid "You can't set this account on the batch. Choose your own account, or ask its owner or a Moderator to set it."
-msgstr "Ne možete postaviti ovaj račun u grupi. Odaberite račun ili zamolite njegovog vlasnika ili moderatora da ga postavi."
+msgstr "Ne možete postaviti ovaj račun u grupi. Odaberi račun ili zamolite njegovog vlasnika ili moderatora da ga postavi."
 
 #: lms/lms/doctype/lms_live_class/lms_live_class.py:180
 msgid "You can't use this account for this batch's live classes. Use your own account or the one set on the batch."
@@ -17000,7 +17000,7 @@ msgstr "Vaš zahtjev da nam se pridružite kao mentor za kurs"
 #: frontend/src/utils/trialCard.ts:25
 #, python-brace-format
 msgid "Your site will be deleted on {0}. Choose a plan to keep it."
-msgstr "Vaša stranica će biti izbrisana {0}. Odaberite plan da je zadržite."
+msgstr "Vaša stranica će biti izbrisana {0}. Odaberi plan da je zadržite."
 
 #: frontend/src/components/Quiz.vue:606
 msgid "Your submission has been successfully saved. The instructor will review and grade it shortly, and you'll be notified of your final result."

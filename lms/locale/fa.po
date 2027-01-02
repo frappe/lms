@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: frappe\n"
 "Report-Msgid-Bugs-To: jannat@frappe.io\n"
 "POT-Creation-Date: 2026-12-18 20:15+0000\n"
-"PO-Revision-Date: 2026-12-21 11:35\n"
+"PO-Revision-Date: 2026-12-31 11:38\n"
 "Last-Translator: jannat@frappe.io\n"
 "Language-Team: Persian\n"
 "MIME-Version: 1.0\n"
@@ -2645,7 +2645,7 @@ msgstr ""
 
 #: frontend/src/utils/setupQuestions.js:50
 msgid "Classplus"
-msgstr ""
+msgstr "Classplus"
 
 #: frontend/src/components/Controls/ClearableCombobox.vue:23
 #: frontend/src/components/Controls/Link.vue:59
@@ -6166,7 +6166,7 @@ msgstr "قالب"
 
 #: frontend/src/components/Settings/settings.ts:552
 msgid "Frappe Cloud"
-msgstr ""
+msgstr "Frappe Cloud"
 
 #: lms/lms/trial_feedback.py:57
 msgid "Frappe Cloud team"
@@ -7639,7 +7639,7 @@ msgstr ""
 
 #: frontend/src/utils/setupQuestions.js:74
 msgid "Kajabi"
-msgstr ""
+msgstr "Kajabi"
 
 #: frontend/src/components/Quiz.vue:1527
 msgid "Keep camera connected"
@@ -8026,7 +8026,7 @@ msgstr ""
 
 #: frontend/src/utils/setupQuestions.js:60
 msgid "LearnDash"
-msgstr ""
+msgstr "LearnDash"
 
 #: frontend/src/utils/trialFeedback.ts:48
 msgid "Learners aren't using it yet"
@@ -8465,7 +8465,7 @@ msgstr "مشتاقانه منتظر دیدن ثبت نام شما هستم!"
 
 #: frontend/src/components/Settings/Members/MemberForm.vue:36
 msgid "Lovelace"
-msgstr ""
+msgstr "Lovelace"
 
 #: frontend/src/pages/Batches/components/BatchStudentRowCell.vue:24
 #: frontend/src/pages/Batches/components/BatchStudentSheet.vue:681
@@ -9099,7 +9099,7 @@ msgstr ""
 
 #: frontend/src/utils/setupQuestions.js:41
 msgid "Moodle"
-msgstr ""
+msgstr "Moodle"
 
 #: frontend/src/pages/JobApplications.vue:45
 msgid "More actions"
@@ -10032,7 +10032,7 @@ msgstr ""
 
 #: frontend/src/utils/setupQuestions.js:85
 msgid "Notion"
-msgstr ""
+msgstr "Notion"
 
 #: frontend/src/pages/Batches/BatchForm.vue:72
 msgid "Number of seats available"
@@ -14211,7 +14211,7 @@ msgstr ""
 
 #: frontend/src/utils/setupQuestions.js:76
 msgid "TalentLMS"
-msgstr ""
+msgstr "TalentLMS"
 
 #: frontend/src/components/InstallPrompt.vue:55
 msgid "Tap"
@@ -14236,11 +14236,11 @@ msgstr ""
 
 #: frontend/src/utils/setupQuestions.js:70
 msgid "Teachable"
-msgstr ""
+msgstr "Teachable"
 
 #: frontend/src/utils/setupQuestions.js:55
 msgid "Teachmint"
-msgstr ""
+msgstr "Teachmint"
 
 #. Option for the 'Color' (Select) field in DocType 'LMS Course'
 #: lms/lms/doctype/lms_course/lms_course.json:285
@@ -14699,7 +14699,7 @@ msgstr ""
 
 #: frontend/src/utils/setupQuestions.js:65
 msgid "Thinkific"
-msgstr ""
+msgstr "Thinkific"
 
 #: lms/lms/course_import_export.py:461
 msgid "This ZIP can't be imported. Ask your System Manager to check the file."
