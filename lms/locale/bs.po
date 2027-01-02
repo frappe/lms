@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: frappe\n"
 "Report-Msgid-Bugs-To: jannat@frappe.io\n"
 "POT-Creation-Date: 2026-12-18 20:15+0000\n"
-"PO-Revision-Date: 2026-12-21 11:35\n"
+"PO-Revision-Date: 2026-12-31 11:38\n"
 "Last-Translator: jannat@frappe.io\n"
 "Language-Team: Bosnian\n"
 "MIME-Version: 1.0\n"
@@ -1968,7 +1968,7 @@ msgstr "Naplatite naknadu za registraciju grupe."
 
 #: frontend/src/pages/Courses/CoursePublishSettings.vue:43
 msgid "Charge learners to enroll in this course."
-msgstr "Naplati polaznicima upis na ovaj kurs."
+msgstr "Naplati učesnicima upis na ovaj kurs."
 
 #: frontend/src/components/Quiz.vue:488
 msgid "Check"
@@ -2042,7 +2042,7 @@ msgstr "Odaberi plaćanje za povezivanje za {0}"
 
 #: lms/lms/utils.py:974
 msgid "Choose a shorter date range, or show the chart by a longer period."
-msgstr "Odaberite kraći vremenski period ili prikažite grafikon za duži period."
+msgstr "Odaberi kraći vremenski period ili prikažite grafikon za duži period."
 
 #: frontend/src/components/Quiz.vue:1842
 msgid "Choose all answers that apply"
@@ -3092,7 +3092,7 @@ msgstr "Kursevi u ovom programu"
 
 #: frontend/src/pages/Courses/Courses.vue:392
 msgid "Courses marked as upcoming show up here, so learners can see what is coming next."
-msgstr "Kursevi odabrani kao predstojeći prikazuju se ovdje, tako da polaznici mogu vidjeti šta slijedi."
+msgstr "Kursevi odabrani kao predstojeći prikazuju se ovdje, tako da učesnici mogu vidjeti šta slijedi."
 
 #: frontend/src/pages/Programs/ProgramDetail.vue:96
 msgid "Courses must be completed in order. You can only start the next course after completing the previous one."
@@ -5143,7 +5143,7 @@ msgstr "Google Kalendar nije prihvatio novo ime. Pokušaj ponovo za nekoliko min
 
 #: lms/lms/doctype/lms_live_class/lms_live_class.py:407
 msgid "Google Calendar didn't take their invites. Open the class and select Retry to send them."
-msgstr "Google Kalendar nije prihvatio njihove pozivnice. Otvorite čas i odaberite Ponovo pokušaj da im pošaljete."
+msgstr "Google Kalendar nije prihvatio njihove pozivnice. Otvorite čas i odaberi Ponovo pokušaj da im pošaljete."
 
 #: frontend/src/components/Profile/ProfileEvaluatorCalendar.vue:334
 msgid "Google Calendar disabled"
@@ -5934,7 +5934,7 @@ msgstr "Izdaj Certifikat"
 #: frontend/src/pages/Courses/CoursePublishSettings.vue:74
 #: frontend/src/pages/Courses/CoursePublishSettings.vue:87
 msgid "Issue a free certificate when learners complete the course."
-msgstr "Izdavanje besplatnog certifikata nakon što polaznici završe kurs."
+msgstr "Izdavanje besplatnog certifikata nakon što učesnici završe kurs."
 
 #: frontend/src/pages/Batches/BatchForm.vue:94
 msgid "Issue certificates to batch participants."
@@ -6452,11 +6452,11 @@ msgstr "Učenici vas ne mogu zakazati tokom slobodnog vremena."
 #: lms/lms/doctype/lms_live_class/lms_live_class.py:405
 #, python-brace-format
 msgid "Learners haven't been invited to {0}"
-msgstr "Polaznici nisu bili pozvani na {0}"
+msgstr "Učesnici nisu bili pozvani na {0}"
 
 #: frontend/src/pages/CertifiedParticipants.vue:152
 msgid "Learners who finish a course with a certificate show up here. Add one to a course to begin."
-msgstr "Polaznici koji završe kurs sa certifikatom pojavljuju se ovdje. Dodaj jednog na kurs da biste počeli."
+msgstr "Učesnici koji završe kurs sa certifikatom pojavljuju se ovdje. Dodaj jednog na kurs da biste počeli."
 
 #: frontend/src/pages/ProgrammingExercises/ProgrammingExercises.vue:120
 msgid "Learners write and run code in the browser, and test cases check their answers."
@@ -7630,7 +7630,7 @@ msgstr "Novi odgovor na temu {0} na kursu {1}"
 #: frontend/src/components/Discussions.vue:122
 #, python-brace-format
 msgid "New {0}"
-msgstr "Novi {0}"
+msgstr "Novi/a {0}"
 
 #: frontend/src/components/LessonNavButtons.vue:12
 #: frontend/src/components/Persona/PersonaCard.vue:94
@@ -12975,7 +12975,7 @@ msgstr "Kada se kurs pošalje na pregled, biće naveden ovdje."
 
 #: frontend/src/pages/Statistics.vue:128
 msgid "When learners finish a course, you will see how many completed out of everyone enrolled."
-msgstr "Kada polaznici završe kurs, vidjet ćete koliko ih je završilo od svih upisanih."
+msgstr "Kada učesnici završe kurs, vidjet ćete koliko ih je završilo od svih upisanih."
 
 #: frontend/src/pages/LessonForm.vue:25 frontend/src/pages/LessonForm.vue:45
 msgid "When on, anyone can preview this lesson without enrolling. Otherwise it is visible only to enrolled students."
@@ -13131,7 +13131,7 @@ msgstr "Nemate ovlaštenje za pregled odgovora u diskusiji za ovu temu."
 
 #: lms/lms/utils.py:2991
 msgid "You are not authorized to view the discussion topics for this item."
-msgstr "Niste ovlašteni za pregled tema diskusije za ovu stavku."
+msgstr "Niste ovlašteni za pregled tema diskusije za ovu artikal."
 
 #: lms/lms/utils.py:2716
 msgid "You are not authorized to view the students of this batch."
@@ -13266,7 +13266,7 @@ msgstr "Ne možete zakazivati časove uživo za ovu grupu. Pitaj jednog od instr
 
 #: lms/lms/doctype/lms_batch/lms_batch.py:302
 msgid "You can't set this account on the batch. Choose your own account, or ask its owner or a Moderator to set it."
-msgstr "Ne možete postaviti ovaj račun u grupi. Odaberite račun ili zamolite njegovog vlasnika ili moderatora da ga postavi."
+msgstr "Ne možete postaviti ovaj račun u grupi. Odaberi račun ili zamolite njegovog vlasnika ili moderatora da ga postavi."
 
 #: lms/lms/doctype/lms_live_class/lms_live_class.py:180
 msgid "You can't use this account for this batch's live classes. Use your own account or the one set on the batch."
