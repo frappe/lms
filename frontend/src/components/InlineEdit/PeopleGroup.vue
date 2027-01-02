@@ -35,7 +35,7 @@
 					:hideSearch="true"
 					variant="outline"
 					class="w-60"
-					:aria-label="__('Roles of {0}').format(nameOf(member))"
+					:aria-label="rolesName(member)"
 					@update:modelValue="(roles) => setRoles(member, roles as PeopleRole[])"
 				>
 					<!-- Not MultiSelect's Clear All and Select All. -->
@@ -141,6 +141,15 @@ const rolesOf = (member: string) =>
 	ROLES[props.doctype].filter((role) =>
 		people.value.some((row) => row.member === member && row.role === role)
 	)
+
+// An aria-label replaces the visible text, so it has to carry the roles held
+const rolesName = (member: string) =>
+	[
+		__('Roles of {0}').format(nameOf(member)),
+		rolesOf(member).map(roleLabel).join(', '),
+	]
+		.filter(Boolean)
+		.join(': ')
 
 // A role held before the person lost its site role stays listed, so it can be taken off.
 const roleOptions = (member: string) =>

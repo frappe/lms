@@ -174,7 +174,7 @@ test.describe("Batch Creation", () => {
 
 		// The enrol card's facts. The pickers take typed values, committed on
 		// Enter.
-		const dates = main.getByRole("combobox", { name: "Start and end dates" });
+		const dates = main.getByRole("combobox", { name: "Batch dates" });
 		await dates.fill("2030-10-01 to 2030-10-31");
 		await dates.press("Enter");
 		const startTime = main.getByRole("combobox", {

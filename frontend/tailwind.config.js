@@ -13,7 +13,7 @@ import { safeAreaPlugin } from './tailwind/safeArea.js'
 //
 // `frappe-ui/tailwind`'s `content` export covers frappe-ui's own source, icons and
 // the still-compiled `experimental/` families (SpriteIcons, Calendar, Charts,
-// TextEditor, CommandPalette), resolved against wherever frappe-ui is actually
+// CommandPalette), resolved against wherever frappe-ui is actually
 // installed, so it replaces the hand-copied `node_modules/frappe-ui/**` globs
 // below. `@framework/ui` isn't part of that export, so it stays hand-maintained:
 // literal globs, the way helpdesk writes them (`desk/tailwind.config.js`). A glob
